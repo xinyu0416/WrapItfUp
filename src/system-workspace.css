@@ -1,0 +1,145 @@
+
+/* System design artwork and controls. Scope the overrides to this workspace. */
+.fg-shell .wiu-start-practice .sy-launch{display:block;width:100%;height:auto;padding:0;text-align:left;overflow:hidden;border:1px solid #bfd5da;border-radius:10px;background:white;color:#15344b;white-space:normal}
+.fg-shell .sy-launch svg{display:block;width:100%;height:auto;background:radial-gradient(#d4e0e7 .85px,transparent 1px) 0 0/16px 16px,#f3f9fa;border-bottom:1px solid #d6e4ea}
+.fg-shell .sy-launch span{padding:15px 20px 17px;display:grid;gap:5px}
+.fg-shell .sy-launch strong{color:#006d63;font-size:18px}
+.fg-shell .sy-launch b{float:right;font-size:20px}
+.fg-shell .sy-launch small{font-size:13px;color:#456177;line-height:1.55}
+.fg-shell .sy-launch:hover,.fg-shell .sy-launch:focus-visible{border-color:#06766b;box-shadow:0 2px 12px #0d5c6012}
+.fg-shell .wiu-start-practice button.wiu-start-try{display:grid;grid-template-columns:86px 1fr;grid-template-rows:auto auto;gap:2px 12px;margin-top:10px;padding:10px;height:auto;align-items:center;border-radius:7px}
+.fg-shell .wiu-start-try .wiu-start-preview{grid-row:span 2;padding:0;background:white;border:0;margin:0}
+.fg-shell .wiu-start-try .wiu-start-cta,.fg-shell .wiu-start-try .wiu-start-help{margin:0;font-size:14px}
+.fg-shell .wiu-start-try .wiu-start-help{font-size:12px}
+body[data-workspace=system] .fg-main{height:100%;min-height:0}
+body[data-workspace=system] .a-panel.fg-panel{box-sizing:border-box;height:100%;max-width:none;display:flex;flex-direction:column;overflow:hidden;padding-bottom:0;gap:0}
+body[data-workspace=system] .wiu-top-tabs{flex-shrink:0;margin:0}
+body[data-workspace=system] .wiu-system{container:sys / inline-size;flex:1 1 auto;min-height:0;display:flex;flex-direction:column;color:#18344b;background:#fff;font:14px/1.5 system-ui,"Microsoft JhengHei",sans-serif}
+.wiu-system *,.sy-form *{box-sizing:border-box}
+.wiu-system .sy-head,.wiu-system .sy-tools,.wiu-system .sy-pg,.wiu-system .sy-chan,.wiu-system .sy-actions,.wiu-system .sy-zoom,.wiu-system .sy-trail{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.wiu-system .sy-head,.wiu-system .sy-tools{padding:8px 0;border-bottom:1px solid #dbe5eb;gap:8px}
+.wiu-system .sy-head{padding:6px 0;position:relative;z-index:5}
+.wiu-system .sy-pg{gap:12px}
+.fg-shell .wiu-system button.sy-btn,.fg-shell .wiu-system select,.fg-shell .wiu-system input{font:500 13px/1.35 system-ui,"Microsoft JhengHei",sans-serif;display:inline-flex;justify-content:center;align-items:center;color:#27455f;border:1px solid #c6d5dd;background:#fff;border-radius:5px;min-height:31px;height:auto;padding:5px 10px;margin:0;max-width:100%;box-shadow:none}
+.fg-shell .wiu-system button.sy-btn{cursor:pointer;white-space:normal;overflow-wrap:anywhere;text-transform:none}
+.fg-shell .wiu-system button.sy-btn:hover,.fg-shell .wiu-system button.sy-btn[aria-pressed=true]{background:#e4f3ef;color:#00665d;border-color:#5a9c93}
+.fg-shell .wiu-system .sy-pg button.sy-btn{font-size:14px;font-weight:650;border:0;border-bottom:3px solid transparent;border-radius:0;background:white;padding:8px 8px;color:#475f73}
+.fg-shell .wiu-system .sy-pg button.sy-btn[aria-pressed=true]{color:#006a60;border-bottom-color:#007568}
+.fg-shell .wiu-system .sy-search{position:relative;flex:0 1 255px;margin-left:auto}
+.fg-shell .wiu-system .sy-search input{padding-left:12px;width:100%;background:#f8fafc}
+.fg-shell .wiu-system .sy-results{position:absolute;top:calc(100% + 4px);right:0;max-height:min(46vh,430px);width:min(435px,86vw);overflow:auto;background:white;border:1px solid #c5d6e0;padding:7px;border-radius:7px;box-shadow:0 12px 28px #16344426}
+.fg-shell .wiu-system button.sy-result{display:block;width:100%;border:none;border-radius:3px;text-align:left;font:13px/1.6 Consolas,monospace}
+.wiu-system .sy-spacer{flex:auto}
+.wiu-system .sy-zoom{gap:3px}
+.fg-shell .wiu-system .sy-zoom button{padding:3px 9px}
+.fg-shell .wiu-system select{max-width:min(95%,270px);padding:5px 7px}
+.wiu-system .sy-body{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) clamp(288px,29%,360px);border-left:1px solid #d9e3ea;border-right:1px solid #d9e3ea}
+.wiu-system .sy-stage,.wiu-system .sy-side{min-width:0;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable;scrollbar-width:thin;overflow-anchor:none}
+.wiu-system .sy-stage{padding:14px 16px 22px;background:radial-gradient(#dce5ed .85px,transparent .9px) 0 0/18px 18px,#f7fafc}
+.wiu-system .sy-side{border-left:1px solid #cedce5;overflow-wrap:anywhere}
+.wiu-system .sy-paper{display:block;min-width:max-content}
+.wiu-system .sys-art [role=button]{cursor:pointer;outline:none}
+.wiu-system .sys-art [role=button]:is(:hover,:focus-visible)>rect:first-of-type{stroke:#00766a;stroke-width:2.2px}
+.wiu-system .sys-art [role=button]:is(:hover,:focus-visible)>text:first-of-type{fill:#006e63;text-decoration:underline}
+.wiu-system .sys-art text{user-select:none}
+.wiu-system .sy-hint,.wiu-system .sy-meta{color:#506a7d;font-size:12px;margin:6px 0 12px;line-height:1.5}
+.wiu-system .sy-meta{margin:3px 0}
+.fg-shell .wiu-system .sy-trail button{font-size:14px;font-weight:650;color:#006c64;border:0;background:transparent;min-height:24px;padding:3px 4px}
+.wiu-system .sy-info{padding:15px 14px;border-bottom:1px solid #dce6eb}
+.wiu-system .sy-info:last-child{border-bottom:none}
+.wiu-system .sy-kicker{font-size:12px;color:#4c677e;font-weight:650;display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:8px}
+.fg-shell .wiu-system .sy-kicker button{padding:3px 8px;min-height:26px;font-size:12px}
+.fg-shell .wiu-system h3,.fg-shell .wiu-system h4{margin:0;color:#193750;font:650 18px/1.36 Consolas,monospace}
+.fg-shell .wiu-system h4{font-size:16px}
+.wiu-system .sy-sub{font-size:13px;color:#537087;margin:3px 0 8px}
+.wiu-system .sy-info dl{display:grid;grid-template-columns:max-content 1fr;column-gap:11px;row-gap:5px;font-size:12.5px;margin:11px 0}
+.wiu-system .sy-info dt,.wiu-system .sy-net>small{color:#557183}
+.wiu-system .sy-info dd{margin:0}
+.wiu-system .sy-net>small{display:block;margin-top:10px;font-size:12px;font-weight:600}
+.wiu-system .sy-net code{font:14px/1.48 Consolas,monospace;color:#00665d;font-weight:600}
+.wiu-system .sy-info p,.sy-form p,.wiu-system .sy-tree p{font-size:13px;line-height:1.6;margin:7px 0;color:#476277}
+.wiu-system .sy-note,.wiu-system .sy-alert{padding:8px 10px;background:#edf5f9;border-left:3px solid #466c85;white-space:pre-wrap}
+.wiu-system .sy-alert{background:#fff5da;border-color:#91601c}
+.wiu-system .sy-actions{margin-top:11px}
+.fg-shell .wiu-system .sy-actions .sy-btn{padding:5px 8px}
+.fg-shell .wiu-system button.sy-main{color:white;background:#056d63;border-color:#056d63;font-weight:650}
+.fg-shell .wiu-system button.sy-main:hover{background:#03544c;color:white}
+.fg-shell .wiu-system button.sy-item,.fg-shell .wiu-system .sy-ls button{display:flex;justify-content:space-between;align-items:center;gap:8px;text-align:left;font:13px/1.45 system-ui,"Microsoft JhengHei",sans-serif;padding:8px 5px;border:0;border-top:1px solid #e4ecf0;background:white;border-radius:0;width:100%;margin:0;height:auto;white-space:normal;overflow-wrap:anywhere;color:#1f405b}
+.wiu-system button.sy-item small{display:block;color:#506a81;font:13px/1.45 Consolas,monospace}
+.wiu-system .sy-item em,.wiu-system .sy-ls em{font-style:normal;white-space:nowrap;color:#416176;font-size:12px}
+.fg-shell .wiu-system button.sy-item:hover,.fg-shell .wiu-system .sy-ls button:hover,.fg-shell .wiu-system .sy-ls button[aria-pressed=true]{background:#e3f4ef;color:#005f58}
+.wiu-system .sy-ls{max-height:clamp(114px,22vh,250px);overflow:auto;position:relative;scrollbar-width:thin;margin:8px -4px 0}
+.fg-shell .wiu-system .sy-ls button{padding:5px 7px;min-height:30px}
+.fg-shell .wiu-system .sy-ls code{font:13px/1.42 Consolas,monospace;flex:1}
+.fg-shell .wiu-system .sy-ls button[aria-pressed=true]{box-shadow:inset 3px 0 #006e64}
+.fg-shell .wiu-system .sy-chan{gap:4px}
+.fg-shell .wiu-system .sy-chan .sy-btn{padding:4px 7px;font-size:12px;min-height:27px}
+.fg-shell .wiu-system button.sy-code{font:13px/1.4 Consolas,monospace}
+.wiu-system .sy-tree{background:#fff;padding:16px;border:1px solid #cddce4;border-radius:6px}
+.wiu-system .sy-tree ul{list-style:none;padding-left:16px;border-left:1px solid #c4d5e0}
+.wiu-system .sy-tree li{margin:7px 0;line-height:1.7}
+.wiu-system .sy-tree li span{font:13px Consolas,monospace;color:#41607b;margin-left:8px}
+.wiu-system .sy-tree summary{cursor:pointer;color:#00695f;font-size:13px}
+.wiu-system .sy-empty,.wiu-system .sy-blank{margin:auto;padding:36px}
+.sy-form{display:grid;gap:10px;max-width:640px;overflow-wrap:anywhere}
+.sy-form label{display:grid;gap:4px;font-weight:600;font-size:13px;color:#29455c}
+.sy-form :is(input:not([type=checkbox]),textarea,select){display:block;width:100%;border:1px solid #baced9;border-radius:5px;padding:8px;font:14px/1.45 system-ui,sans-serif;background:white;color:#19354c}
+.sy-form label.sy-tick{display:flex;align-items:center;gap:6px}
+@container sys (max-width:865px){
+ .wiu-system .sy-body{grid-template-columns:minmax(0,1fr) 258px}
+ .fg-shell .wiu-system .sy-search{flex-basis:182px}
+ .wiu-system .sy-stage{padding:12px}
+ .wiu-system .sy-info{padding:12px 10px}
+}
+@container sys (max-width:690px){
+ .wiu-system .sy-body{display:block;overflow:auto}
+ .wiu-system .sy-stage{max-height:50vh;overscroll-behavior:auto}
+ .wiu-system .sy-side{overflow:visible;border-left:none;border-top:1px solid #c5d7df}
+ .wiu-system .sy-pg{width:100%;gap:6px}
+ .fg-shell .wiu-system .sy-search{flex:auto;margin:0}
+ .fg-shell .wiu-system .sy-results{right:auto;left:0;width:min(100%,350px)}
+ .wiu-system .sy-tools{gap:4px}
+ .wiu-system .sy-zoom{margin-left:auto}
+ .fg-shell .wiu-system select{max-width:155px}
+}
+
+
+.wiu-system .sy-nomargin{margin:0}
+.wiu-system .sy-subhead,.wiu-system .sy-internal summary{font-size:13px;font-weight:650;color:#264a62;margin:18px 0 8px}
+.wiu-system .sy-internal summary{cursor:pointer}
+.wiu-system .sy-others{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(232px,100%),1fr));gap:8px}
+.fg-shell .wiu-system button.sy-pair{white-space:normal;text-align:left;color:#19384e;display:grid;gap:4px;padding:10px 12px;background:white;border:1px solid #cddce5;font:13px/1.45 system-ui,sans-serif;overflow-wrap:anywhere}
+.fg-shell .wiu-system button.sy-pair span{color:#47637a;font-size:12px}
+.fg-shell .wiu-system button.sy-pair:hover{border-color:#14695e}
+.fg-shell .wiu-system .sy-internal button{margin:2px}
+.wiu-system .sy-paper{min-width:0}
+.sy-stage .sy-chan .sy-btn[aria-pressed=true]::before{content:"✓";margin-right:4px;font-size:12px}
+body[data-workspace=system] .fg-main .a-panel.fg-panel{padding-top:0!important}
+body[data-workspace=system] .fg-main .wiu-top-tabs{padding-top:4px}
+body[data-workspace=system] .fg-main .wiu-top-tabs .wiu-range{display:none}
+body[data-workspace=system] .sy-head{padding:4px 0}
+body[data-workspace=system] .sy-tools{padding:6px 0}
+@container sys (max-width:690px){
+ .wiu-system .sy-head{gap:4px}
+ .fg-shell .wiu-system .sy-pg button.sy-btn{padding:6px 4px;font-size:13px}
+ .wiu-system .sy-tools .sy-nomargin{display:none}
+ .wiu-system .sy-stage{max-height:46vh}
+ .wiu-system .sy-paper{position:relative}
+ .wiu-system .sy-paper .sys-art{max-width:100%;height:auto}
+ .wiu-system .sy-paper:has(.sys-art) .sy-others{grid-template-columns:1fr}
+ .fg-shell .wiu-system .sy-tools .sy-btn{padding:4px 7px}
+}
+
+
+.sy-bulk-control{display:grid;grid-template-columns:1fr 2fr;gap:12px}
+.sy-bulk-list{overflow:auto;max-height:min(32vh,325px);border:1px solid #d3e1e7;border-radius:5px}
+.sy-bulk-list .sy-tick{display:grid!important;grid-template-columns:21px minmax(120px,1fr) minmax(96px,1.4fr);padding:6px 8px;border-bottom:1px solid #e2ebef;cursor:pointer;overflow-wrap:anywhere}
+.sy-bulk-list .sy-tick:has(:checked){background:#e6f4f2}
+.sy-bulk-list .sy-tick small{font-size:12px;font-weight:450}
+.sy-bulk-list input{accent-color:#00695f}
+.sy-bulk-control + input[type=search]{height:36px}
+
+.wiu-system .sy-tree .sy-flash{background:#e3f4ef;box-shadow:inset 3px 0 #0d746b;padding-left:8px}
+.fg-shell .sy-bulk-list label.sy-tick,dialog .sy-form .sy-bulk-list label.sy-tick{margin:0!important;min-height:32px}
+.fg-shell .sy-bulk-list label.sy-tick small,dialog .sy-form .sy-bulk-list label.sy-tick small{color:#47647c}
+@media (max-width:650px){.fg-shell .wiu-start-practice .r149-samples{flex-wrap:wrap;justify-content:flex-start;gap:3px}}

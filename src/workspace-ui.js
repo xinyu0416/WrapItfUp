@@ -23,7 +23,7 @@ function tabs(active,scoped=false){
  const tablePair=active==='table'&&scoped,pair=active==='pairGraph'||tablePair;
  const rangeAction=tablePair?'clear-filters':pair?'wb-graph':'pair-view';
  const rangeHelp=tablePair?'移除範圍與篩選，顯示完整接線表':pair?'回到完整 Top 接線圖':'選兩個實例，或 Top 外框與一個實例';
- return `<nav class="wiu-top-tabs" aria-label="Top 檢視"><div class="wiu-segment">${command(pair?'pair-view':'wb-graph','接線圖','','',selected(active==='graph'||active==='pairGraph'))}${command('graph-table','接線表','','',selected(active==='table'))}${command('group-view','架構總覽','','',selected(active==='groupGraph')+' title="Group 簡報圖"')}</div>${command(rangeAction,pair?'顯示全部':'只看兩端','focus','wiu-range','title="'+rangeHelp+'"')}</nav>`;
+ return `<nav class="wiu-top-tabs" aria-label="Top 檢視"><div class="wiu-segment">${command('system-view','系統架構','','',selected(active==='system'))}${command(pair?'pair-view':'wb-graph','接線圖','','',selected(active==='graph'||active==='pairGraph'))}${command('graph-table','接線表','','',selected(active==='table'))}${command('group-view','群組圖','','',selected(active==='groupGraph')+' title="Group 簡報圖"')}</div>${command(rangeAction,pair?'顯示全部':'只看兩端','focus','wiu-range','title="'+rangeHelp+'"')}</nav>`;
 }
 function header(o){
  const {working,diagram,history,save,practice,railOpen,design,errorCount,target,config,version,bodyName}=o;

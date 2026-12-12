@@ -1,4 +1,5 @@
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 const root = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
@@ -27,4 +28,5 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   await writeFile(path.join(root, dir, name), html);
   if (!offline) await writeFile(path.join(root, dir, '.nojekyll'), '');
   console.log(`${dir}/${name}: ${Buffer.byteLength(html)} bytes; all scripts and styles embedded`);
+  console.log(`SHA-256 ${dir}/${name} ${createHash('sha256').update(html).digest('hex')}`);
 }

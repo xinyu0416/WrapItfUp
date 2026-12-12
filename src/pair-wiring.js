@@ -55,7 +55,7 @@
   const cfg=top?{}:p.workbook.instanceLayouts?.[id]||{},bar=cfg.shape==='bar';
   const name=top?p.top:inst?.name||id,params=Object.entries(inst?.parameters||{});
   const description=top?'Top 對外接腳':(inst?.module||'')+(params.length?' · 覆寫 '+params.map(([k,v])=>k+'='+v).join(', '):mod?.parameters?.length?' · 使用預設值':'');
-  const pins=[],map=new Map(items.map(e=>[e.pin,e])),d=mod?W.makeDiagram(p,mod.id):null;
+  const pins=[],map=new Map(items.map(e=>[e.pin,e])),d=!mod?null:top?W.makeDiagram(p,mod.id):dep('WIUGraphLayout','graph-layout').instanceDiagram(p,inst,mod);
   const widths={left:0,right:0},lengths={left:0,right:0,top:0,bottom:0};
   for(const col of ['left','right']){
    let gap=0,group='';
