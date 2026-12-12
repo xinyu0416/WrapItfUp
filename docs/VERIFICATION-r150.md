@@ -20,6 +20,8 @@
 
 ## 自動化檢查
 
+[GitHub Actions 的 Linux 驗證](https://github.com/xinyu0416/WrapItfUp/actions/runs/49035302368/job/150828610682) 使用 Ubuntu 與 Node.js 22.16.0, 191 項測試全部通過, 含下列兩項交付流程, 無跳過項目. 公開版稽核通過. 網頁版與離線版各為 2,326,374 bytes, 與本機試用版的 SHA-256 一致, 均為 `135acab48b5eef94e05c8752fc9cfe0dab6e7b32ca1deb20ba826a9f50346464`.
+
 本機 Windows, Node.js 24.22.3, 共 191 項測試, 189 項通過. 28 項新測試全數通過. 兩項既有 Linux 交付流程需 Bash、python3 命令與 POSIX 路徑, 本機原測試未通過. 另以 Windows 的 Python 驗證相同移交程式、18 個檔案的雜湊與收據, 以及模擬器測試替身的檢查流程. 此結果不代表原 Linux 環境已驗收.
 
 ```sh
