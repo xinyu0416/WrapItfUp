@@ -25,6 +25,7 @@ function rail(p,active,view,context={}){
  }).join('');
  const props=[['sources','來源檔案'],['modules','實例與參數覆寫'],['ports','Top 接腳設定'],['nets','內部接線'],['assigns','訊號運算 · '+p.assigns.length],['defines','Defines 組態'],['advanced','進階 org']];
  return `<div class="wiu-rail-content">
+    <button data-action="system-view" class="wiu-rail-primary" ${view==='assembly'&&context.tab==='system'?'aria-current="page"':''}>${icon('block')}系統架構</button>
     <button data-action="wb-graph" class="wiu-rail-primary" ${view==='assembly'&&['graph','groupGraph','pairGraph','connections'].includes(context.tab)?'aria-current="page"':''} title="${esc(p.top)}">${icon('link')}Top 接線</button>
     <button data-action="wb-open" class="wiu-rail-primary" data-id="top" ${view==='diagram'&&active==='top'?'aria-current="page"':''}>${icon('top')}Top 對外接腳</button>
     <div class="wiu-section">子模組定義 <span>${p.modules.length}</span></div>
@@ -43,13 +44,14 @@ function home(p,context={}){
  return `<main class="wiu-start">
    <section class="wiu-start-project" aria-label="專案">
      <h1>開始設計</h1>
-     <p>畫出模組介面，接成 Top，匯出 RTL 或圖檔。</p>
+     <p>規劃系統架構，追蹤介面與接線，匯出 RTL。</p>
      ${exists?action('wb-graph',context.example?'繼續完整範本':'繼續 '+esc(p.top),'M4 4h7v6H4zM13 14h7v6h-7zM11 7h5v7',true):''}
      ${action(exists?'ux-new':'wb-start-design','建立設計','M5 12h14M12 5v14',!exists)}
      ${action('import-rtl','匯入 RTL','M8 7l-5 5 5 5m8-10 5 5-5 5m-2-14-4 18')}
      ${action('load','開啟專案或圖檔','M3 18V5h7l3 3h8v3M3 19l3-8h16l-3 8H3z')}
    </section>
    <section class="wiu-start-practice" aria-label="接線練習">
+     ${root.WIUSystemWorkspace.launcher()}
      <button type="button" data-action="first-wire" class="wiu-start-try" aria-label="試接一條線">
        <svg viewBox="0 0 420 170" aria-hidden="true" class="wiu-start-preview">
          <g stroke="#466077" stroke-width="1.5" fill="white">
@@ -71,7 +73,7 @@ function home(p,context={}){
        <span class="wiu-start-cta">試接一條線 ${icon('M3 12h18m-7-7 7 7-7 7')}</span>
        <span class="wiu-start-help">練習連接兩端的 data 接腳，保留原本的草稿。</span>
      </button>
-     <div class="r149-samples"><button type="button" class="wiu-start-sample" data-action="nic-example" title="14 條平行路徑, 每路 6 級, 3,619 個接腳. 在獨立練習中開啟."><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.55" aria-hidden="true"><rect x="2" y="7" width="4" height="6" rx="1"/><rect x="14" y="2" width="4" height="5" rx="1"/><rect x="14" y="13" width="4" height="5" rx="1"/><path d="M6 10h4M14 4.5h-4v11h4"/></svg>大型範例 · 86 顆實例</button><button type="button" class="wiu-start-sample" data-action="demo">開啟完整範本 ${icon('M9 6l6 6-6 6')}</button></div>
+     <div class="r149-samples"><button type="button" class="wiu-start-sample" data-action="nic-example" title="14 條平行路徑, 每路 6 級, 3,619 個接腳. 在獨立練習中開啟."><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.55" aria-hidden="true"><rect x="2" y="7" width="4" height="6" rx="1"/><rect x="14" y="2" width="4" height="5" rx="1"/><rect x="14" y="13" width="4" height="5" rx="1"/><path d="M6 10h4M14 4.5h-4v11h4"/></svg>大型範例 · 86 顆實例</button><button type="button" class="wiu-start-sample" data-action="rtl-example">四層 RTL 範例</button><button type="button" class="wiu-start-sample" data-action="demo">開啟完整範本 ${icon('M9 6l6 6-6 6')}</button></div>
    </section>
  </main>`;
 }

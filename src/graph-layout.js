@@ -1,6 +1,60 @@
 (function(root){'use strict';
-function ports(project,module){
- const d=root.WIUWorkbook.makeDiagram(project,module.id),byId=new Map(module.ports.map(p=>[p.id,p])),byName=new Map(module.ports.map(p=>[p.name,p]));
+// Per-instance sides are a projection only. Keep the shared module sheet untouched.
+// This function runs in the drawing worker as well as the Top and pair previews.
+function instanceDiagram(project,instance,module){
+ const W=root.WIUWorkbook||(typeof require==='function'?require('./workbook'):null);
+ const d=W.makeDiagram(project,module.id),cfg=project.workbook?.instanceLayouts?.[instance.id];
+ if(cfg?.shape!=='box'||!cfg.interfaceSides)return d;
+ const cols=['left','right'],rows={left:[],right:[]},order=new Map((Array.isArray(cfg.interfaceOrder)?cfg.interfaceOrder:[]).map((id,i)=>[id,i]));
+ const groups=new Map(cols.flatMap(side=>d.groups[side].map(g=>[side+'::'+g.id,g])));
+ const auto=(side,g)=>g&&!g.parentId&&g.id==='auto_'+side+'_'+W.crc(module.id+'::'+g.name);
+ for(const side of cols){
+  const dest=side==='left'?'right':'left',moved=new Set();
+  for(const sig of d.signals[side]){
+   const target=cfg.interfaceSides[sig.id]===dest?dest:side;
+   // Workbook's auto groups are split by direction. Join only their verified
+   // counterparts, never handwritten groups that happen to share a title.
+   const origin=groups.get(side+'::'+sig.groupId);
+   if(target===dest&&auto(side,origin)){
+    const counterpart=groups.get(dest+'::auto_'+dest+'_'+W.crc(module.id+'::'+origin.name));
+    if(auto(dest,counterpart)&&counterpart.name===origin.name){
+     rows[target].push({...sig,groupId:counterpart.id});
+     continue;
+    }
+   }
+   rows[target].push(sig);
+   if(target===dest){
+    // The renderer resolves group names and parent paths on the pin's new side.
+    let id=sig.groupId;
+    while(id&&!moved.has(id)){
+     moved.add(id);
+     const group=groups.get(side+'::'+id);
+     if(!group)break;
+     if(!groups.has(dest+'::'+id))d.groups[dest].push(group);
+     id=group.parentId;
+    }
+   }
+  }
+ }
+ for(const side of cols){
+  // Pin order follows the peer within an interface. Honor custom spacer rows.
+  if(rows[side].every(s=>s.name)){
+   const units=new Map();
+   for(const row of rows[side]){
+    const key=row.groupId||row;
+    if(!units.has(key))units.set(key,{rank:Infinity,rows:[]});
+    const unit=units.get(key);
+    unit.rank=Math.min(unit.rank,order.get(row.id)??Infinity);
+    unit.rows.push(row);
+   }
+   rows[side]=[...units.values()].sort((a,b)=>a.rank-b.rank).flatMap(u=>u.rows.sort((a,b)=>(order.get(a.id)??Infinity)-(order.get(b.id)??Infinity)));
+  }
+ }
+ d.signals=rows;
+ return d;
+}
+function ports(project,module,d=root.WIUWorkbook.makeDiagram(project,module.id)){
+ const byId=new Map(module.ports.map(p=>[p.id,p])),byName=new Map(module.ports.map(p=>[p.name,p]));
  return Object.fromEntries(['left','right'].map(side=>[side,d.signals[side].map(s=>byId.get(s.id)||byName.get(s.name)||null)]));
 }
 function layout(project){
@@ -9,7 +63,7 @@ function layout(project){
  const groups=[];const preliminary=project.instances.flatMap((instance,index)=>{
   const module=project.modules.find(m=>m.name===instance.module);if(!module)return [];
   const C=root.WIUCore||(typeof require==='function'?require('./assembly-core'):null),parameterRows=C.instanceParameterRows(project,instance).map(r=>({...r,text:r.name+' = '+(r.error?'?':r.value)+' · '+r.sourceLabel})),parameterHeight=parameterRows.length?parameterRows.length*21+18:0;
-  const diagram=root.WIUWorkbook.makeDiagram(project,module.id),sides=ports(project,module),columns={},gs=[];
+  const diagram=instanceDiagram(project,instance,module),sides=ports(project,module,diagram),columns={},gs=[];
   let half=Math.max(210,...parameterRows.map(r=>(measure(r.text,11)+44)/2));
   for(const side of ['left','right']){let y=78+parameterHeight,last='';columns[side]=[];
    sides[side].forEach((port,index)=>{if(!port){y+=24;columns[side].push(null);return;}
@@ -119,5 +173,5 @@ function expandPositions(project,scene,factor){
  project.workbook.graphPositions||={};
  for(const b of scene.placed)project.workbook.graphPositions[b.instance.id]=locked.has(b.instance.id)?{x:b.x,y:b.y}:{x:Math.round(left+(b.x-left)*factor),y:Math.round(top+(b.y-top)*factor)};
 }
-const api={ports,layout,move,topPorts,moveTop,arrange,arrangeTopSignals,expandPositions};root.WIUGraphLayout=api;if(typeof module==='object')module.exports=api;
+const api={ports,instanceDiagram,layout,move,topPorts,moveTop,arrange,arrangeTopSignals,expandPositions};root.WIUGraphLayout=api;if(typeof module==='object')module.exports=api;
 })(globalThis);

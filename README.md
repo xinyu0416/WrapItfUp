@@ -1,12 +1,22 @@
 # WrapItfUp
 
-**Public r149** · [開啟網站 / Open app](https://xinyu0416.github.io/WrapItfUp/) · [繁體中文](#繁體中文) · [English](#english) · [建置與離線版 / Build](#build) · [版本紀錄](RELEASE_NOTES.md) · [r149 驗證](docs/VERIFICATION-r149.md)
+**Public r150** · [線上穩定版 / Live app](https://xinyu0416.github.io/WrapItfUp/) · [繁體中文](#繁體中文) · [English](#english) · [建置與離線版 / Build](#build) · [版本紀錄](RELEASE_NOTES.md) · [r150 驗證](docs/VERIFICATION-r150.md)
 
 WrapItfUp 讓你在瀏覽器定義模組介面, 組裝 Top, 追蹤 Driver / Load, 並匯出 RTL 和圖面. 可直接開啟網站或使用單一離線 HTML.
 
 Design Verilog interfaces, connect module instances, trace nets and export RTL or diagrams. The editor runs locally in your browser.
 
 ## 繁體中文
+
+### 從系統追到位元
+
+1. 開啟離線版, 選 **探索 Atlas SoC**. 這是 128 顆實例的通用接線練習. 系統圖以 Fabric 為中心, 每條線將兩組間的連線合併. 點線查看介面, 點方塊切換中心.
+2. 選 **Compute ↔ Fabric** 的 `AXI · core0`, 按 AW, 點 `core0_awready`. 確認訊號由 hub 送回 core, 再按 **定位接線表** 查看實際接腳. 也可以直接在系統搜尋欄輸入線名並按 Enter.
+3. 搜尋 `burst_limit`. 右側位元對照會顯示它接到 `config_word[13:6]`. 點其他分支即可切換.
+4. 在 **階層圖** 選分組方式, 或用 **批次分組** 篩選實例後一次寫入功能路徑、角色、時脈域或 APR 分區. 路徑用 / 分隔. 各維度獨立, 儲存在 .wiu.json. 所有圖面設定都能與原有 Top 接線並用.
+5. 從首頁另開 **四層 RTL 範例**, 展開具名例化並搜尋 `u_mix`. 點 `xor_nibble` 查看其模組. Atlas 僅提供子模組介面, 這個小範例另附完整 RTL.
+
+介面分類依接腳名稱和訊號方向推測. 命名建議、時脈標記、排版及分區不會改寫 RTL 階層. 在實際交付前請另外核對時脈跨域與協定行為.
 
 ### 從一條線開始
 
@@ -19,7 +29,7 @@ Design Verilog interfaces, connect module instances, trace nets and export RTL o
 
 選 **大型範例 · 86 顆實例** 開啟 `nic_14lane`. 這個通用範例有 8 個模組定義, 86 顆實例, 3,619 筆接腳連接及 1,704 條 net.
 
-1. 在 **架構總覽** 找到第 13 路的 parse 和 classify. 兩者之間的 17 條 net 包含正向資料和反向 ready.
+1. 在 **群組圖** 找到第 13 路的 parse 和 classify. 兩者之間的 17 條 net 包含正向資料和反向 ready.
 2. 到 **接線表** 的搜尋欄輸入 `lane13_s2_ready`. 應只剩兩筆. 從下表可以看出, 下游的 classify 會通知上游的 parse 是否能繼續送資料.
 
 | Net | Driver | Load |
@@ -29,7 +39,7 @@ Design Verilog interfaces, connect module instances, trace nets and export RTL o
 
 3. 要核對局部接線, 在總覽選取目標 net 並按 **只看兩端**. 用 **顯示全部** 返回整體範圍. 未分組的訊號也會出現在總覽中.
 
-大型接線表只顯示視窗附近與編輯中的列. 請用表格的搜尋欄查完整專案. 瀏覽器的頁內搜尋只能看到目前載入的文字. 完整圖仍可能有密集交叉, 建議先從架構總覽縮小範圍.
+大型接線表只顯示視窗附近與編輯中的列. 請用表格的搜尋欄查完整專案. 瀏覽器的頁內搜尋只能看到目前載入的文字. 完整圖仍可能有密集交叉, 建議先從群組圖縮小範圍.
 
 ### 編輯與匯出
 
@@ -46,6 +56,10 @@ Design Verilog interfaces, connect module instances, trace nets and export RTL o
 
 ## English
 
+### Explore a system
+
+Open **探索 Atlas SoC** to explore five subsystems with 128 instances. Follow a group connection to an interface and channel. Search for `core0_awready` to trace the return path, or `burst_limit` to inspect the packed input. **四層 RTL 範例** is a separate working four-level Verilog design. Functional paths, clock labels, layout roles, APR tags and notes are workbook annotations. Protocol grouping uses naming heuristics. The structural scanner intentionally reports limits for unsupported constructs.
+
 ### Start a design
 
 Open [WrapItfUp](https://xinyu0416.github.io/WrapItfUp/) and choose **試接一條線** to wire the two 32-bit data ports, or **開啟完整範本** for a connected example. To start your own design, choose **建立設計** or **匯入 RTL**. Import module definitions alone or set the instance count for each module. Review shared clocks before applying the import.
@@ -54,13 +68,13 @@ Use the Top views to edit connections and check errors, open pins and warnings. 
 
 ### Trace a reverse signal
 
-Choose **大型範例 · 86 顆實例**. In **接線表**, search for `lane13_s2_ready` using the table search box. Exactly two of the 3,619 bindings should match. The classifier drives `in_ready` back to the parser's `out_ready`, opposite to the valid signal. The architecture overview (**架構總覽**) groups links between instances and includes ungrouped pins. Choose **只看兩端** to focus on the endpoints and **顯示全部** to restore the full scope.
+Choose **大型範例 · 86 顆實例**. In **接線表**, search for `lane13_s2_ready` using the table search box. Exactly two of the 3,619 bindings should match. The classifier drives `in_ready` back to the parser's `out_ready`, opposite to the valid signal. The architecture overview (**群組圖**) groups links between instances and includes ungrouped pins. Choose **只看兩端** to focus on the endpoints and **顯示全部** to restore the full scope.
 
 The table renders a window of rows. Its own search and bulk selection use the entire filtered result. For a dense project, trace a pair in the overview before opening the full drawing.
 
 ### Export and verify
 
-Select a wire and press F2 to rename the net. Double-click a branch to add a diagram label. Save the workbook before exporting Verilog, Empty stubs, org / output.cfg, a Linux package, or Visio VBS. On Linux, run the receiver, paste the batches and use `CHECK` to confirm file counts and hashes. Run generation, compilation and simulation separately. The [r149 checks](docs/VERIFICATION-r149.md) document their scope.
+Select a wire and press F2 to rename the net. Double-click a branch to add a diagram label. Save the workbook before exporting Verilog, Empty stubs, org / output.cfg, a Linux package, or Visio VBS. On Linux, run the receiver, paste the batches and use `CHECK` to confirm file counts and hashes. Run generation, compilation and simulation separately. The [r150 checks](docs/VERIFICATION-r150.md) document their scope.
 
 ### Public edition / 公開版
 
@@ -85,12 +99,12 @@ npm run release:check
 | `npm test` | Run the public regression suite / 回歸測試 |
 | `npm run build` | Build `dist/index.html` / 網站版本 |
 | `npm run audit:dist` | Check the generated page for external resources and restricted assets / 公開版檢查 |
-| `npm run build:offline` | Build `preview/WrapItfUp-r149-offline.html` / 單檔離線版 |
+| `npm run build:offline` | Build `preview/WrapItfUp-r150-offline.html` / 單檔離線版 |
 | `npm run preview` | Serve the built site / 預覽網站 |
 
-**離線使用** 直接開啟 `WrapItfUp-r149-offline.html`. 也可登入 GitHub, 從 [Actions](https://github.com/xinyu0416/WrapItfUp/actions/workflows/pages.yml) 成功執行的 r149 紀錄下載有效期內的同名離線成品並解壓縮. GitHub 的 **Code → Download ZIP** 下載的是整份原始碼.
+**離線使用** 直接開啟 `WrapItfUp-r150-offline.html`. GitHub 的 **Code → Download ZIP** 下載的是原始碼, 線上版本號請見頁面左上角.
 
-**Offline use** Open the generated HTML directly or download the `WrapItfUp-r149-offline` artifact from a successful r149 workflow run while it is available. Both builds use the same bundler and work without a CDN.
+**Offline use** Open `WrapItfUp-r150-offline.html` directly. Both builds use the same bundler and work without a CDN.
 
 ## Repository / 專案結構
 
