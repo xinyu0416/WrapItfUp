@@ -1,0 +1,76 @@
+
+/* Two-owner workspace shares the full graph's position in the shell. */
+.a-shell .a-panel.fg-panel:has(> .r145-pair){display:flex;flex-direction:column;min-height:0;padding:0!important;overflow:hidden}
+.a-panel:has(> .r145-pair) > :not(.r145-pair){flex-shrink:0}
+.r145-pair{--pw-line:#d9e1e9;--pw-green:#006e66;--pw-ink:#253b50;--pw-mono:ui-monospace,Consolas,monospace;display:flex;flex:1 1 0;flex-direction:column;min-width:0;min-height:200px;background:#fff;color:var(--pw-ink);font:14px/1.45 system-ui,"Microsoft JhengHei",sans-serif;position:relative}
+.r145-pair [hidden]{display:none!important}
+.r145-pair :is(button,select,input,summary){color:var(--pw-ink);font:500 13px/1.4 system-ui,"Microsoft JhengHei",sans-serif;min-height:32px;box-sizing:border-box;border:1px solid #cad7e2;background:#fff;border-radius:6px;min-width:0;padding:5px 10px;white-space:nowrap;cursor:pointer}
+.r145-pair input{cursor:text}
+.r145-pair :is(button,summary):hover,.r145-pair button:is([aria-pressed=true],[aria-expanded=true]){color:#075952;background:#e7f5f2}
+.r145-pair :focus-visible{outline:2px solid #238b85;outline-offset:1px}
+.pw-toolbar,.pw-search,.pw-pages,.pw-status{display:flex;align-items:center;gap:8px;padding:7px 13px;flex:none;border-bottom:1px solid var(--pw-line)}
+.pw-toolbar{flex-wrap:wrap;z-index:16}
+.pw-toolbar .pw-owner{flex:1 1 125px;position:relative;min-width:0;max-width:370px}
+.pw-owner summary{display:block;overflow:hidden;text-overflow:ellipsis;font:600 14px var(--pw-mono);list-style:none;line-height:21px}
+.pw-owner summary::after{content:"⌄";color:#587080;float:right}
+.pw-owner > div,.pw-peers{padding:8px;position:absolute;z-index:25;max-height:min(390px,43vh);overflow:auto;border:1px solid #c5d2e0;background:#fff;box-shadow:0 8px 20px #25374b23;border-radius:8px}
+.pw-owner > div{left:0;top:calc(100% + 4px);width:100%;min-width:min(265px,53vw)}
+.pw-owner[data-pair-picker=right]>div{left:auto;right:0}
+.pw-owner input{display:block;position:sticky;top:0;width:100%;margin-bottom:5px;z-index:1}
+.r145-pair .pw-owner button,.r145-pair .pw-peers>button{width:100%;display:block;text-align:left;border:none;white-space:normal;overflow-wrap:anywhere}
+.r145-pair small{font-size:12px;color:#516878;display:block}
+.pw-search{flex-wrap:wrap}
+.pw-search label{display:flex;align-items:center;gap:5px;font-size:13px;white-space:nowrap}
+.pw-filters{display:flex;min-width:0;gap:4px;flex:1 1 188px}
+.pw-filters input{width:100%;flex:1}
+.pw-filters select{max-width:45%}
+.pw-surface{display:flex;flex-direction:column;flex:1 1 0;min-height:0;position:relative}
+.pw-pages:empty{display:none}
+.pw-pages{padding:3px 13px;justify-content:space-around;font-size:12px}
+.r145-pair .pw-pages button{min-height:24px;padding:2px 8px;margin:0 6px}
+.pw-view{min-height:0;flex:1 1 0;background:radial-gradient(#d7e1ec .8px,transparent 1px) 0 0 / 18px 18px,#f6f8fb;display:flex;overflow:auto;overscroll-behavior:contain;touch-action:none;user-select:none;cursor:grab;overflow-anchor:none}
+.pw-view:active{cursor:grabbing}
+.pw-view .pw-scene{display:block;flex:none;margin:auto;max-width:none;max-height:none}
+.pw-scene [role=button],.pw-scene [data-pair-label]{cursor:pointer}
+.pw-scene text{font:14px var(--pw-mono);fill:var(--pw-ink)}
+.pw-block > rect{fill:#fff;stroke:#486178;stroke-width:1.8}
+.pw-block .pw-head{fill:#eaf0f7}
+.pw-block.pw-frame .pw-head{fill:#f1f5f9}
+.pw-block [role=button]:hover .pw-head{fill:#d0f0ec}
+.pw-block .pw-instance{font-size:16px;font-weight:700}
+.pw-block .pw-module,.pw-point .pw-heading{font-size:12px;fill:#526579}
+.pw-point .pw-heading{font-weight:650;fill:#5d547b}
+.pw-point .pw-caption{font:12px system-ui;fill:#87531a}
+.pw-point .pw-label{font-weight:550}
+.pw-point .pw-hit{fill:transparent;stroke:none}
+.pw-point .pw-dot{stroke:#365c80;fill:#365c80;stroke-width:1.6}
+.pw-point.pw-clock .pw-dot{stroke:#a65f86;fill:#a65f86}
+.pw-point .pw-arrow{fill:none;stroke:#fff;stroke-width:1.75}
+.pw-point .pw-ring{fill:none;stroke:none}
+.pw-point.pw-pending .pw-ring{stroke:#a75a0a;fill:#fff2dc}
+.pw-point.pw-pending .pw-dot{stroke:#a75a0a;fill:white}
+.pw-point.pw-pending .pw-arrow{stroke:#a75a0a}
+.pw-point.is-current .pw-ring,.pw-point [data-pair-pin]:hover .pw-ring,.pw-point.is-good .pw-ring{stroke:#006e66;stroke-width:2;fill:#ccf4ee}
+.pw-point.is-good .pw-ring{stroke-dasharray:4 3}
+.pw-point.is-current .pw-label,.pw-point [data-pair-inspect]:hover .pw-label{fill:var(--pw-green);text-decoration:underline}
+.pw-point.is-bad{opacity:.52}
+.pw-wire-hit{fill:none;stroke:transparent;stroke-width:15}
+.pw-wire{fill:none;stroke:#137b75;stroke-linejoin:round;pointer-events:none}
+.pw-scene .pw-wire-text{paint-order:stroke;stroke:#fff;stroke-width:5px;stroke-linejoin:round;fill:var(--pw-green);font-size:13px}
+[data-pair-edge]:is(:hover,.is-active) .pw-wire{stroke:#0a58b4;stroke-width:3.5}
+[data-pair-edge]:is(:hover,.is-active) .pw-wire-text{fill:#0a58b4;text-decoration:underline}
+[data-pair-edge].is-muted:not(:hover){opacity:.27}
+.pw-status{height:51px;box-sizing:border-box;overflow:auto;border-top:1px solid var(--pw-line);border-bottom:none;white-space:nowrap;scrollbar-width:thin;color:#40596b;font-size:13px}
+.pw-status [role=status]{flex:1;min-width:130px;overflow:hidden;text-overflow:ellipsis}
+.pw-status [data-pair-name]{font-family:var(--pw-mono);flex:0 0 176px}
+.pw-peers{bottom:56px;right:12px;width:min(400px,93%)}
+.pw-peers>div{display:flex;align-items:center;justify-content:space-between;gap:4px;overflow-wrap:anywhere}
+.pw-compare{display:grid;grid-template-columns:1fr 1fr;min-height:0;flex:1}
+.pw-column{overflow:auto;min-height:0;border-right:1px solid var(--pw-line);padding:0 10px}
+.pw-item{display:flex;align-items:center;gap:5px;padding:6px;border-bottom:1px solid var(--pw-line)}
+.r145-pair .pw-item>button:first-child{flex:1;text-align:left;padding:5px;border:none;white-space:normal;overflow-wrap:anywhere;background:transparent}
+.pw-item b{font:600 15px var(--pw-mono)}
+.pw-item.is-current,.pw-item:hover{background:#e7f5f2}
+.pw-item.is-good [data-pair-pin]{border:2px dashed var(--pw-green)}
+.pw-item.is-bad [data-pair-pin]{color:#68798a}
+@media(max-width:800px){.pw-toolbar,.pw-status,.pw-search{gap:5px;padding:5px}.r145-pair :is(button,summary,input,select){font-size:12px;padding:4px 7px}.pw-toolbar .pw-owner{flex-basis:32%}.pw-status [role=status]{white-space:normal;max-height:41px;font-size:12px;min-width:160px}.pw-item{align-items:stretch;flex-direction:column}}

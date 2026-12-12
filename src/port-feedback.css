@@ -1,0 +1,13 @@
+
+.app>.r121-draft-notice{position:static;inset:auto;flex:0 0 auto;box-sizing:border-box;width:100%;max-height:22vh;overflow:auto;z-index:auto;border:0;border-top:1px solid #d9a786;border-radius:0;box-shadow:none;padding:5px 12px;background:#fff3e8;color:#812b12;font:600 12px/1.4 system-ui,"Microsoft JhengHei",sans-serif}
+.app>.r121-draft-notice[hidden],#wiu-port-rtl-state[hidden]{display:none!important}
+.app>.r121-draft-notice span{overflow-wrap:anywhere;min-width:0}
+.app>.r121-draft-notice button{font-size:12px;cursor:pointer;padding:4px 9px}
+#wiu-port-rtl-state{white-space:nowrap;background:#ffecd9;color:#872c0b;padding:2px 7px;border-radius:4px;font:600 12px/1.4 system-ui,"Microsoft JhengHei",sans-serif}
+.r121-has-drafts .app .desk-status #issueToggle{order:-1;background:#ffecd9;color:#872c0b;border:1px solid #d9a786}
+.r121-has-drafts #r69-diagram-rtl::after{content:' · 上次有效版本';font-weight:600;color:#932e11}
+.r121-has-drafts .r120-signal-table .r120-field-error{display:none}
+.r121-has-drafts:not(.a-assembly)>.a-toast,.r121-has-drafts:not(.a-assembly) #toast{bottom:106px!important;pointer-events:none}
+#inlineLayer .inline-name-cell:has(input.r84-invalid) .name-rich{opacity:0!important}
+#inlineLayer .inline-name-cell input.r84-invalid{opacity:1!important;color:#8b2910!important;-webkit-text-fill-color:#8b2910!important;background:#fff5ea!important}
+.r120-signal-table td input[data-grid-field][aria-invalid=true]{outline:2px solid #b04b21!important;outline-offset:-2px!important}

@@ -9,41 +9,57 @@
   function stage(tab){return ({setup:0,modules:1,connections:2,graph:2,lesson:2,ports:2,nets:2,assigns:2,defines:2,advanced:2,check:3,export:4,bundle:4})[tab]??-1;}
   function heading(kicker,title,description,action=''){return '<div class="ux-page-heading"><div><h2 tabindex="-1">'+esc(title)+'<\/h2><p>'+esc(description)+'<\/p><\/div>'+action+'<\/div>';}
   const topics=[
+    {title:'試接一條線',desc:'點兩端的 data 圓點, 看這條線在 Top RTL 中如何連接.',tags:'練習 入門 接腳 pin 接線圖 只看兩端',action:'first-wire',label:'開始試接',level:'練習'},
+    {title:'功能導覽',desc:'依照畫面上的操作名稱或工程用語搜尋功能.',tags:'接線表 連線表 架構總覽 模組 實例 instance 新增子模組 只看兩端 define org',action:'tool-directory',label:'搜尋功能',level:'查詢'},
     {title:'用畫布完成 Block、Top 與 Visio',desc:'名稱直接輸入、調整排列、點兩端接線，再看 Top 結構成圖。',tags:'畫布 縮放 拖曳 visio vbs GUI Top group port 快捷鍵',action:'canvas-guide',label:'查看畫布操作',level:'畫布操作'},
     {title:'完整範本：Top I/O 與接線',desc:'兩個一般示範模組已接好；同一份設計可修改、復原並產生 RTL／gen_top／Empty。',tags:'入門 教學 wire port 接線 gen_top empty',action:'demo',label:'開啟完整範本',level:'01 / 入門'},
-    {title:'操作說明與支援範圍',desc:'查詢匯入、接線、位寬、保存、限制與驗證狀態。',tags:'README 支援 限制 保存 載入',action:'readme',label:'開啟 README',level:'操作參考'},
+    {title:'操作說明與支援範圍',desc:'查詢匯入、接線、位寬、保存、限制與驗證狀態。',tags:'README 支援 限制 保存 載入 匯入 匯出',action:'readme',label:'開啟 README',level:'操作參考'},
   ];
   function help(query=''){
     const q=query.trim().toLowerCase(),found=topics.filter(t=>(t.title+' '+t.desc+' '+t.tags).toLowerCase().includes(q));
-    return heading('HELP & EXAMPLES','需要時，找到剛好的說明。','先從完整範本看懂接線，再依需要查閱操作與工具說明。')+'<label class="ux-help-search">搜尋主題<input id="ux-help-search" placeholder="例如：入門、8 通道、define、org…" value="'+esc(query)+'"><\/label><div class="ux-help-grid">'+found.map(t=>'<article class="ux-help-card"><span class="ux-kicker">'+t.level+'<\/span><h3>'+t.title+'<\/h3><p>'+t.desc+'<\/p><button data-action="'+t.action+'">'+t.label+' →<\/button><\/article>').join('')+'<\/div>'+(!found.length?'<p class="a-note">沒有符合的主題。<\/p>':'')+'<details class="a-reference-details"><summary>更多工程參考<\/summary><div class="a-actions"><\/div><\/details>';
+    return heading('HELP & EXAMPLES','說明與練習','先試接一條線, 再用自己的 RTL 建立設計.')+'<label class="ux-help-search">搜尋主題<input id="ux-help-search" placeholder="搜尋試接、畫布、匯入或匯出" value="'+esc(query)+'"><\/label><div class="ux-help-grid">'+found.map(t=>'<article class="ux-help-card"><span class="ux-kicker">'+t.level+'<\/span><h3>'+t.title+'<\/h3><p>'+t.desc+'<\/p><button data-action="'+t.action+'">'+t.label+' →<\/button><\/article>').join('')+'<\/div>'+(!found.length?'<p class="a-note">沒有符合的主題。<\/p>':'')+'<details class="a-reference-details"><summary>更多工程參考<\/summary><div class="a-actions"><\/div><\/details>';
   }
   function deliveryChoices(kind){return '<div class="ux-delivery-choice" aria-label="選擇產物"><button data-action="ux-delivery" data-kind="company" aria-pressed="'+(kind==='company')+'"><strong>工作包 工作檔案<\/strong><span>建議下載。FPGA／ASIC 雙分支 RTL、org 與執行腳本。<\/span><\/button><button data-action="ux-delivery" data-kind="rtl" aria-pressed="'+(kind==='rtl')+'"><strong>只取目前單一組態 Verilog<\/strong><span>僅下載目前編輯中的 Top；子模組需另外提供。<\/span><\/button><\/div>';}
   function home(p,options={}){
     const exists=options.hasWork||p.modules.length||p.instances.length||p.nets.length;
-    return '<main class="ux-home fg-home"><div class="fg-home-content"><div class="fg-home-mark" aria-hidden="true">WIU / TOP ASSEMBLY<\/div><h1>從兩個模組，<br>走完 gen_top 流程。<\/h1><p>Top I/O 與兩個原始模組已完整接好。<br>從正常接線到 Empty 覆寫，最後帶走可執行的工具包。<\/p><div class="fg-home-primary"><button class="a-primary" data-action="'+(exists?'ux-resume':'learning-start')+'">'+(exists?'繼續 '+esc(p.top):'開啟完整範本')+' →<\/button><span>'+(exists?'保留目前的設定，接著做。':'原始兩模組 · 接線 / Empty / 執行交付')+'<\/span><\/div><div class="fg-home-secondary"><button data-action="ux-new">建立我的設計<\/button><button data-action="load">開啟已保存的專案<\/button>'+(exists?'<button data-action="learning-start">開啟完整範本<\/button>':'')+'<\/div><p class="fg-home-note">完整工具與手冊都在「說明」。離線使用，資料留在本機。<\/p><\/div><\/main>';
+    return '<main class="ux-home fg-home"><div class="fg-home-content"><div class="fg-home-mark" aria-hidden="true">WIU / TOP ASSEMBLY<\/div><h1>從兩個模組，<br>走完 gen_top 流程。<\/h1><p>Top I/O 與兩個原始模組已完整接好。<br>從正常接線到 Empty 覆寫，最後帶走可執行的工具包。<\/p><div class="fg-home-primary"><button class="a-primary" data-action="'+(exists?'ux-resume':'learning-start')+'">'+(exists?'繼續 '+esc(p.top):'開啟完整範本')+' →<\/button><span>'+(exists?'保留目前的設定，接著做。':'原始兩模組 · 接線 / Empty / 執行交付')+'<\/span><\/div><div class="fg-home-secondary"><button data-action="ux-new">建立我的設計<\/button><button data-action="load">開啟已保存的專案<\/button>'+(exists?'<button data-action="learning-start">開啟完整範本<\/button>':'')+'<\/div><p class="fg-home-note">可透過「說明」查找操作方式. 設計資料留在本機.<\/p><\/div><\/main>';
   }
   function navigation(p,tab){
     const current=tab==='ports'&&!p.instances.length?0:stage(tab);
     return '<nav class="fg-workflow-nav" aria-label="設計流程">'+[['setup','建立設計'],['modules','放入模組'],['connections','完成接線'],['check','檢查設計'],['bundle','取得成果']].map(([id,label],i)=>'<button data-tab="'+id+'"'+(current===i?' aria-current="step"':'')+'><span>'+(i+1)+'<\/span><strong>'+label+'<\/strong><\/button>').join('')+'<\/nav>';
   }
   function contextTabs(){return '';}
+  function toolTerms(value){
+  const s=String(value||'').normalize('NFKC').toLowerCase().trim();
+  const aliases=[['pin','pins','port','ports','接腳','腳位','引腳'],['instance','instances','實例'],['module','modules','模組'],['submodule','子模組'],['net','wire','線名'],['group','群組','分組'],['接線表','連線表'],['接線圖','連線圖'],['中斷連線','空接','nc'],['儲存','保存','存檔'],['匯入','導入','import'],['匯出','export'],['時脈','時鐘','clock','clk'],['重置','reset','rst_n']];
+  const words=s.split(/\s+/);
+  return words.map(w=>aliases.find(list=>list.includes(w))||[w]);
+}
   const toolItems=[
+    ['說明','試接一條線','接上 data, 查看產生的 Top RTL','first-wire','練習 教學 tutorial practice tx rx'],
+    ['來源與模組','新增子模組','建立新模組的介面圖, 先編輯接腳與位寬','wb-add','新增模組 新建 建立子模組 submodule module block pin'],
+    ['接線','接線圖','顯示完整 Top 與所有實例','wb-graph','graph top instance'],
+    ['接線','只看兩端','選擇兩顆實例, 或選一顆實例和 Top 外框','pair-view','雙端 雙端接線 兩個模組 對接 兩端 pair focus instance'],
+    ['接線','架構總覽','依群組檢視模組之間的接線','group-view','架構圖 總覽圖 group architecture overview'],
+    ['接線','接線檢查','查看錯誤、提醒與待接的接腳','tab:check','check error warning 驗證 驅動 衝突'],
     ['專案','建立新的 Top','從既有 RTL 或 Top 介面開始','ux-new','new 新建'],
     ['專案','開啟專案','恢復名稱、接線與導讀進度','load','json 載入 load'],
     ['專案','儲存專案','下載下次可以繼續編輯的 JSON','save','json 保存'],
     ['來源與模組','匯入 RTL','讀入 .v／.sv，更新或加入子模組','import-rtl','bottom up source'],
     ['來源與模組','定義暫代子模組','RTL 還沒完成，先列介面並放入 instances','flow-module-interface','top down stub placeholder'],
     ['來源與模組','增加多個相同模組','同一份 RTL，建立多個 instances','flow-instances','8 cemac core 重複 批次'],
-    ['接線','接腳與連線','逐一設定接法；也可切到批次表格','tab:connections','pin 常數 constant 空接 open 浮接 切片'],
+
     ['接線','Top 對外接腳','新增或修改 input／output／inout','tab:ports','io port'],
     ['接線','內部接線','命名並宣告模組之間的 wire','tab:nets','net 線名 中間 wire'],
     ['接線','訊號運算','反相、拼接、切片與 assign','tab:assigns','reset 反向 expression'],
-    ['接線','建議同名接線','先看建議與位寬，再選擇套用','suggest','auto connect 自動 同名'],
+    ['接線','同名建議','核對位寬及時脈域, 再決定哪些接腳一起連接','suggest','auto connect 自動 建議同名接線 同名 clock reset clk rst_n'],
     ['條件與參數','Defines 條件與位寬','編輯巨集、include 與 ASIC／FPGA 組態','tab:defines','define macro ifdef asic fpga'],
     ['條件與參數','Top 參數','設定 parameter／localparam','flow-parameters','parameter localparam'],
-    ['成果','檢查設計','定位未接、位寬、驅動等問題','tab:check','error warning 驗證'],
-    ['成果','下載 Verilog','取得目前單一組態的 Top RTL','tab:export','download .v'],
-    ['成果','RTL 與外部工具工作包','工作包 雙模式 RTL、org 與英文 README','tab:bundle','下載 zip output cfg gen_empty'],
+
+    ['成果','下載 Top RTL','目前單一組態的 Verilog','delivery-rtl','下載 download .v'],
+    ['成果','下載 gen_top 輸入','取得目前組態的 org 和 Define 檔案','delivery-org','下載 .v.org gen_top 相容性'],
+    ['成果','設定 Empty 輸出','修正輸出覆寫、預覽及下載 Empty 與 cfg','delivery-empty','output.cfg stub 暫代'],
+    ['成果','Linux 工作包','雙模式 RTL、org、執行腳本與傳送步驟','bundle-open','下載 zip output cfg gen_empty bash csh SHA-256'],
     ['gen_top','匯入既有 org','帶入接線指令並核對子模組','import-org','load .org'],
     ['gen_top','進階 org 指令','保留原文與設定輸出格式','tab:advanced','format directive c_code'],
     ['介面圖','開啟介面圖','原有繪圖、分組、RTL 收合與 Visio 匯出','diagram-open','vbs svg 摺疊 折疊 rtl diagram'],
@@ -58,7 +74,7 @@
     'pin-connect':['設定接腳綁定','從選取的 instance 接腳設定用途','pin 設定 常數 空接 浮接 綁定','pin'],
     'graph-group-ports':['查看組內接腳','在圖面點選 Group 或從追蹤 Group 選組別','分組 註解 group 成員','group'],
     'graph-connect-mode':['接線模式','在 Top 選起點和終點','連接 pin pad 導線','graph'],
-    'graph-table':['連線表','用表格檢查或批次設定接線','接線表 綁定 bindings 批次','graph'],
+    'graph-table':['接線表','用表格檢查或批次設定接線','連線表 接腳與連線 綁定 bindings 批次 pin 常數 constant 空接 open 浮接 切片','table'],
     'graph-crossing-review':['圖面檢查','定位跳線、線距、pad 與 Block 問題','幾何 跨線 弧橋 跳線 線距 間距 重疊 座標','graph'],
     'graph-repair-jumps':['修復線距與擴大空間','在圖面檢查中定位並修復','橋 接線衝突 排線 繞線','review'],
     'graph-optimize':['重新自動走線','重新計算並取代已儲存的手動轉折','重新最佳化走線 重排 重新排線 繞線','layout'],
@@ -84,11 +100,11 @@
   function tools(){
     const extra=Object.entries(commands).map(([id,[label,desc,tags,scope]])=>[
       scope==='bundle'?'交付':scope==='module'?'模組定義':scope==='instance'?'Top Instance':'Top 接線圖',label,desc,id,tags,scope]);
-    return '<p>搜尋要做的事，例如移除模組、線距、連線表或複製工作檔。</p><label>搜尋功能<input id="fg-tool-search" type="search" placeholder="搜尋功能或工程用語" autocomplete="off"></label><div class="fg-tool-list">'+
-      toolItems.concat(extra).map(([group,title,desc,action,tags,scope])=>'<button class="fg-tool-row" '+
+    return '<p>可搜尋按鈕名稱, 也可輸入 pin、接腳、instance 或實例.</p><label>搜尋功能<input id="fg-tool-search" type="search" placeholder="搜尋功能或工程用語" autocomplete="off"></label><div class="fg-tool-list">'+
+      toolItems.concat(extra).map(([group,title,desc,action,tags,scope],i)=>'<button class="fg-tool-row" '+
         (action.startsWith('tab:')?'data-tool-tab="'+esc(action.slice(4)):'data-tool-action="'+esc(action))+'"'+
-        (scope?' data-tool-scope="'+scope+'"':'')+' data-tool-search="'+esc([group,title,desc,tags].join(' ').toLowerCase())+'"><span>'+esc(group)+'</span><strong>'+esc(title)+'</strong><small>'+esc(desc)+'</small><b aria-hidden="true">→</b></button>').join('')+
+        (scope?' data-tool-scope="'+scope+'"':'')+' data-tool-order="'+i+'" data-tool-search="'+esc([group,title,desc,tags].join(' ').normalize('NFKC').toLowerCase())+'"><span>'+esc(group)+'</span><strong>'+esc(title)+'</strong><small>'+esc(desc)+'</small><b aria-hidden="true">→</b></button>').join('')+
       '</div><p id="fg-tool-empty" hidden>沒有符合的功能。試試「接線」、「模組」或「下載」。</p>';
   }
-  return {esc,titles,stage,home,navigation,contextTabs,heading,help,deliveryChoices,commandLabel,commandButton,tools};
+  return {esc,titles,stage,home,navigation,contextTabs,heading,help,deliveryChoices,commandLabel,commandButton,tools,toolTerms};
 });

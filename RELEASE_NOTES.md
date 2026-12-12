@@ -1,3 +1,19 @@
+# WrapItfUp r149 · 大型 Top 接線與反向追線
+
+2026-12-13 · [操作指南](README.md) · [驗證範圍與限制](docs/VERIFICATION-r149.md)
+
+本版從 GitHub 公開版 r140 更新到 r149. 網站與離線 HTML 使用相同的原始碼和建置流程.
+
+- 保留 .org 匯入與匯出的指令格式, 移除已停用的外部工具文件下載入口.
+- 首頁可從「試接一條線」或 86 顆實例的通用範例開始. 練習使用獨立專案, 可返回草稿.
+- 架構總覽整合實例間的連線, 包含未分組接腳與反向訊號. 可以依相鄰實例或指定兩端縮小範圍, 再到接線表確認完整路徑.
+- 大型接線表只繪製可見範圍附近及編輯中的列. 搜尋與批次選取以完整篩選結果為準.
+- 匯入可調整每個模組的實例數與同名時脈接法. 模組改名會檢查 RTL 引用, 並保留受限制來源的編輯保護.
+- 接線檢查分列錯誤, 待接及提醒. 完整圖仍可能有重疊與密集交叉.
+- 公開版把舊編輯器的重設範例改成 `StreamBuffer`. 已儲存的設計保留原有名稱和接線. 專案格式維持原版本.
+
+This release adds a guided first connection and an 86-instance example. The overview includes ungrouped ports, reverse signals and pair inspection. The wiring table renders a window of the filtered result. Import options, rename checks and export feedback have also been updated. The generic `StreamBuffer` reset example is specific to this public build. See the [verification report](docs/VERIFICATION-r149.md) for the reproducible checks and limitations.
+
 # WrapItfUp r140 — 霧玫瑰 Clock 與編輯區分離
 
 - 採用 A 霧玫瑰: 細圓圈與方波 #A65F86, 淡底 #F8EAF1. 未啟用為灰色虛線圓, 焦點框收在點選區內.

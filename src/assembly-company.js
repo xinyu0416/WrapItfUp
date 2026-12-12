@@ -147,7 +147,7 @@
   function scriptConfig(project){
     const c=project.companyConfig||{};
     const field=(name,otherwise)=>c[name]===undefined?otherwise:String(c[name]).trim();
-    return {genTop:field('genTop','gen_top_verilog_sysv'),genEmpty:field('genEmpty','./gen_empty.py'),python:field('python','python'),genTopArgs:arr(c.genTopArgs),pythonArgs:arr(c.pythonArgs),launcher:arr(c.launcher),environmentScript:field('environmentScript',''),verification:c.verification||{},asicDefine:field('asicDefine',''),fpgaDefine:field('fpgaDefine',''),sources:arr(c.sources).map(s=>({moduleId:String(s.moduleId||''),module:String(s.module||''),path:String(s.path||'').trim()}))};
+    return {genTop:field('genTop','gen_top_verilog_sysv'),genEmpty:field('genEmpty','./gen_empty.py'),python:field('python','python'),genTopArgs:arr(c.genTopArgs),pythonArgs:arr(c.pythonArgs),launcher:arr(c.launcher),environmentScript:field('environmentScript',''),verification:c.verification||{},asicDefine:field('asicDefine',''),fpgaDefine:field('fpgaDefine',''),sources:arr(c.sources).map(s=>({moduleId:String(s.moduleId||''),module:String(s.module||''),path:String(s.path||'').trim(),...(s.renameReview?{renameReview:true}:{})}))};
   }
   function literalPath(value,label,optional=false){
     if(!value&&optional)return '';
@@ -164,6 +164,7 @@
       const rows=c.sources.filter(s=>s.moduleId?m.id===s.moduleId:s.module===m.name);
       if(rows.length>1)fail('COMPANY_SCRIPT_SOURCE','同一模組有重複的公司路徑設定：'+m.name);
       const path=rows[0]?.path||'';
+      if(path&&rows[0].renameReview)fail('COMPANY_SCRIPT_RENAME',m.name+' 的專案 RTL 已改名或引用已變更。請開啟「修改工具路徑」核對 Linux 來源，或清空路徑使用工作包內的 RTL。');
       return {moduleId:m.id||'',module:m.name,source:m.sourceFilename||m.filename||m.name+'.v',target:m.name+'.v',path,external:!!path};
     });
     for(const key of ['genTopArgs','pythonArgs','launcher'])if(!c[key].every(x=>typeof x==='string'&&!/[\x00-\x1f]/.test(x)))fail('COMPANY_SCRIPT_ARGS',key+' 必須逐項填入參數。');

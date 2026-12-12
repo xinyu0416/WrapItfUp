@@ -86,11 +86,49 @@ function route(a,b,obstacles,serial,used=[],net='',protectedLabels=[],limits=nul
 // Compatibility entry point for the graph/geometry regression tests.
 // The full analyzer is also used by both SVG and Visio exports.
 function wireMarks(edges,pins,obstacles){return WG.analyze(edges,pins,obstacles).marks;}
+
+// Spacing repair can slide one leg of a fanout away from the others while
+// clearing a foreign wire. Rejoin simple parallel runs on a safe common lane.
+// Keep every source/target edge intact for tracing, editing and exports.
+function joinFanoutLanes(scene,bySource,ctx,spacing,waypoints){
+ let moved=0;
+ for(const group of bySource.values()){
+  if(group.length<2||group.some(e=>e.manual||waypoints[e.routeKey]||e.bidirectional||e.selection!==group[0].selection))continue;
+  const src=scene.points[group[0].source];
+  if(!src||!['left','right'].includes(src.side))continue;
+  // Only like-directed, two-bend paths can share a trunk without changing
+  // the path around a Block. Opposite branches and straight leads stay put.
+  const branches=group.filter(e=>e.points.length===3&&e.points[1][0]===e.points[1][2]);
+  for(const sign of [-1,1]){
+   const legs=branches.filter(e=>Math.sign(scene.points[e.target].y-src.y)===sign);
+   if(legs.length<2)continue;
+   const lanes=new Set(legs.map(e=>e.points[1][0]));
+   const pitch=spacing.requiredGap(false)+2*Math.max(...legs.map(spacing.halfStroke));
+   if(lanes.size===1||![...lanes].sort((a,b)=>a-b).some((x,i,xs)=>i&&x-xs[i-1]<pitch))continue;
+   const foreign=spacing.index(scene.edges.filter(e=>e.net!==group[0].net).flatMap(e=>
+    e.points.map(([x,y,u,v])=>({a:{x,y},b:{x:u,y:v},net:e.net,source:e.source,weight:e.weight}))));
+   // Prefer the dedicated Top lane, then the longest existing branch. Bound
+   // the search even when a clock has a large number of loads.
+   const longest=legs.reduce((p,e)=>Math.abs(scene.points[e.target].y-src.y)>Math.abs(scene.points[p.target].y-src.y)?e:p);
+   for(const x of new Set([src.trackX,longest.points[1][0],legs[0].points[1][0]])){
+    if(!Number.isFinite(x))continue;
+    const candidates=legs.map(e=>{
+     const dst=scene.points[e.target];
+     return [{x:src.x,y:src.y},{x,y:src.y},{x,y:dst.y},{x:dst.x,y:dst.y}];
+    });
+    if(!candidates.every((path,i)=>RQ.valid(path,legs[i],scene,ctx)&&!RQ.routeContact(path,legs[i],foreign,scene).count))continue;
+    for(let i=0;i<legs.length;i++)if(RQ.applyRoute(scene,legs[i],candidates[i]))moved++;
+    break;
+   }
+  }
+ }
+ return moved;
+}
 // r98: a complete scene is CPU-intensive for a dense top. All consumers
 // (preview, diagnostics and export) reuse one immutable-by-contract scene
 // for an identical serialized workbook. This is a bounded content cache,
 // NOT a project reference cache: in-place edits invalidate automatically.
-const sceneCache=new Map();
+const sceneCache=new Map(), layoutCache=new Map();
 function usedModules(p){const names=new Set(p.instances.map(i=>i.module));return p.modules.filter(m=>names.has(m.name));}
 // Cache artwork inputs, not source files, unused module sheets or delivery state.
 function sceneKey(p){
@@ -307,14 +345,15 @@ function prepare(project,{force=false}={}){
  return {snapshot,report:snapshot.lastRepair,changed:!!pending||best!==originalResult};
 }
 
-function create(project,{fast=false,full=false}={}){
+function create(project,{fast=false,full=false,layoutOnly=false}={}){
  const cacheKey=sceneKey(project);
- if(sceneCache.has(cacheKey)&&!(full&&sceneCache.get(cacheKey).previewOnly)){
+ if(!layoutOnly&&sceneCache.has(cacheKey)&&!(full&&sceneCache.get(cacheKey).previewOnly)){
   const result=sceneCache.get(cacheKey);
   sceneCache.delete(cacheKey);sceneCache.set(cacheKey,result);
   return result;
  }
- if(!fast)root.WIURouteProgress?.({phase:'配置方塊與接腳'});
+ if(layoutOnly&&layoutCache.has(cacheKey))return layoutCache.get(cacheKey);
+ if(!fast&&!layoutOnly)root.WIURouteProgress?.({phase:'配置方塊與接腳'});
  const pending=pendingFreeze(project),settling=settlingFreeze(project),frozen=pending||settling||validFreeze(project);
  const automatic=!frozen||!!settling;
  const S=root.WIUDiagramStyle||(typeof require==='function'?require('./diagram-style'):null),style=S.settings(project),rawPlaced=L.layout(project),top=L.topPorts(project),ends=G.endpoints(project),endByKey=new Map(ends.map(e=>[e.key,e])),rows=A.pinRows(project),points=new Map(),items=[],edges=[],notes=[],groups=[],labels=[];
@@ -335,14 +374,71 @@ function create(project,{fast=false,full=false}={}){
  // never collapse onto the same generic 40-unit escape column.
  const topLanes=frozen?.autoSize?.topLanes||(!frozen&&!(project.workbook.layoutLocks||[]).length?{pitch:28,left:topRows.left.length,right:topRows.right.length}:null);
  if(topLanes){autoSize.expansion.topLanes=topLanes;if(!frozen&&placed.length){const dx=Math.max(0,leftX+120+topLanes.left*topLanes.pitch-Math.min(...placed.map(b=>b.x)));if(dx){for(const b of placed)b.x+=dx;autoSize.expansion.widthAdded=(autoSize.expansion.widthAdded||0)+dx;autoSize.expansion.changedInstances=placed.length;}}}
- const rightReserve=Math.max(580,topLanes?120+topLanes.right*topLanes.pitch:0);
+ // Keep reserved lanes for dense and previously saved drawings. Small new
+ // graphs need only the corridor that actually carries the right-side pins.
+ const trunkOrder=new Map();
+ if(!frozen&&topLanes&&placed.length>=12&&project.connections.length>=500&&style.route==='orthogonal'&&!Object.keys(project.workbook?.graphPositions||{}).length&&!Object.keys(project.workbook?.wireRoutes||{}).length&&!placed.some(b=>b.shape==='bar')){
+   const counts=new Map();for(const row of rows)if(row.expr&&row.port.direction==='input')counts.set(row.expr,(counts.get(row.expr)||0)+1);
+   for(const row of topRows.left)if(row.p.direction==='input'&&(counts.get(row.p.name)||0)>=Math.max(6,placed.length*.35)&&trunkOrder.size<8)trunkOrder.set(row.p.name,trunkOrder.size);
+   if(trunkOrder.size){
+     const extra=trunkOrder.size*34+56;
+     const columns=new Map();for(const b of placed){const items=columns.get(b.x)||[];items.push(b);columns.set(b.x,items);}
+     for(const col of columns.values())col.sort((a,b)=>a.y-b.y).forEach((b,i)=>{b.y+=extra+i*92;});
+     autoSize.expansion.highFanout=trunkOrder.size;autoSize.expansion.changedInstances=placed.length;
+   }
+ }
+ // r149. Assign one track to each simultaneous forward connection
+ // in adjacent columns. Only fresh automatic layouts may grow in width.
+ const channelX=new Map();
+ if(!frozen&&topLanes&&placed.length>=12&&project.connections.length>=500&&style.route==='orthogonal'&&!Object.keys(project.workbook?.graphPositions||{}).length&&!Object.keys(project.workbook?.wireRoutes||{}).length&&!placed.some(b=>b.shape==='bar')){
+   const columns=[...new Set(placed.map(b=>b.x))].sort((a,b)=>a-b), byPin=new Map(),byNet=new Map(),bins=columns.map(()=>[]);
+   for(const b of placed){
+     const column=columns.indexOf(b.x);
+     for(const side of ['left','right'])for(const pt of b.columns[side])if(pt)byPin.set(b.instance.id+'::'+pt.port.name,{column,y:b.y+pt.y,side});
+   }
+   for(const row of rows)if(row.port.direction==='output'&&row.expr&&byPin.has(row.key))byNet.set(row.expr,{...byPin.get(row.key),key:row.key});
+   for(const row of rows)if(row.port.direction==='input'&&row.expr){
+     const a=byNet.get(row.expr),b=byPin.get(row.key);
+     if(a?.side==='right'&&b?.side==='left'&&a.column+1===b.column&&a.y!==b.y){
+       bins[a.column].push({key:a.key+'\n'+row.key,a:a.y,b:b.y,lo:Math.min(a.y,b.y),hi:Math.max(a.y,b.y)});
+     }
+   }
+   let dx=0;
+   for(let i=0;i<columns.length;i++){
+     const col=placed.filter(b=>b.x===columns[i]&&!b._shift149);
+     for(const b of col){b.x+=dx;b._shift149=true;}
+     if(!bins[i].length)continue;
+     const left=Math.max(...col.map(b=>b.x+b.width)),next=columns[i+1]+dx;
+     const allocate=list=>{
+       const ends=[];
+       for(const row of list.sort((a,b)=>a.lo-b.lo||a.hi-b.hi)){
+         let track=ends.findIndex(y=>y+20<row.lo);
+         if(track<0)track=ends.length;
+         ends[track]=row.hi;row.track=track;
+       }
+       return ends.length;
+     };
+     const down=allocate(bins[i].filter(r=>r.b>r.a)),up=allocate(bins[i].filter(r=>r.b<r.a));
+     const need=190+trunkOrder.size*26+18*(up+down);
+     const extra=Math.max(0,need-(next-left));
+     for(const r of bins[i])channelX.set(r.key,left+88+18*(r.b>r.a?up+down-1-r.track:r.track));
+     dx+=extra;
+   }
+   for(const b of placed)delete b._shift149;
+   if(dx){autoSize.expansion.widthAdded=(autoSize.expansion.widthAdded||0)+dx;autoSize.expansion.changedInstances=placed.length;}
+ }
+ const compactSide=!frozen&&topLanes&&placed.length<=5&&project.connections.length<=40
+   &&!Object.keys(project.workbook.wireRoutes||{}).length&&!trackSpace;
+ const gutter=frozen?.autoSize?.rightReserve??(compactSide?184:580);
+ const rightReserve=Math.max(gutter,topLanes?120+topLanes.right*topLanes.pitch:0);
+ if(compactSide)autoSize.expansion.rightReserve=rightReserve;
  const rightX=Math.max(leftX+1050,...placed.map(b=>b.x+b.width+rightReserve))+(autoSize.expansion.extraRight||0),width=rightX+outer+24,height=Math.max(500,...placed.map(b=>b.y+b.height+(b.barColumns?.bottom.length?140:70)),150+Math.max(top.left.length,top.right.length)*48,...Object.values(topRows).flat().map(r=>r.y+100))+(autoSize.expansion.extraBottom||0);
  const rawHeight=Math.max(500,...rawPlaced.map(b=>b.y+b.height+(b.barColumns?.bottom.length?140:70)),150+Math.max(top.left.length,top.right.length)*48,...Object.values(topRows).flat().map(r=>r.y+100));
  if(!frozen)autoSize.expansion.heightAdded=Math.max(0,height-rawHeight);
  autoSize.expansion.active=!frozen&&(autoSize.expansion.changedInstances>0||autoSize.expansion.widthAdded>0||autoSize.expansion.heightAdded>0);
  const obstacles=placed.map(b=>({x:b.x,y:b.y,width:b.width,height:b.height}));
  const denseRouting=!!root.WIUInteractiveRouting&&project.connections.length>200;
- const quickRouter=(denseRouting||topLanes)?FastRoute.router(obstacles,{minX:leftX+30,maxX:rightX-30,minY:headerBottom+30,maxY:height-48,leftLaneEnd:topLanes?leftX+64+topLanes.left*topLanes.pitch:null,rightLaneStart:topLanes?rightX-64-topLanes.right*topLanes.pitch:null}):null;
+ const quickRouter=(denseRouting||topLanes)?FastRoute.router(obstacles,{trunkOrder,channelX,minX:leftX+30,maxX:rightX-30,minY:headerBottom+30,maxY:height-48,leftLaneEnd:topLanes?leftX+64+topLanes.left*topLanes.pitch:null,rightLaneStart:topLanes?rightX-64-topLanes.right*topLanes.pitch:null}):null;
  const ink=style.monochrome?'#222222':'#392849',muted=style.monochrome?'#555555':'#615a67';
  const note=(label,value,kind='expression')=>notes.push({label,value:String(value),kind});
  const text=(value,x,y,align='start',options={})=>{const t=D.text(value,x,y,align,{size:12,color:ink,...options},measure);items.push(t);return t;};
@@ -389,7 +485,7 @@ function create(project,{fast=false,full=false}={}){
    });
    for(const side of ['top','bottom'])for(const row of b.barColumns[side]){
     const p=row.port,key=i.id+'::'+p.name,e=endByKey.get(key),px=x+row.x,py=y+row.y,ly=y+row.labelY;
-    points.set(key,{x:px,y:py+(side==='top'?-7:7),side,key,instance:i.id,row,padX:px,padY:py});
+    points.set(key,{x:px,y:py+(side==='top'?-7:7),side,key,instance:i.id,row,group:i.id+'::bar::'+row.group,padX:px,padY:py});
     paintFor(i.id,()=>{
      glyph(px,py,p.direction,side,muted,key);
      pinWidth(p,key,px,py,side,muted);
@@ -417,12 +513,23 @@ function create(project,{fast=false,full=false}={}){
    if(e?.expr==null)note(i.name+'.'+p.name,'未設定','unconfigured');else if(e.expr==='')note(i.name+'.'+p.name,'刻意留空（NC）','open');if(e?.expr&&!identifier(e.expr))note(i.name+'.'+p.name,e.expr,'expression');
   }
  }
- for(const g of topGroups){groups.push(g);paint.push(()=>drawGroup(g,g.side==='left'?12:rightX+12,g.top,outer-24,g.bottom-g.top,g.color));}
+ // Keep external group titles next to the pin column even with short names.
+ const titleWidth=Math.min(outer-24,Math.max(104,...topGroups.map(g=>Math.ceil(measure(g.name,'12px')*1.14+40)),
+   ...Object.values(topRows).flat().map(r=>measure(r.p.name,'12px')+36)));
+ for(const g of topGroups){groups.push(g);paint.push(()=>drawGroup(g,g.side==='left'?leftX-titleWidth-12:rightX+12,g.top,titleWidth,g.bottom-g.top,g.color));}
  for(const side of ['left','right'])topRows[side].forEach(({p,index,y,g,key:gkey})=>{const key='top::'+p.id,x=side==='left'?leftX:rightX,cc=g?S.color(project,gkey,topDiagram.groups[side].indexOf(g),g.name,g.color):muted;
-  points.set(key,{x:x+(side==='left'?7:-7),y,side:side==='left'?'right':'left',outerSide:side,key,index,padX:x,splitNetId:frozen?.autoSize?.splitSourceIds?.[key],...(topLanes?{trackX:x+(side==='left'?1:-1)*((topLanes.start||48)+index*topLanes.pitch)}:{})});
+  points.set(key,{x:x+(side==='left'?7:-7),y,side:side==='left'?'right':'left',outerSide:side,key,index,group:gkey,padX:x,splitNetId:frozen?.autoSize?.splitSourceIds?.[key],...(topLanes?{trackX:x+(side==='left'?1:-1)*((topLanes.start||48)+index*topLanes.pitch)}:{})});
 
   paint.push(()=>{glyph(x,y,p.direction,side,cc,key);pinWidth(p,key,x,y,side==='left'?'right':'left',cc);if(p.waveType==='clock')items.push(...D.clockMarker(x+(side==='left'?17:-17),y,{monochrome:style.monochrome,key}));text(p.name,x+(side==='left'?-18:18),y,side==='left'?'end':'start',{size:12,bold:true,role:'top-port-name',key});if(p.comment)text(p.comment,x+(side==='left'?-18:18),y+17,side==='left'?'end':'start',{size:10,color:muted,role:'port-comment',key});});
  });
+ // Group mode uses this layout for physical sides and relative ordering.
+ // Its compact projection has separate view coordinates. A layout-only cache
+ // cannot masquerade as a finished scene or suppress full routing repairs.
+ if(layoutOnly){
+  const layout={layoutOnly:true,placed,points:Object.fromEntries(points),groups,topBoundary:{left:leftX,right:rightX,headerBottom,bottom:height-18,lanes:topLanes},width,height,style,autoSize:autoSize.expansion};
+  layoutCache.set(cacheKey,layout);while(layoutCache.size>4)layoutCache.delete(layoutCache.keys().next().value);
+  return layout;
+ }
  const drawn=new Set(),named=new Set(),labelOverflow=[];
  const overlaps=(a,b,pad=7)=>a.x<b.x+b.width+pad&&a.x+a.width>b.x-pad&&a.y<b.y+b.height+pad&&a.y+a.height>b.y-pad;
  const routedWaypoints=project.workbook?.wireRoutes||{};
@@ -475,7 +582,7 @@ function create(project,{fast=false,full=false}={}){
    for(const pos of spots){const candidate=D.text(value,pos.x,pos.y,'middle',{size:11,color:cc,role:'net-label',net,groupObject:'net:'+net},measure);
     if(candidate.x<leftX+12||candidate.x+candidate.width>rightX-12||candidate.y<50||candidate.y+candidate.height>height-10)continue;
     if(obstacles.some(o=>overlaps(candidate,o,9))||labels.some(l=>overlaps(candidate,l,10)))continue;
-    // The label may cover its own wire; it may never erase another net.
+    // Provisional router spacing hints only. Final labels clear every net after routing.
     const coversForeign=edges.some(edge=>edge.net!==net&&edge.points.some(([x1,y1,x2,y2])=>{
      const lx=candidate.x-6,rx=candidate.x+candidate.width+6,ty=candidate.y-6,by=candidate.y+candidate.height+6;
      if(Math.abs(x1-x2)<.1)return x1>=lx&&x1<=rx&&Math.max(y1,y2)>=ty&&Math.min(y1,y2)<=by;
@@ -577,6 +684,10 @@ function create(project,{fast=false,full=false}={}){
   }
   const repair=denseRouting?{moves:0}:RQ.repairSpacing(routingScene,{passes:bounded?1:6,maxRoutes:bounded?48:145});
   routingResult.summary.repairs=repair.moves;
+  if(!frozen&&!denseRouting){
+   routingResult.summary.joinedFanout=joinFanoutLanes(routingScene,bySource,context,spacing,routedWaypoints);
+   trackMoves+=routingResult.summary.joinedFanout;
+  }
   // r100: prioritize user-ready output: untangle corner-on-corner collisions
   // in the initial automatic solution, before labels, SVG and native Visio.
   const corner=denseRouting?{fixed:0}:Corner.repairs(routingScene,bounded?{maxFixes:8}:{});
@@ -606,23 +717,52 @@ function create(project,{fast=false,full=false}={}){
  // Place labels AFTER the final (possibly automatically spread) wire geometry.
  // Otherwise a label may stay in the old position after its route has moved.
  // One shared name per logical net; bit selections belong to their branch.
- if(!fast&&(style.showWireNames||edges.some(e=>e.selection))){
+ const branchLabels=project.workbook?.wireLabels||[];
+ const showNetLabels=style.showWireNames||edges.some(e=>e.selection);
+ // Reserve the complete backing + border, not only the glyphs. Horizontal
+ // labels fit halfway between rows on a 32-unit pitch. Vertical labels sit
+ // beside the wire, so even long names never erase part of their own route.
+ const painted=(!fast&&showNetLabels)||branchLabels.length?WG.paintedAreaIndex(geometry.renderPaths,edges):null;
+ if(painted){
+  for(const m of geometry.marks)if(m.kind==='junction')painted.reserve({l:m.x-4,r:m.x+4,t:m.y-4,b:m.y+4});
+  for(const item of items){
+   if(item.role==='directional-port'){
+    const xs=item.points.map(p=>p[0]),ys=item.points.map(p=>p[1]);
+    painted.reserve({l:Math.min(...xs)-1,r:Math.max(...xs)+1,t:Math.min(...ys)-1,b:Math.max(...ys)+1});
+   }else if(item.role==='bus-slash'||item.role==='pin-width-lead'){
+    painted.reserve({l:Math.min(item.x1,item.x2)-1,r:Math.max(item.x1,item.x2)+1,t:Math.min(item.y1,item.y2)-1,b:Math.max(item.y1,item.y2)+1});
+   }else if(['instance','clock-pin','port-width','open','unconfigured'].includes(item.role)){
+    painted.reserve({l:item.x-1,r:item.x+item.width+1,t:item.y-1,b:item.y+item.height+1});
+   }
+  }
+ }
+ function positionLabel(template,x,y,horizontal,annotation=false){
+  const dx=template.width/2+10,dy=Math.ceil(template.height/2)+6;
+  const offsets=horizontal?[[0,-dy],[0,dy],[0,-dy-6],[0,dy+6]]:[[dx,0],[-dx,0],[dx+8,0],[-dx-8,0]];
+  if(annotation)offsets.push([dx,0],[-dx,0],[0,-dy],[0,dy],[0,-44],[0,44],[0,-72],[0,72]);
+  for(const [ox,oy] of offsets){
+   const left=x+ox-template.width/2,top=y+oy-template.height/2;
+   const box={l:left-7,r:left+template.width+7,t:top-5,b:top+template.height+5};
+   if(box.l<leftX+5||box.r>rightX-5||box.t<headerBottom+1||box.b>height-23||painted.touches(box))continue;
+   painted.reserve(box);
+   return {...template,x:left,y:top};
+  }
+  return null;
+ }
+ if(!fast&&showNetLabels){
   labels.length=0;labelOverflow.length=0;
-  const touchesStroke=WG.paintedStrokeIndex(geometry.renderPaths,edges);
-  const labelFree=(candidate,own)=>{
-   if(candidate.x<leftX+12||candidate.x+candidate.width>rightX-12||candidate.y<50||candidate.y+candidate.height>height-10)return false;
-   if(obstacles.some(o=>overlaps(candidate,o,10))||labels.some(l=>overlaps(candidate,l,10)))return false;
-   return !touchesStroke({l:candidate.x-5,r:candidate.x+candidate.width+5,t:candidate.y-5,b:candidate.y+candidate.height+5},own);
-  };
-  const requests=[],nets=[...new Set(edges.map(e=>e.net))];
+  const requests=[],byNet=new Map(),nets=new Map(project.nets.map(n=>[n.name,n]));
+  // A straight run in the curve renderer may consist of 48 short chords.
+  // Merge collinear ones for candidate placement only, never for drawing.
+  for(const edge of edges)append(byNet,edge.net,style.route==='curve'?{...edge,points:WG.cleanSegments(edge.points)}:edge);
   const shared=(s,t)=>{
    const h=Math.abs(s[1]-s[3])<.1,th=Math.abs(t[1]-t[3])<.1;
-   if(h!==th||Math.abs((h?s[1]:s[0])-(h?t[1]:t[0]))>.1)return null;
+   if(h!==th||(!h&&(Math.abs(s[0]-s[2])>.1||Math.abs(t[0]-t[2])>.1))||Math.abs((h?s[1]:s[0])-(h?t[1]:t[0]))>.1)return null;
    const lo=Math.max(Math.min(s[h?0:1],s[h?2:3]),Math.min(t[h?0:1],t[h?2:3])),hi=Math.min(Math.max(s[h?0:1],s[h?2:3]),Math.max(t[h?0:1],t[h?2:3]));
    return hi-lo>.1?(h?[lo,s[1],hi,s[1]]:[s[0],lo,s[0],hi]):null;
   };
-  for(const net of nets){
-   const same=edges.filter(e=>e.net===net),n=project.nets.find(n=>n.name===net);let range=n?.range||'';
+  for(const [net,same] of byNet){
+   let range=nets.get(net)?.range||'';
    try{if(C.parseRange(C.expandDefines(range,project),topContext).width===1)range='';}catch{}
    if(style.showWireNames)requests.push({net,edges:same,value:net,primary:true,selection:''});
    for(const selection of new Set(same.map(e=>e.selection).filter(Boolean))){
@@ -634,7 +774,7 @@ function create(project,{fast=false,full=false}={}){
    const {net,value,primary,selection}=req,edge=req.edges[0],candidates=[];
    // Shared source lead comes first. A slice label must clear every differently
    // selected branch, so a label can never imply that the entire trunk is a slice.
-   const different=edges.filter(e=>e.net===net&&e.selection!==selection);
+   const different=selection?byNet.get(net).filter(e=>e.selection!==selection):[];
    for(const e of req.edges)for(const sg of (selection?e.points.slice().reverse():e.points)){
     let pieces=[sg];
     if(selection)for(const other of different)for(const segment of other.points){
@@ -650,13 +790,16 @@ function create(project,{fast=false,full=false}={}){
    // only when those receivers actually share an exclusive sliced segment.
    if(selection&&req.edges.length>1&&!unique.some(c=>c.shared)){for(const e of req.edges)requests.push({...req,edges:[e]});continue;}
    unique.sort((a,b)=>Number(b.shared)-Number(a.shared)||Number(Math.abs(b.sg[1]-b.sg[3])<.1)-Number(Math.abs(a.sg[1]-a.sg[3])<.1)||Math.hypot(b.sg[2]-b.sg[0],b.sg[3]-b.sg[1])-Math.hypot(a.sg[2]-a.sg[0],a.sg[3]-a.sg[1]));
+   const template=D.text(value,0,0,'middle',{size:11,color:edge.color||ink,role:'net-label',net,selection,primary,targets:req.edges.map(e=>e.target),groupObject:'net:'+net},measure);
    let selected=null;
-   for(const {sg} of unique){if(selected)break;const horizontal=Math.abs(sg[1]-sg[3])<.1;
-    for(const ratio of [.5,.3,.7]){if(selected)break;const x=sg[0]+(sg[2]-sg[0])*ratio,y=sg[1]+(sg[3]-sg[1])*ratio;
-     for(const off of horizontal?[-12,-30,22,42]:[-18,18,-40,40]){const label=D.text(value,x,y+off,'middle',{size:11,color:edge.color||ink,role:'net-label',net,selection,primary,targets:req.edges.map(e=>e.target),groupObject:'net:'+net},measure);
-      if(labelFree(label,net)){selected=label;break;}
-     }
+   for(const {sg} of unique){
+    const horizontal=Math.abs(sg[1]-sg[3])<.1;
+    for(const ratio of [.5,.3,.7]){
+     const x=sg[0]+(sg[2]-sg[0])*ratio,y=sg[1]+(sg[3]-sg[1])*ratio;
+     selected=positionLabel(template,x,y,horizontal);
+     if(selected)break;
     }
+    if(selected)break;
    }
    if(selected)labels.push(selected);
    else labelOverflow.push({value:selection?net+selection:value,cc:edge.color||ink,net,primary,source:edge.source,target:req.edges.map(e=>e.target).join(', '),number:labels.length+labelOverflow.length+1});
@@ -666,14 +809,18 @@ function create(project,{fast=false,full=false}={}){
   const namedFast=new Set();
   for(const e of edges){if(!style.showWireNames&&!e.selection||namedFast.has(e.net))continue;namedFast.add(e.net);
    const v=e.points.slice().sort((a,b)=>Math.hypot(b[2]-b[0],b[3]-b[1])-Math.hypot(a[2]-a[0],a[3]-a[1]))[0];if(!v)continue;
-   const t=D.text(e.net,(v[0]+v[2])/2,(v[1]+v[3])/2-12,'middle',{size:11,color:e.color,role:'net-label',net:e.net,groupObject:'net:'+e.net},measure);t.primary=true;labels.push(t);
+   const horizontal=Math.abs(v[1]-v[3])<.1;
+   const t=D.text(e.net,(v[0]+v[2])/2+(horizontal?0:10),(v[1]+v[3])/2-(horizontal?16:0),horizontal?'middle':'start',{size:11,color:e.color,role:'net-label',net:e.net,groupObject:'net:'+e.net},measure);
+   if(painted)painted.reserve({l:t.x-7,r:t.x+t.width+7,t:t.y-5,b:t.y+t.height+5});
+   t.primary=true;labels.push(t);
   }
  }
  // Junctions and bridges share one topology-aware geometry pass; no masks.
  // The net is still represented by the same logical route. Only its drawn
  // continuous geometry gets the arc inserted, before either exporter sees it.
+ const routeArtwork=new Map(items.filter(i=>i.role==='connection').map(i=>[i.routeKey,i]));
  for(let j=0;j<edges.length;j++){
-  const route=items.find(i=>i.role==='connection'&&i.routeKey===edges[j].routeKey);
+  const route=routeArtwork.get(edges[j].routeKey);
   if(route)route.points=geometry.renderPaths[j];
  }
  for(const m of geometry.marks){
@@ -692,23 +839,33 @@ function create(project,{fast=false,full=false}={}){
 
  // Diagnostics belong in the editor, never inside the exported electrical drawing.
  for(const n of notes.filter(n=>!['routing','electrical'].includes(n.kind))){text(n.label+' = '+n.value,leftX,appendixY,'start',{size:11,role:'annotation'});appendixY+=20;}
- const branchLabels=project.workbook?.wireLabels||[];
  if(branchLabels.length){
-  const occupied=[...labels],byRoute=new Map(edges.map(e=>[e.routeKey,e])),anchors=dep('WIUWireLabels','wire-labels');
+  const byRoute=new Map(edges.map(e=>[e.routeKey,e])),anchors=dep('WIUWireLabels','wire-labels');
   for(const annotation of branchLabels){
    const edge=byRoute.get(annotation.routeKey);if(!edge)continue;
    const at=anchors.position(edge,annotation.at);if(!at)continue;
    const options={size:13,bold:true,color:ink,role:'segment-label',net:edge.net,labelId:annotation.id,groupObject:'net:'+edge.net};
-   const choices=[-16,16,-44,44,-72,72].map(dy=>D.text(annotation.text,at.x,at.y+dy,'middle',options,measure));
-   const label=choices.find(t=>![...occupied,...obstacles].some(box=>overlaps(t,box,5)))||choices[0];
-   occupied.push(label);items.push(label);
+   const template=D.text(annotation.text,0,0,'middle',options,measure);
+   const horizontal=edge.points.some(([x,y,x2,y2])=>Math.abs(y-y2)<.1&&Math.abs(at.y-y)<.1&&at.x>=Math.min(x,x2)&&at.x<=Math.max(x,x2));
+   let label=positionLabel(template,at.x,at.y,horizontal,true);
+   if(!label){
+    // A crowded annotation remains editable in the index, with its owner.
+    const caption=text(edge.net+' · '+edge.source+' → '+edge.target,leftX,appendixY,'start',{size:11,role:'annotation'});
+    label={...template,x:caption.x+caption.width+10,y:appendixY-template.height/2};
+    appendixY+=34;
+   }
+   items.push(label);
    const background={type:'rect',role:'segment-label-background',net:edge.net,labelId:annotation.id,
      x:label.x-5,y:label.y-2,width:label.width+10,height:label.height+4,fill:'#ffffff',color:'#b6c9c9',weight:.6};
    items.splice(items.length-1,0,background);
   }
  }
  const bb=D.bounds(items),sceneWidth=Math.max(width,bb.x+bb.width+10),sceneHeight=Math.max(height,appendixY+20);
- const completed={previewOnly:fast,boundedRouting:bounded,autoSize:autoSize.expansion,routeQualityR98:routingResult,crossingSummary:{...geometry.summary,trackMoves},crossingIssues:geometry.issues,width:sceneWidth,height:sceneHeight,canvasBounds:{width:sceneWidth,height:sceneHeight},bounds:{x:0,y:0,width:sceneWidth,height:sceneHeight},items,edges,notes,bridgePlan:geometry.marks.filter(m=>m.kind==='bridge'),points:Object.fromEntries(points),groups,placed,labels,labelOverflow,topBoundary:{left:leftX,right:rightX,headerBottom,bottom:height-18,lanes:topLanes},style,routingMode:pending?'deferred':frozen?'manual':'auto',pendingRouting:!!pending,autoLocalRepairs,routeSearchFallbacks:edges.filter(e=>!e.routed&&!e.manual).length};
+ // Full paper bounds stay intact for exports and manual editing. The view
+ // needs only visible artwork, including outside names, grip buttons and notes.
+ const frameLeft=Math.max(0,bb.x-40),frameRight=Math.min(sceneWidth,bb.x+bb.width+40);
+ const viewFrame={x:frameLeft,y:Math.max(0,bb.y),width:frameRight-frameLeft,height:bb.height};
+ const completed={viewFrame,previewOnly:fast,boundedRouting:bounded,autoSize:autoSize.expansion,routeQualityR98:routingResult,crossingSummary:{...geometry.summary,trackMoves},crossingIssues:geometry.issues,width:sceneWidth,height:sceneHeight,canvasBounds:{width:sceneWidth,height:sceneHeight},bounds:{x:0,y:0,width:sceneWidth,height:sceneHeight},items,edges,notes,bridgePlan:geometry.marks.filter(m=>m.kind==='bridge'),points:Object.fromEntries(points),groups,placed,labels,labelOverflow,topBoundary:{left:leftX,right:rightX,headerBottom,bottom:height-18,lanes:topLanes},style,routingMode:pending?'deferred':frozen?'manual':'auto',pendingRouting:!!pending,autoLocalRepairs,routeSearchFallbacks:edges.filter(e=>!e.routed&&!e.manual).length};
  // Geometry quality closure: when an initial automatic solution is still
  // unsafe, expand the Top and retry ONCE. A failed retry remains a diagnostic,
  // never a falsely certified success. No retry on frozen/manual diagrams.
@@ -746,10 +903,19 @@ function layoutThumbnail(scene){
 }
 function svg(project,{viewport=null}={}){
  const full=project?.items?project:create(project);
- const overview=viewport?.overview?new Map(full.edges.map(e=>[e.routeKey,e])):null;
+ // At overview scale the pad glyphs are culled. Extend only the displayed
+ // tips to the frame and keep the same bends and crossing arcs in the middle.
  const items=viewport?full.items.flatMap(item=>{
-  const edge=overview&&item.role==='connection'&&overview.get(item.routeKey);
-  const shape=edge?{...item,points:ptsOf(edge)}:item;
+  let shape=item;
+  if(viewport.overview&&item.role==='connection'){
+   const tip=(id,fallback)=>{
+    const p=full.points?.[id];
+    return p?[p.padX??p.x,p.padY??p.y]:fallback;
+   };
+   const points=item.points.slice();
+   points[0]=tip(item.source,points[0]);points[points.length-1]=tip(item.target,points.at(-1));
+   shape={...item,points};
+  }
   return Viewport.visibleItem(shape,viewport)?[shape]:[];
  }):full.items;
  const scene={...full,items},b=viewport||scene.bounds;

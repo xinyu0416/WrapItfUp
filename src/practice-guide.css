@@ -1,0 +1,53 @@
+
+.a-dialog [data-tool-search][hidden]{display:none!important}
+.a-dialog .wiu-practice-code{max-height:50dvh;margin:10px 0;padding:12px;overflow:auto;background:#f5f8fb;color:#16384e;border:1px solid #d5e0e7;border-radius:6px;white-space:pre;font:13px/1.65 Consolas,monospace;tab-size:2}
+.wiu-main .wiu-narrow-picture{display:none!important}
+.wiu-practice-code mark{background:#d9f4ed;color:#064b46;font-weight:700;border-left:3px solid #087165}
+.wiu-lesson-next{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px 14px;background:#f0faf7;border-top:1px solid #bbdcd5;color:#0d504a;padding:8px 12px}
+.wiu-lesson-next code{font-weight:600}
+.r145-pair .wiu-lesson-next button:first-of-type{background:#006e66;color:white;border-color:#006e66}
+.r145-pair .wiu-lesson-next button:first-of-type:hover{background:#005951}
+.pw-scene.pw-small .pw-label{font-size:14px}
+.pw-scene.pw-small .pw-wire-text{font-size:13px}
+.pw-scene.pw-small .pw-instance{font-size:15px}
+.pw-scene.pw-small .pw-caption{font-size:12px}
+.pw-small .pw-point [data-pair-pin] .pw-hit{r:22px}
+.pw-small .pw-point [data-pair-pin] .pw-dot{r:9px}
+.pw-small .pw-point [data-pair-pin] .pw-ring{r:15px}
+.pw-small .pw-point [data-pair-pin]{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.pw-small .pw-point [data-pair-pin]:focus:not(:focus-visible){outline:none}
+@media(max-width:780px){
+ .a-panel:has(>.r145-pair)>.wiu-top-tabs{padding:5px 6px;gap:5px}
+ .a-panel:has(>.r145-pair)>.wiu-top-tabs button{padding:5px 8px!important}
+ .r145-pair:has(.pw-small) .pw-toolbar{display:grid;grid-template-columns:minmax(0,1fr) 35px minmax(0,1fr) auto auto;padding:6px 8px;gap:4px}
+ .r145-pair:has(.pw-small) .pw-toolbar .pw-owner{max-width:none}
+ .r145-pair:has(.pw-small) .pw-toolbar .pw-owner summary{font-size:12px;padding:5px 6px}
+ .r145-pair:has(.pw-small) .pw-toolbar .pw-owner[data-pair-picker=right]>div{right:-48px}
+ .r145-pair:has(.pw-small) .pw-toolbar button{padding:5px}
+ .r145-pair .pw-status{height:auto;min-height:42px;max-height:118px;overflow:auto;flex-wrap:wrap;justify-content:center;gap:5px}
+ .r145-pair .pw-status [role=status]{white-space:normal;overflow-wrap:anywhere;max-height:none;min-width:128px}
+ .r145-pair .pw-status:has(button[data-pair-action="cancel"]) [role=status]{flex-basis:100%;text-align:center}
+ .r145-pair .pw-status [data-pair-name]{flex-basis:130px}
+ .r145-pair .wiu-lesson-next{gap:5px;padding:8px 6px}
+ .r145-pair .wiu-lesson-next span{flex-basis:100%;text-align:center}
+ .r145-pair .wiu-lesson-next button{padding:7px 12px;min-height:37px}
+ body .wiu-main:has(.wiu-practice) .r69-global-tools{min-width:0;width:100%;justify-content:space-between}
+ body .r118-header-main.wiu-main:has(.wiu-practice){padding:5px 7px;gap:4px}
+ body .wiu-main:has(.wiu-practice) .r118-breadcrumb{flex:1;min-width:72px}
+ body .wiu-main:has(.wiu-practice) .r69-global-tools>button{padding:5px 6px!important}
+ body:has(.pw-small) .a-toast{pointer-events:none;top:calc(var(--r116-top,90px) + 96px)!important;max-width:94vw;padding:6px 10px;font-size:12px;white-space:normal}
+ .a-dialog .wiu-practice-code{font-size:12px;padding:8px}
+}
+@media(max-width:580px){
+ body .wiu-main:has(.wiu-practice) .wiu-files{display:none!important}
+ body .wiu-main:has(.wiu-practice) .wiu-narrow-picture{display:block!important}
+}
+@media(max-width:355px){
+ .r145-pair:has(.pw-small) .pw-toolbar{display:flex;flex-wrap:wrap}
+ .r145-pair:has(.pw-small) .pw-toolbar .pw-owner{flex:1 1 35%}
+ .a-panel:has(>.r145-pair)>.wiu-top-tabs button{padding:4px 5px!important}
+}
+@media(max-height:650px) and (max-width:780px){
+ .a-shell .a-panel.fg-panel:has(>.r145-pair){overflow-y:auto}
+ .r145-pair{min-height:365px}
+}

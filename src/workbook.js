@@ -104,15 +104,15 @@ function groupLabel(diagram,side,id){
 function makeDiagram(p,id){
  const m=moduleOf(p,id),old=p.workbook?.diagrams?.[id];
  const d=old?clone(old):{moduleName:m.name,parameters:'',signals:{left:[],right:[]},groups:{left:[],right:[]},conditions:{left:[],right:[]},rtlOrder:[],layout:{blockX:650,blockY:48,blockWidth:500,blockHeight:420,leftSignalX:530,rightSignalX:1270}};
- const all=[...d.signals.left,...d.signals.right];d.moduleName=m.name;d.parameters=arr(m.parameters).map(x=>(x.local?'localparam ':'parameter ')+(x.type?x.type+' ':'')+x.name+' = '+x.value).join(', ');
+ const all=[...d.signals.left,...d.signals.right],leftRows=new Set(d.signals.left),byId=new Map(),byName=new Map();for(const s of all){if(!byId.has(s.id))byId.set(s.id,s);if(!byName.has(s.name))byName.set(s.name,s);}d.moduleName=m.name;d.parameters=arr(m.parameters).map(x=>(x.local?'localparam ':'parameter ')+(x.type?x.type+' ':'')+x.name+' = '+x.value).join(', ');
  const next={left:[],right:[]};
- for(const port of m.ports){const prior=all.find(s=>s.id===port.id)||all.find(s=>s.name===port.name),side=prior?(d.signals.left.includes(prior)?'left':'right'):port.direction==='output'?'right':'left';const sig={...(prior||{}),id:port.id,name:port.name,direction:port.direction,bits:port.range||'1',waveType:port.waveType??prior?.waveType??'auto',...((port.waveType??prior?.waveType)==='clock'&&['auto','signal','data'].includes(port.beforeClockType??prior?.beforeClockType)?{beforeClockType:port.beforeClockType??prior?.beforeClockType}:{}),signed:!!port.signed,comment:port.comment??prior?.comment??'',conditionId:null};
+ for(const port of m.ports){const prior=byId.get(port.id)||byName.get(port.name),side=prior?(leftRows.has(prior)?'left':'right'):port.direction==='output'?'right':'left';const sig={...(prior||{}),id:port.id,name:port.name,direction:port.direction,bits:port.range||'1',waveType:port.waveType??prior?.waveType??'auto',...((port.waveType??prior?.waveType)==='clock'&&['auto','signal','data'].includes(port.beforeClockType??prior?.beforeClockType)?{beforeClockType:port.beforeClockType??prior?.beforeClockType}:{}),signed:!!port.signed,comment:port.comment??prior?.comment??'',conditionId:null};
   if(sig.waveType!=='clock')delete sig.beforeClockType;
   if(!prior&&port.group){let g=d.groups[side].find(x=>x.name===port.group);if(!g){g={id:'auto_'+side+'_'+crc(m.id+'::'+port.group),name:port.group,color:['#68778c','#806596','#5d427c','#8c6f4e','#4f6382','#856d96'][d.groups[side].length%6]};d.groups[side].push(g);}sig.groupId=g.id;}
   next[side].push(sig);
  }
  for(const side of ['left','right']){const mapped=new Map(next[side].map(x=>[x.id,x])),ordered=[];for(const s of d.signals[side]){if(mapped.has(s.id)){ordered.push(mapped.get(s.id));mapped.delete(s.id);}else if(!String(s.name||'').trim()||arr(d.nonPortIds).includes(s.id))ordered.push(s);}next[side]=ordered.concat([...mapped.values()]);}
- d.signals=next;const valid=new Set([...next.left,...next.right].map(x=>x.id));d.rtlOrder=arr(d.rtlOrder).filter(x=>valid.has(x));for(const x of valid)if(!d.rtlOrder.includes(x))d.rtlOrder.push(x);
+ d.signals=next;const valid=new Set([...next.left,...next.right].map(x=>x.id));d.rtlOrder=arr(d.rtlOrder).filter(x=>valid.has(x));const orderedSet=new Set(d.rtlOrder);for(const x of valid)if(!orderedSet.has(x))d.rtlOrder.push(x);
  return d;
 }
 function interfaceKey(m){return JSON.stringify({name:m.name,parameters:arr(m.parameters).map(x=>({name:x.name,value:x.value,type:x.type||'',local:!!x.local})),ports:m.ports.map(x=>({name:x.name,range:x.range||'',direction:x.direction,signed:!!x.signed}))});}
@@ -195,6 +195,17 @@ function removeInstanceWithLayout(project,id){
  const clearRoutes=routes=>{for(const key of Object.keys(routes||{})){const parts=key.split('|');if(parts.slice(0,2).some(owns)||removedNets.has(parts[2]))delete routes[key];}};
  if(w.graphPositions)delete w.graphPositions[id];
  if(w.instanceLayouts)delete w.instanceLayouts[id];
+ // Group architecture keys encode stable instance IDs. Retire only matching
+ // presentation records; unrecognized keys may belong to a newer file format.
+ if(w.groupDiagram){
+  const architecture=w.groupDiagram;
+  const ownsArchitecture=key=>{try{const parts=JSON.parse(key);return Array.isArray(parts)&&parts[0]==='instance'&&parts[1]===id;}catch{return false;}};
+  for(const field of ['nodes','ports','compactNodes'])for(const key of Object.keys(architecture[field]||{}))if(ownsArchitecture(key))delete architecture[field][key];
+  if(Array.isArray(architecture.hiddenGroups))architecture.hiddenGroups=architecture.hiddenGroups.filter(key=>!ownsArchitecture(key));
+  for(const key of Object.keys(architecture.labels||{})){
+   try{const groups=JSON.parse(key);if(Array.isArray(groups)&&groups.some(ownsArchitecture))delete architecture.labels[key];}catch{}
+  }
+ }
  clearRoutes(w.wireRoutes);
  if(previous){
   const frozen=clone(previous);w.graphAutoR99=frozen;
@@ -273,7 +284,57 @@ function retireModule(project,id,options={}){
 function rtlInterfaceEditor(){return root.WIURtlInterfaceEdit||(typeof require==='function'?require('./rtl-interface-edit.js'):null);}
 function portEditStatus(p,m){return rtlInterfaceEditor().status(p,m,physicalModules);}
 function editCapabilities(project,id){
- const m=moduleOf(project,id);return {renameReason:id!=='top'&&!m.interfaceOnly?'來源模組目前不支援直接改名。更新 RTL 用於更新同名模組；若要換 module 名稱，請先匯入新名稱版本，再遷移實例與接線。':'',conditionReason:'圖面條件編輯尚未支援寫入完整專案，本次未修改任何接腳。請在 RTL 來源編輯 IFDEF／IFNDEF，再使用「更新 RTL」及 Defines 選擇組態。'};
+ moduleOf(project,id);return {renameReason:'',conditionReason:'圖面條件編輯尚未支援寫入完整專案，本次未修改任何接腳。請在 RTL 來源編輯 IFDEF／IFNDEF，再使用「更新 RTL」及 Defines 選擇組態。'};
+}
+function renameBindings(p,m,name,changes){
+ const old=m.name;
+ if(name===old)return;
+ const plan=p.instances.filter(i=>i.module===old).map(i=>({
+  i,name:!i.orgCustomName&&i.nameBinding?.mode==='module'?name+'_inst'+(i.nameBinding.suffix||''):i.name
+ }));
+ const symbols=new Set([...p.nets,...arr(p.parameters),...p.instances.filter(i=>i.module!==old)].map(n=>n.name));
+ for(const x of plan.filter(x=>x.name===x.i.name))symbols.add(x.name);
+ for(const x of plan){
+  const {i}=x;
+  if(i.name!==x.name){
+   if(symbols.has(x.name))throw Error('模組改名未套用。Instance 名稱「'+x.name+'」與現有名稱衝突，請先改名。');
+   symbols.add(x.name);changes.push(i.name+' → '+x.name);
+   i.name=x.name;i.nameBinding.lastGenerated=x.name;
+  }
+  i.module=name;
+  if(i.orgRef===old||i.orgRef?.startsWith(old+'.'))i.orgRef=name+i.orgRef.slice(old.length);
+ }
+ for(const link of arr(p.companyConfig?.sources))if(link.moduleId?link.moduleId===m.id:link.module===old)link.module=name;
+}
+function renameModule(project,id,value){
+ const name=String(value).trim(),before=moduleOf(project,id);
+ if(before.name===name)return project;
+ if(!C().validName(name))throw Error('請輸入合法的 Verilog 模組名稱，避開保留字。');
+ if((id!=='top'&&name===project.top)||project.modules.some(s=>s.id!==id&&s.name===name))throw Error('模組名稱「'+name+'」已使用，請改用其他名稱。');
+ if(before.interfaceOnly){
+  const raw=makeDiagram(project,id);raw.moduleName=name;
+  return applyDiagram(project,id,raw,{ports:clone(before.ports),parameters:clone(before.parameters||[]),issues:[]}).project;
+ }
+ if(project.instances.some(i=>i.module===name))throw Error('已有 instance 引用 '+name+'，請先核對該模組的來源。');
+ const p=normalize(project);
+ if(id==='top')p.top=name;
+ else{
+  const m=moduleOf(p,id);
+  const rename=root.WIURtlModuleRename||(typeof require==='function'?require('./rtl-module-rename'):null);
+  rename.syncSources(p,m,name,physicalModules);
+  renameBindings(p,m,name,[]);
+  m.name=name;
+ }
+ const d=p.workbook.diagrams[id];
+ if(d){d.moduleName=name;if(d.moduleFormatRuns)d.moduleFormatRuns=[];}
+ p.orgEdited=true;
+ const next=normalize(p,project),G=root.WIUTopScene,f=next.workbook.graphAutoR99;
+ // Reuse only verified geometry. Endpoints and stored manual paths use IDs.
+ if(f&&G){
+  if(G.validFreeze(project)){f.signature=G.topologySignature(next);f.routeIdentity=G.routeIdentity(next);}
+  else if((f.pendingRouting||f.settlingRouting)&&f.layoutIdentity===G.layoutIdentity(project))f.layoutIdentity=G.layoutIdentity(next);
+ }
+ return next;
 }
 function applyDiagram(project,id,raw,parsed){
  const p=normalize(project),old=clone(moduleOf(p,id)),d=clone(raw.state||raw),issues=arr(parsed.issues).filter(x=>x.severity==='error');
@@ -287,6 +348,10 @@ function applyDiagram(project,id,raw,parsed){
  if(nextPort.waveType==='clock'&&['auto','signal','data'].includes(sig?.beforeClockType))nextPort.beforeClockType=sig.beforeClockType;else delete nextPort.beforeClockType;
  return nextPort;});
  const next={name:d.moduleName,ports,parameters:parsed.parameters||[]};
+ if(id!=='top'&&!old.interfaceOnly&&old.name!==next.name){
+  if(interfaceKey({...old,name:next.name})!==interfaceKey(next))throw Error('請先單獨修改模組名稱，再編輯接腳或參數。');
+  return {project:renameModule(project,id,next.name),changes:[old.name+' → '+next.name],removal:null};
+ }
  const structural=interfaceKey(old)!==interfaceKey(next);
  const sourceEdit=id!=='top'&&!old.interfaceOnly&&structural?rtlInterfaceEditor().patch(p,old,next,physicalModules,mayInstantiate):null;
  const changes=[];
@@ -308,12 +373,8 @@ function applyDiagram(project,id,raw,parsed){
   p.nets=structural?p.nets.filter(n=>n.direction==='wire').concat(ports):p.nets.map(n=>n.direction==='wire'?n:ports.find(port=>port.id===n.id)||n);
  }else{
   const m=p.modules.find(x=>x.id===id);const oldFile=m.sourceFilename||m.filename;
-  if(structural){if(p.rtlSources.some(x=>x.name!==oldFile&&x.name.toLowerCase()===(next.name+'.v').toLowerCase()))throw Error('新名稱與保存的 RTL 來源檔重複。');const affected=p.instances.filter(i=>i.module===m.name),planned=affected.map(i=>({i,name:next.name!==m.name&&i.nameBinding?.mode==='module'?next.name+'_inst'+i.nameBinding.suffix:i.name}));
-   const symbols=new Set(p.nets.map(n=>n.name).concat(arr(p.parameters).map(x=>x.name))),allNames=p.instances.map(i=>planned.find(x=>x.i.id===i.id)?.name||i.name);
-   for(const x of planned)if(x.name!==x.i.name&&(symbols.has(x.name)||allNames.filter(n=>n===x.name).length!==1))throw Error('模組改名未套用：instance 名稱「'+x.name+'」與現有名稱衝突；請先改名，整批資料保持原樣。');
-   for(const {i,name} of planned){if(i.name!==name){changes.push(i.name+' → '+name);i.name=name;i.nameBinding.lastGenerated=name;}i.module=next.name;}
-   // Link identity and user-supplied filesystem path are distinct: preserve the path.
-   for(const link of arr(p.companyConfig?.sources))if(link.moduleId===id||link.module===m.name)link.module=next.name;
+  if(structural){if(p.rtlSources.some(x=>x.name!==oldFile&&x.name.toLowerCase()===(next.name+'.v').toLowerCase()))throw Error('新名稱與保存的 RTL 來源檔重複。');
+   renameBindings(p,m,next.name,changes);
    const f=p.rtlSources.find(f=>f.name===oldFile),scan=f&&physicalModules(f.text),owned=scan?.spans.filter(s=>s.name===m.name)||[];
    const shared=f&&owned.length&&(scan.spans.length>owned.length||codeMask(dropSpans(f.text,owned)).trim());
    if(shared&&(scan.ambiguous||owned.length!==1))throw Error('共用來源 '+oldFile+' 的介面包含多個條件版本；請更新完整 RTL。');
@@ -380,5 +441,5 @@ function read(raw){
 }
 function asUser(project){const p=normalize(project);p.workbook.projectId=uid();delete p.workbook.example;delete p.learning;delete p.learningGuide;if(p.flow)delete p.flow.tutorial;return p;}
 function diagramProject(raw){const d=raw.state||raw;if(!d?.signals||!d.moduleName)throw Error('不是有效的舊版介面圖。');const p=normalize(C().newProject());p.top=C().validName(d.moduleName)?d.moduleName:'recovered_top';p.workbook.recovered.push({id:uid(),label:d.moduleName,diagram:clone(raw)});return p;}
-return {editCapabilities,portEditStatus,normalize,moduleOf,groupLabel,makeDiagram,createModule,retireModule,removeInstanceWithLayout,checkModuleUpdate,applyDiagram,skeleton,envelope,read,asUser,diagramProject,stable,crc,interfaceKey};
+return {editCapabilities,portEditStatus,renameModule,normalize,moduleOf,groupLabel,makeDiagram,createModule,retireModule,removeInstanceWithLayout,checkModuleUpdate,applyDiagram,skeleton,envelope,read,asUser,diagramProject,stable,crc,interfaceKey};
 });

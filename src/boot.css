@@ -1,0 +1,1 @@
+body[data-wiu-boot]>:not(#wiu-boot-status){visibility:hidden!important;pointer-events:none!important}#wiu-boot-status{position:fixed;inset:0;display:grid;place-content:center;background:#f7f8f5;color:#263c43;font:16px system-ui;z-index:2147483647}

@@ -129,14 +129,22 @@ function localIndex(){
    visit(box,k=>{if(!buckets.has(k))buckets.set(k,[]);buckets.get(k).push(value);});},
   near(box){if(cells(box)>2048)return all;const found=new Set(large);visit(box,k=>{for(const v of buckets.get(k)||[])found.add(v);});return found;}};
 }
-function paintedStrokeIndex(paths,edges){
+// Every painted chord is protected, including a label's own wire. The same
+// spatial index also reserves pad artwork, junctions and accepted label boxes.
+function paintedAreaIndex(paths,edges){
  const idx=localIndex();
- paths.forEach((path,i)=>{for(let j=1;j<path.length;j++){
-  const a=path[j-1],b=path[j],box=bbox([a,b],(edges[i].weight||1.3)/2);
-  idx.add(box,{box,net:edges[i].net,oblique:Math.abs(a[0]-b[0])>EPS&&Math.abs(a[1]-b[1])>EPS});
- }});
- return (box,net)=>{for(const s of idx.near(box))if((s.net!==net||s.oblique)&&!separated(box,s.box))return true;return false;};
+ const reserve=box=>idx.add(box,box);
+ for(let i=0;i<paths.length;i++){
+  const path=paths[i],radius=(edges[i].weight||1.7)/2;
+  for(let j=1;j<path.length;j++)reserve(bbox([path[j-1],path[j]],radius));
+ }
+ function touches(box){
+  for(const other of idx.near(box))if(!separated(box,other))return true;
+  return false;
+ }
+ return {reserve,touches};
 }
+function paintedStrokeIndex(paths,edges){return paintedAreaIndex(paths,edges).touches;}
 function vertexDistance(p,a,b){
  const dx=b[0]-a[0],dy=b[1]-a[1],k=Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dy)/(dx*dx+dy*dy||1)));
  const x=a[0]+k*dx,y=a[1]+k*dy;return {d:Math.hypot(x-p[0],y-p[1]),x:(x+p[0])/2,y:(y+p[1])/2};
@@ -198,7 +206,20 @@ function analyze(edges,pins=new Map(),blocks=[]){
  function obstacle(l,t,r,b,reason){const box={l,t,r,b};obstacles.add(box,{box,reason});}
  for(const b of blocks)obstacle(b.x-3,b.y-3,b.x+b.width+3,b.y+b.height+3,'BLOCK_CLEARANCE');
  for(const p of pinLocations){const px=p.padX??p.x;obstacle(px-7.7,p.y-5.7,px+7.7,p.y+5.7,'PAD_CLEARANCE');}
- for(let i=0;i<ss.length;i++)for(let j=i+1;j<ss.length;j++){
+ // A repeated route through the same elbow has only two physical arms.
+ // Accumulate directions across *all* siblings before drawing a junction.
+ const junctionArms=new Map();
+ // Broad phase only. Original segments and predicates decide each exact crossing.
+ const ids=new Map(ss.map((s,i)=>[s,i]));
+ const halo=EPS*Math.max(1,ss.reduce((n,s)=>Math.max(n,s.len),1))*2+1;
+ function candidates(i){
+  const {l,t,r,b}=ss[i].box;const out=[];
+  for(const s of tracks.near({l:l-halo,t:t-halo,r:r+halo,b:b+halo})){
+   const j=ids.get(s);if(j>i&&!separated(ss[i].box,s.box,halo))out.push(j);
+  }
+  return out.sort((a,b)=>a-b);
+ }
+ for(let i=0;i<ss.length;i++)for(const j of candidates(i)){
   const a=ss[i],b=ss[j];if(a.edgeIndex===b.edgeIndex)continue;
   const hit=intersects(a,b);if(!hit)continue;
   const xy=key(hit.x,hit.y),same=a.net===b.net;
@@ -226,8 +247,21 @@ function analyze(edges,pins=new Map(),blocks=[]){
   const tap=src&&(src.side==='left'||src.side==='right')&&Math.abs(hit.y-src.y)<EPS&&
    (hit.x-src.x)*(src.side==='right'?1:-1)>=-EPS&&(hit.x-src.x)*(src.side==='right'?1:-1)<=28+EPS&&
    [a,b].every(s=>s.segmentIndex===0&&s.orientation==='horizontal'||s.segmentIndex===1&&Math.hypot(hit.x-s.p.x,hit.y-s.p.y)<EPS);
-  if(same||tap){const id='j'+xy+a.net;
-   if(!nearPin(hit.x,hit.y)&&!seen.has(id)){seen.add(id);marks.push({kind:'junction',x:hit.x,y:hit.y,net:a.net,color:edges[a.edgeIndex].color||'#444444'});}
+  if(same||tap){const id='j'+xy+'|'+a.net;
+   if(seen.has(id))continue;
+   if(same&&a.orientation!=='oblique'&&b.orientation!=='oblique'){
+    let arms=junctionArms.get(id)||0;
+    for(const point of [a.p,a.q,b.p,b.q]){
+     if(point.x<hit.x-EPS)arms|=1;
+     if(point.x>hit.x+EPS)arms|=2;
+     if(point.y<hit.y-EPS)arms|=4;
+     if(point.y>hit.y+EPS)arms|=8;
+    }
+    junctionArms.set(id,arms);
+    if(![7,11,13,14,15].includes(arms))continue;
+   }
+   seen.add(id);
+   if(!nearPin(hit.x,hit.y))marks.push({kind:'junction',x:hit.x,y:hit.y,net:a.net,color:edges[a.edgeIndex].color||'#444444'});
    continue;
   }
   const id='x'+xy+'|'+[a.edgeIndex,b.edgeIndex].sort((x,y)=>x-y).join(':');if(seen.has(id))continue;seen.add(id);
@@ -347,5 +381,5 @@ function analyze(edges,pins=new Map(),blocks=[]){
  return {marks:marks.filter(m=>!m.skipped),issues,renderPaths,segments:ss,summary:{branches:edges.length,bridges:marks.filter(m=>m.kind==='bridge'&&!m.skipped).length,
    junctions:marks.filter(m=>m.kind==='junction').length,sharedSourceLeads,unresolved:issues.filter(m=>m.kind==='unresolved').length,overlaps:issues.filter(m=>m.kind==='overlap').length}};
 }
-const api={analyze,renderBridges,cleanSegments,segments,intersects,pointAt,routes,spreadTracks,paintedStrokeIndex};root.WIUWireGeometry=api;if(typeof module==='object')module.exports=api;
+const api={analyze,renderBridges,cleanSegments,segments,intersects,pointAt,routes,spreadTracks,paintedStrokeIndex,paintedAreaIndex};root.WIUWireGeometry=api;if(typeof module==='object')module.exports=api;
 })(globalThis);

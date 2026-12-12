@@ -2,6 +2,30 @@
  * Reuse embedded sources in the standalone file; no network or extra payload. */
 (function(root){'use strict';
 const dependencies=['instance-layout.js','diagram-scene.js','release.js','assembly-defines.js','org-layout.js','assembly-core.js','assembly-parser.js','assembly-toolchain-assets.js','assembly-bundle.js','assembly-actions.js','diagram-style.js','routing-spacing-r98.js','routing-quality-r98.js','top-autosize-r98.js','native-routing-r92.js','native-polyline-r98.js','native-visio-r92.js','shared-jump-plan-r104.js','visio-live-geometry-r105.js','native-visio-polyline-r98.js','history.js','rtl-interface-edit.js','workbook.js','graph-layout.js','graph-wiring.js','wire-geometry.js','graph-electrical-audit.js','corner-untangle-r100.js','track-space-r106.js','routing-fast-r130.js','graph-viewport-r130.js','wire-labels.js','graph-scene.js','channel-layout.js','workflow-r118.js'];
+// Keep the synchronous pass strictly bounded. Count physical ports even if
+// their bindings are empty. Large graphs always run outside the UI thread.
+function canDrawNow(p){
+ if(p.instances.length>3||p.connections.length>16||p.nets.length>24||
+    (p.assigns||[]).length>12||p.modules.length>80)return false;
+ let count=p.nets.filter(n=>n.direction!=='wire').length;
+ for(const instance of p.instances){
+  const mod=p.modules.find(m=>m.name===instance.module);
+  if(!mod||(count+=mod.ports.length)>28)return false;
+ }
+ return true;
+}
+// Never mark a pending snapshot as settled on the undoable project.
+function drawNow(p,scene){
+ let input=p;
+ const saved=p.workbook?.graphAutoR99;
+ if(saved?.pendingRouting){
+  const frozen={...saved,settlingRouting:true};delete frozen.pendingRouting;
+  input={...p,workbook:{...p.workbook,graphAutoR99:frozen}};
+ }
+ const ready=scene.create(input,{full:true});
+ if(input!==p)scene.prime(p,ready);
+ return ready;
+}
 function workerMain(){
  self.onmessage=({data})=>{try{
   const {project,kind,options={}}=data,G=self.WIUTopScene;
@@ -17,7 +41,7 @@ function workerMain(){
   else{
    self.WIUInteractiveRouting=true;
    if(project.workbook.graphAutoR99?.pendingRouting){delete project.workbook.graphAutoR99.pendingRouting;project.workbook.graphAutoR99.settlingRouting=true;}
-   const scene=G.create(project,{full:true});result={scene,snapshot:G.capture(project)};
+   const scene=G.create(project,{full:true});result={scene};
   }
   self.postMessage({result});
  }catch(error){self.postMessage({error:error.message||String(error)});}};
@@ -46,5 +70,5 @@ function createRunner({makeWorker=browserWorker,timeout=30000}={}){
  }
  return {run,cancel,get running(){return !!active;}};
 }
-const api={dependencies,workerSource,workerMain,createRunner};root.WIUGraphBackground=api;if(typeof module==='object')module.exports=api;
+const api={dependencies,workerSource,workerMain,createRunner,canDrawNow,drawNow};root.WIUGraphBackground=api;if(typeof module==='object')module.exports=api;
 })(globalThis);

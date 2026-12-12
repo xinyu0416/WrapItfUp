@@ -16,11 +16,17 @@ test('slices, assign intermediates, NC and bidirectional endpoints remain distin
  assert.match(N.destinationHTML({expr:''},[]),/刻意不接 NC/);assert.match(N.destinationHTML({expr:null},[]),/尚未設定/);
 });
 test('review table retains edits and shows both complete endpoint paths in requested column order',()=>{
- const p=fixture(2,2),source=fs.readFileSync(require.resolve('../src/assembly-ui'),'utf8'),part=source.slice(source.indexOf('  function renderConnectionTable(rows){'),source.indexOf('  function topContext()'));
- const ctx={project:p,graphTableOrigin:null,instanceFilter:'',onlyUnbound:false,filter:'',selected:new Set(),netReview:()=>N.index(p),window:{WIUNetReview:N},connectionScopeSummary:()=>'',esc:x=>String(x??''),badge:x=>x,pinRange:r=>r.port.range,pinStatus:()=>'<b>已設定</b>',HF:require('../src/history-flow-r118'),emptyStart:()=>''};vm.createContext(ctx);vm.runInContext(part+';this.renderTable=renderConnectionTable;',ctx);
- const rows=require('../src/assembly-actions').pinRows(p),html=ctx.renderTable(rows);for(const title of ['Instance / Group / Pin','方向','位寬','連到 Instance / Group / Pin','狀態','操作'])assert.ok(html.includes('<th>'+title+'</th>'),title);
+ const p=fixture(2,2),source=fs.readFileSync(require.resolve('../src/assembly-ui'),'utf8');
+ const part=source.slice(source.indexOf('  let tableProjection='),source.indexOf('  function mountWindow('))+
+   source.slice(source.indexOf('  function renderConnectionTable(rows){'),source.indexOf('  let rangeView;'));
+ const ctx={project:p,graphTableOrigin:null,connectionScope:null,shell:{},$:()=>null,instanceFilter:'',onlyUnbound:false,filter:'',selected:new Set(),netReview:()=>N.index(p),window:{WIUNetReview:N},connectionScopeSummary:()=>'',esc:x=>String(x??''),badge:x=>x,pinRange:r=>r.port.range,pinStatus:()=>'<b>已設定</b>',HF:require('../src/history-flow-r118'),emptyStart:()=>''};vm.createContext(ctx);vm.runInContext(part+';this.renderTable=renderConnectionTable;',ctx);
+ const rows=require('../src/assembly-actions').pinRows(p),html=ctx.renderTable(rows);
+ assert.deepEqual([...html.matchAll(/<th>([^<]+)<\/th>/g)].map(m=>m[1]),['Instance / Group / Pin','方向','位寬','連到 Instance / Group / Pin','線名／運算式','狀態','操作']);
  assert.equal((html.match(/data-row-key=/g)||[]).length,8);assert.equal((html.match(/data-connection=/g)||[]).length,8);assert.equal((html.match(/data-binding-mode=/g)||[]).length,8);assert.match(html,/r132-destinations/);assert.match(html,/u_cell_p1/);assert.match(html,/in_p0/);
  ctx.filter='u_cell_p1';const filtered=ctx.renderTable(rows);assert.ok(filtered.includes('data-row-key="u0::out_p0"'),'search matches destination instance');
+ assert.doesNotMatch(filtered,/data-row-key="u0::in_p0"/);assert.equal((filtered.match(/data-row-key=/g)||[]).length,6);
+ ctx.filter='';ctx.instanceFilter='@top';const top=ctx.renderTable(rows);
+ assert.equal((top.match(/data-top-key=/g)||[]).length,4);assert.doesNotMatch(top,/data-binding-mode=|data-connection=/);
 });
 test('endpoint navigation restores the original view without project or history mutations',()=>{
  const source=fs.readFileSync(require.resolve('../src/assembly-ui'),'utf8'),part=source.slice(source.indexOf('  let netNavigation=null'),source.indexOf('  function recomputeGraphNetFocus()'));

@@ -41,6 +41,11 @@ function svg(scene){
   const annotation=s.labelId?' data-branch-label="'+esc(s.labelId)+'"':'';
   const owner=annotation+(s.ownerInstance?' data-owner-instance="'+esc(s.ownerInstance)+'"':'');
   const groupClick=s.group&&['group-name','group-header'].includes(s.role)?' data-graph-group="'+esc(s.group)+'" role="button" tabindex="0" aria-label="追蹤 Group '+esc(s.text||s.group)+'"':'';
+  // Pending routes are visual hints, never interactive hit targets or final
+  // connectors. A single polyline per branch keeps the overview lightweight.
+  if(scene.previewOnly&&s.role==='connection'){
+   return `<polyline class="wire-preview" points="${s.points.map(p=>p.join(',')).join(' ')}" fill="none" stroke="${s.color}" stroke-width="${s.weight||1}" stroke-dasharray="8 6" pointer-events="none" aria-hidden="true"/>`;
+  }
   if(s.type==='path'||s.type==='polygon'){
    const pts=s.points,closed=s.type==='polygon',p=pts.at(-1),prev=pts.at(-2),first=pts[0],second=pts[1],arrow=(a,b)=>{const angle=Math.atan2(a[1]-b[1],a[0]-b[0]),dx=Math.cos(angle),dy=Math.sin(angle);return `<polygon points="${a[0]},${a[1]} ${a[0]-7*dx+3*dy},${a[1]-7*dy-3*dx} ${a[0]-7*dx-3*dy},${a[1]-7*dy+3*dx}" fill="${s.color}"/>`;};
    return `<g${owner} data-net="${esc(s.net||'')}" ${s.role==='wire-jump' ? 'data-net-label="'+esc(s.net||'')+'"' : ''} ${s.role==='connection'?'data-wire-net="'+esc(s.net||'')+'" data-wire-source="'+esc(s.source||'')+'" data-wire-target="'+esc(s.target||'')+'"':''}><${closed?'polygon':'polyline'} points="${pts.map(p=>p.join(',')).join(' ')}" fill="${s.fill||'none'}" stroke="${s.color}" stroke-width="${s.weight||1}" stroke-linejoin="round"/>${s.role==='connection'?'<polyline class="r86-wire-hit" data-wire-hit="'+esc(s.net||'')+'" data-branch-key="'+esc(s.routeKey||'')+'" tabindex="0" role="button" aria-label="選取 net '+esc(s.net||'')+'；Ctrl 加選" points="'+pts.map(p=>p.join(',')).join(' ')+'" fill="none" stroke="transparent" stroke-width="15"/>':''}${s.endArrow?arrow(p,prev):''}${s.startArrow?arrow(first,second):''}<\/g>`;
@@ -53,7 +58,7 @@ function svg(scene){
   }
   const x=s.align==='end'?s.x+s.width:s.align==='middle'?s.x+s.width/2:s.x;
   const pinSelection=s.key&&['port-name','top-port-name'].includes(s.role)?' data-graph-copy-pin="'+esc(s.key)+'" role="button" tabindex="0" aria-label="選取訊號 '+esc(s.text)+'；Ctrl 加選"':'';
-  const textShape=`<text${owner}${pinSelection} ${s.net?'data-net-label="'+esc(s.net)+'"':''} data-scene-text="${i}" x="${x}" y="${s.y+s.height/2}" text-anchor="${s.align||'start'}" dominant-baseline="central" class="${s.className||''}" style="text-anchor:${s.align||'start'};font-family:${font};font-size:${s.size}px;font-weight:${s.bold?700:400};fill:${s.color};white-space:pre">${s.runs?.length?s.runs.map(r=>`<tspan style="font-weight:${r.style&1?700:s.bold?700:400};font-style:${r.style&2?'italic':'normal'};text-decoration:${r.style&4?'underline':'none'}">${esc(r.text)}<\/tspan>`).join(''):esc(s.text)}<\/text>`;
+  const textShape=`<text${owner}${pinSelection} ${s.net?'data-net-label="'+esc(s.net)+'"':''} data-scene-text="${i}"${s.text?.length<=15?' data-ink-size="'+s.size+'"':''} x="${x}" y="${s.y+s.height/2}" text-anchor="${s.align||'start'}" dominant-baseline="central" class="${s.className||''}" style="text-anchor:${s.align||'start'};font-family:${font};font-size:${s.size}px;font-weight:${s.bold?700:400};fill:${s.color};white-space:pre">${s.runs?.length?s.runs.map(r=>`<tspan style="font-weight:${r.style&1?700:s.bold?700:400};font-style:${r.style&2?'italic':'normal'};text-decoration:${r.style&4?'underline':'none'}">${esc(r.text)}<\/tspan>`).join(''):esc(s.text)}<\/text>`;
   if(s.role==='group-name'&&s.group){
     const hitX=s.x-12,hitY=s.y-9,hitW=Math.max(120,s.width+24),hitH=Math.max(32,s.height+17);
     return `<g${groupClick} class="r103-graph-group-target"><rect x="${hitX}" y="${hitY}" width="${hitW}" height="${hitH}" fill="transparent" stroke="none" pointer-events="all"/>${textShape}<\/g>`;

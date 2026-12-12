@@ -1,0 +1,45 @@
+
+.a-dialog .r149-row,.a-dialog .r149-domain{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.a-dialog .r149-head{display:flex;align-items:baseline;flex-wrap:wrap;justify-content:space-between;gap:6px;margin:0 0 10px}
+.a-dialog .r149-head>span,.a-dialog .r149-sub{font-size:12px;color:var(--a-muted,#526578);overflow-wrap:anywhere}
+.a-dialog .r149-row [aria-pressed="true"],.a-dialog .r149-domain [aria-pressed="true"]{color:#10553c;border-color:#469171;background:#e9f6f0;box-shadow:inset 0 0 0 1px #469171}
+.a-dialog .r149-row [aria-pressed="true"]::before,.a-dialog .r149-domain [aria-pressed="true"]::before{content:"✓ ";font-weight:700}
+.a-dialog .r149-drop{padding:14px 16px;border:1px dashed #92afa3;border-radius:7px;background:#f7fbf9;gap:12px}
+.a-dialog .r149-drop.is-hover{outline:2px solid #207652;background:#e9f6f0}
+.a-dialog .r149-list{margin:10px 0;max-height:210px;overflow:auto}
+.a-dialog .r149-file{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;gap:12px;align-items:center;padding:7px 2px;border-bottom:1px solid var(--a-line,#dae3e0);font-size:13px}
+.a-dialog .r149-file code{font-size:13px;overflow-wrap:anywhere;white-space:normal}
+.a-dialog .r149-file button{min-height:26px;padding:2px 9px;font-size:12px}
+.a-dialog .r149-grid{display:grid;grid-template-columns:minmax(0,1fr) 100px 80px 100px;gap:12px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--a-line,#dae3e0);font-size:13px}
+.a-dialog .r149-grid>span:not(:first-child){text-align:center}
+.a-dialog .r149-grid.r149-label{background:#f3f7f6;color:#426057;font-size:12px;font-weight:600}
+.a-dialog .r149-grid code{font-size:13px;overflow-wrap:anywhere;white-space:normal}
+.a-dialog .r149-grid [data-import-count]{text-align:center;width:100%;min-width:48px;box-sizing:border-box;padding:4px 6px;margin:0}
+.a-dialog .r149-grid details{margin:0;border:0;padding:0}
+.a-dialog .r149-grid:has(details[open]){align-items:start}
+.a-dialog .r149-grid summary{cursor:pointer;overflow-wrap:anywhere}
+.a-dialog .r149-grid .a-table{white-space:normal;overflow-wrap:anywhere}
+.a-dialog .r149-note{font-size:14px;color:#1c433a;background:#f0f7f4;border-left:3px solid #277859;padding:10px 13px;margin:12px 0}
+.a-dialog .r149-note strong{font-variant-numeric:tabular-nums}
+.a-dialog .r149-domain{padding:8px 0;border-bottom:1px solid var(--a-line,#dae3e0)}
+.a-dialog .r149-domain>strong{flex:1 0 130px;min-width:0;overflow-wrap:anywhere}
+.a-dialog .r149-domain button{overflow-wrap:anywhere;white-space:normal}
+.a-dialog .r149-review{white-space:normal;overflow-wrap:anywhere;table-layout:fixed;width:100%}
+.a-dialog .r149-review select{width:100%;min-width:0;max-width:100%;font-size:13px}
+.a-dialog .r149-review td{white-space:normal;overflow-wrap:anywhere}
+.a-dialog .r149-review small{display:block;font-size:12px;line-height:1.5;color:#4b615e}
+.a-dialog .r149-pager{margin-top:10px;padding:8px 0;position:sticky;top:0;background:white;z-index:3;border-bottom:1px solid var(--a-line,#dae3e0)}
+.a-dialog .r149-pager input[type="search"]{flex:1;min-width:120px;margin:0;padding:6px}
+.a-dialog .r149-pager select{max-width:160px;margin:0;padding:6px}
+.a-dialog .r149-pager button{min-height:30px}
+.a-dialog #r149-impact-body{max-height:310px;overflow:auto}
+.a-dialog #r149-impact-body .a-table{white-space:normal;table-layout:fixed}
+.a-dialog #r149-impact-body td{overflow-wrap:anywhere;white-space:normal}
+.a-dialog #r149-impact-body select{min-width:0;width:100%}
+.a-dialog .r149-impact{margin:12px 0 8px;font-size:13px}
+.a-dialog .r149-impact .r149-pager{margin:0}
+.a-dialog .r149-domain button::before,.a-dialog .r149-row [aria-pressed]::before{display:inline-block;width:14px;content:""}
+.a-dialog #a-import-text{min-height:110px;height:18vh;box-sizing:border-box}
+.a-dialog #r118-intake-files[hidden]{display:none!important}
+.a-dialog:has(.r149-head,.r149-review) .a-dialog-foot{flex-wrap:wrap}
+@media(max-width:620px){.a-dialog .r149-grid{grid-template-columns:minmax(0,1fr) 45px 42px 48px;gap:6px;padding:8px 2px;font-size:12px}.a-dialog .r149-file{gap:4px}.a-dialog .r149-file [data-file-bytes]{display:none}.a-dialog .r149-file{grid-template-columns:minmax(0,1fr) auto auto}.a-dialog .r149-review td{padding:7px 4px}}

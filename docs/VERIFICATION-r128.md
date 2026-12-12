@@ -35,7 +35,7 @@ Tested the development UI and the actual standalone `WrapItfUp-r128-offline.html
 
 ## Limits / 尚未驗證
 
-- The original company five-instance `tx_pkt_sender_port` / `tx_pkt_sender_reg_port_sel` project and company tools are unavailable. Its normal/Empty × ASIC/FPGA gen_top execution, compilation and wiring simulation were **not** rerun. The generic five-instance fixture does not replace that acceptance test.
+- The generic five-instance fixture covers the public example only. External generation, compilation and wiring simulation for normal and Empty outputs in ASIC and FPGA modes were outside this test.
 - This environment has no RTL compiler/simulator or Windows Visio. File generation and byte comparison are not external execution.
 - Not every historical feature or browser/device permutation received fresh manual testing. The release retains the reviewed source baseline outside the explicitly changed runtime files and runs all existing regression cases.
 - Bar groups collapse text labels, not electrical wires. Every pin and net remains independent. Groups are inferred from exact shared net expressions; multi-peer signals appear in a shared group, and unmatched expressions use the existing port group or an unassigned group.

@@ -47,8 +47,11 @@ test('RTL import preserves parameter expressions and separate source bytes',()=>
 });
 test('runtime files outside the documented release change set retain their reviewed baseline hashes',()=>{
  const baseline=require('./source-baseline.json');
- // r140 coordinates Clock slots/palette and camera-only readable inline editing.
+ // The pre-extraction baseline is kept for untouched sources. The r149 additions below
+ // cover spacing, RTL rename, input validation, dialogs and public release copy.
  const changed=new Set(['history.js','canvas-editing.js','interaction-r128.css','port-layout.css','assembly-workspace.css','editor.css','native-visio-r92.js','native-visio-polyline-r98.js','instance-layout.js','signal-table-model-r120.js','signal-table.css','graph-interaction.css','diagram-scene.js','delivery-assets.js','assembly-parser.js','assembly-actions.js','assembly-bundle.js','assembly-core.js','assembly-company.js','assembly-ui.js','assembly-workflow-ui.js','delivery-transfer.js','workbook.js','workflow-r119.js','import-review-r118.js','editor.js','text-editing.js','graph-layout.js','graph-scene.js','routing-quality-r98.js','native-routing-r92.js','workbook-view.js','workspace-r116.js','track-space-r106.js','workflow-r118.js','assembly-experience.js','corner-untangle-r100.js']);
+ for(const name of ['routing-spacing-r98.js','rtl-interface-edit.js','wire-geometry.js',
+   'interaction-r124.js','workspace-r119.js','release-review-r122.js']) changed.add(name);
  for(const file of baseline.files){if(changed.has(path.basename(file.path)))continue;const hash=crypto.createHash('sha256').update(fs.readFileSync(path.join(root,file.path))).digest('hex');assert.equal(hash,file.sha256,file.path);}
 });
 test('offline bundle includes every source exactly once, in source order, with startup barrier',async()=>{
