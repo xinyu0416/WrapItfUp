@@ -8,17 +8,60 @@ function grouped(){
   for(const net of p.nets)if(net.direction!=='wire')net.group='Pins';
   return p;
 }
-test('bundles distinct nets per instance pair with fanout and reverse traffic, omits ungrouped pins',()=>{
+test('group view keeps opposite sides distinct, while the instance map merges reverse traffic and ungrouped nets',()=>{
   const p=grouped();
   p.connections.find(c=>c.instance==='u0'&&c.port==='in_p1').expr='link_2_p1';
   p.connections.find(c=>c.instance==='u2'&&c.port==='in_p0').expr='link_1_p0';
   const original=JSON.stringify(p),m=build(p);
-  const pair=(one,two)=>m.edges.find(e=>[e.a.instance,e.b.instance].sort().join('|')===[one,two].sort().join('|'));
-  const e=pair('u_cell_p0','u_cell_p1');assert.equal(e.nets.size,4);assert.ok(e.forward&&e.reverse);
-  assert.ok(pair('u_cell_p0','u_cell_p2').nets.has('link_1_p0'));assert.ok(!m.edges.some(e=>[...e.nets].some(n=>n.endsWith('p3'))));
+  const pair=(edges,one,two)=>edges.filter(e=>[e.a.instance,e.b.instance].sort().join('|')===[one,two].sort().join('|'));
+  const paths=pair(m.edges,'u_cell_p0','u_cell_p1');
+  assert.equal(paths.length,3);
+  const e=paths.find(e=>e.nets.has('link_1_p0'));
+  const back=paths.find(e=>e.nets.has('link_2_p1'));
+  const extra=paths.find(e=>e.nets.has('link_1_p3'));
+  assert.deepEqual(e.nets,new Set(['link_1_p0','link_1_p1','link_1_p2']));
+  assert.ok(e.forward&&!e.reverse);
+  assert.equal(e.a.name,back.b.name);assert.notEqual(e.a.side,back.b.side);assert.notEqual(e.a.key,back.b.key);
+  assert.ok(extra.a.unnamed&&extra.b.unnamed);
+  assert.deepEqual(pair(m.edges,'u_cell_p0','u_cell_p2')[0].nets,new Set(['link_1_p0']));
+  const map=diagram.blockMap(m,new Set());
+  const merged=pair(map.scene.edges,'u_cell_p0','u_cell_p1');
+  assert.equal(merged.length,1);
+  assert.ok(merged[0].forward&&merged[0].reverse);
+  assert.deepEqual(merged[0].nets,new Set(['link_1_p0','link_1_p1','link_1_p2','link_1_p3','link_2_p1']));
+  assert.equal(merged[0].groups.size,3);
+  const reverse=merged[0].members.find(m=>m.net==='link_2_p1');
+  assert.deepEqual([reverse.from.key,reverse.to.key],['u1::out_p1','u0::in_p1']);
+  assert.match(map.svg,/u_cell_p0 ↔ u_cell_p1 · 5 nets/);
   const hide=new Set(m.groups.filter(g=>g.key!==e.a.key&&g.key!==e.b.key).map(g=>g.key));
-  const selected=diagram.draw(m,hide);assert.equal(selected.count,1);assert.match(selected.svg,/×4/);assert.doesNotMatch(selected.svg,/u_cell_p2/);
-  hide.add(e.a.key);assert.equal(diagram.draw(m,hide).svg,'');assert.equal(JSON.stringify(p),original);
+  const selected=diagram.draw(m,hide);
+  assert.equal(selected.count,1);assert.match(selected.svg,/u_cell_p0 \/ Bus → u_cell_p1 \/ Bus · 3 nets/);
+  assert.doesNotMatch(selected.svg,/<title>[^<]*u_cell_p2/);
+  assert.deepEqual(diagram.blockMap(m,hide).scene.edges[0].nets,e.nets);
+  hide.add(e.a.key);assert.equal(diagram.draw(m,hide).count,0);assert.equal(JSON.stringify(p),original);
+});
+test('focused map retains the direct neighbor and Top pins without pulling in the next stage',()=>{
+  const m=build(grouped()),focus=m.nodes.find(n=>n.instanceId==='u0').key;
+  const local=diagram.blockMap(m,new Set(),focus);
+  assert.deepEqual(local.scene.nodes.map(n=>n.instanceId),['u0','u1']);
+  assert.equal(local.count,2);
+  assert.ok(local.scene.edges.every(e=>[e.a.owner,e.b.owner].includes(focus)));
+  assert.ok(local.scene.edges.some(e=>e.nets.has('link_0_p3')));
+  assert.doesNotMatch(local.svg,/u_cell_p2/);
+  assert.equal(diagram.blockMap(m,new Set()).scene.nodes.length,3);
+});
+test('two inout pins have both endpoint directions and one distinct net, without self edges',()=>{
+  const p=fixture(2,1);
+  for(const pin of p.modules[0].ports)pin.direction='inout';
+  const m=build(p);
+  for(const view of [m,diagram.blockMap(m,new Set()).scene]){
+    const edges=view.edges.filter(e=>e.nets.has('link_1_p0'));
+    assert.equal(edges.length,1);
+    const [edge]=edges;
+    assert.ok(edge.forward&&edge.reverse);assert.equal(edge.nets.size,1);
+    assert.deepEqual(edge.members.map(m=>[m.from.key,m.to.key]).sort(),
+      [['u0::out_p0','u1::in_p0'],['u1::in_p0','u0::out_p0']]);
+  }
 });
 test('slice overlap, straight aliases, logic assigns, and constants are distinguished',()=>{
   const p=grouped();const conn=(i,name)=>p.connections.find(c=>c.instance===i&&c.port===name);
@@ -28,16 +71,28 @@ test('slice overlap, straight aliases, logic assigns, and constants are distingu
   p.nets.push({id:'alias',name:'alias',direction:'wire',range:'[7:0]'});p.assigns.push({id:'a',target:'alias',expr:'link_1_p1'});conn('u1','in_p1').expr='alias';assert.ok(net('alias','u_cell_p0'));
   p.assigns[0].expr='~link_1_p1';assert.equal(net('alias','u_cell_p0'),false);conn('u1','in_p1').expr="8'h0";assert.equal(net('alias','u_cell_p0'),false);
 });
-test('a group on only one endpoint cannot create a line, and markup in labels is escaped',()=>{
-  const p=fixture(1,1);p.nets[0].group='Source';assert.equal(build(p).edges.length,0);p.modules[0].ports[0].group='A<&B';const svg=diagram.draw(build(p)).svg;assert.match(svg,/A&lt;&amp;B/);assert.doesNotMatch(svg,/A<&B/);
+test('ungrouped contacts stay connected by side and markup in labels is escaped',()=>{
+  const p=fixture(1,1);p.nets[0].group='Source';
+  const m=build(p),pin=m.edges.find(e=>e.nets.has('link_0_p0'));
+  assert.equal(m.edges.length,2);
+  assert.equal(pin.a.name,'Source');assert.equal(pin.b.name,'未分組');
+  assert.deepEqual(m.groups.filter(g=>g.instance==='u_cell_p0'&&g.unnamed).map(g=>g.side).sort(),['left','right']);
+  p.modules[0].ports[0].group='A<&B';const svg=diagram.draw(build(p)).svg;assert.match(svg,/A&lt;&amp;B/);assert.doesNotMatch(svg,/A<&B/);
 });
 
 test('an internal group loop uses distinct pins, and disjoint selections remain independent',()=>{
   const p=grouped();
   const bind=(instance,port,expr)=>{p.connections.find(c=>c.instance===instance&&c.port===port).expr=expr;};
   bind('u0','in_p0','link_1_p0');
-  let m=build(p), loop=m.edges.find(e=>e.a===e.b);
+  const across=build(p).edges.find(e=>e.a.owner===e.b.owner);
+  assert.ok(across.nets.has('link_1_p0'));assert.notEqual(across.a.key,across.b.key);
+  // A shared label alone no longer makes a loop. Put both contacts in the same physical group.
+  const d=require('../src/workbook').makeDiagram(p,'cell');
+  const input=d.signals.left.shift();input.groupId=d.signals.right[0].groupId;d.signals.right.push(input);
+  p.workbook.diagrams.cell=d;
+  const loop=build(p).edges.find(e=>e.a===e.b);
   assert.ok(loop?.nets.has('link_1_p0'));assert.ok(loop.forward&&!loop.reverse);
+  assert.deepEqual(loop.members.map(m=>[m.from.key,m.to.key]),[['u0::out_p0','u0::in_p0']]);
   bind('u0','out_p1','{link_1_p1[7:6],link_1_p1[1:0]}');
   const included=()=>build(p).edges.some(e=>e.a!==e.b&&e.nets.has('link_1_p1'));
   bind('u1','in_p1','link_1_p1[6]');assert.ok(included());
@@ -47,26 +102,33 @@ test('an internal group loop uses distinct pins, and disjoint selections remain 
   }
 });
 
-test('the group panel filters and exports only the selected pairs without modifying the project',async()=>{
-  const fs=require('node:fs'),vm=require('node:vm');
-  const source=fs.readFileSync(require.resolve('../src/assembly-ui'),'utf8');
-  const code=source.slice(source.indexOf('  let groupFilterOwner'),source.indexOf('  function workspace()'));
-  const p=grouped(), before=JSON.stringify(p), picture={}, count={}, buttons=[{},{}], downloads=[];
-  const ctx={project:p,shell:{},window:{WIUGroupDiagram:diagram},netReview:()=>review.index(p),
-    topViewTabs:()=>'',esc:String,stash:()=>{},filename:()=>p.top,
-    $:s=>s==='[data-group-picture]'?picture:count,$$:s=>s==='[data-group-visible]'?[]:buttons,
-    download:(...args)=>downloads.push(args)};
-  vm.createContext(ctx);
-  vm.runInContext(code+'this.ui={renderGroupPanel,selectGroups,exportGroupPicture,groupPreview,choose:(...keys)=>{for(const key of keys)hiddenGroups.delete(key);refreshGroupPicture();}};',ctx);
-  const {ui}=ctx;
-  assert.match(ui.renderGroupPanel(),/data-group-visible=/);ui.selectGroups(false);
-  assert.equal(count.textContent,'0 組連線');assert.ok(buttons.every(b=>b.disabled));
-  await ui.exportGroupPicture('svg');assert.equal(downloads.length,0);
+test('group panel exports only selected interfaces and keeps all edits in display state',async()=>{
+  const panel=require('../src/group-diagram-ui');
+  const p=grouped(), before=JSON.stringify(p), listeners={}, downloads=[];
+  let view=p;
+  const ui=panel.create({addEventListener:(type,fn)=>{listeners[type]=fn;}},{
+    getProject:()=>view,getIndex:()=>review.index(view),filename:()=>p.top,
+    commit:groupDiagram=>{view={...p,workbook:{...p.workbook,groupDiagram}};},
+    download:(...args)=>downloads.push(args)
+  });
+  assert.match(ui.render(),/顯示的 Group/);
+  ui.selectAll(false);
+  const empty=ui.render();
+  assert.match(empty,/0 組介面/);
+  for(const format of ['svg','png'])assert.ok(empty.includes('data-arch-action="'+format+'" disabled'));
+  await ui.exportPicture('svg');assert.equal(downloads.length,0);
   const e=build(p).edges.find(e=>e.a.instance==='u_cell_p0'&&e.b.instance==='u_cell_p1');
-  ui.choose(e.a.key,e.b.key);assert.equal(count.textContent,'1 組連線');assert.ok(buttons.every(b=>!b.disabled));
-  await ui.exportGroupPicture('svg');
-  assert.equal(downloads[0][1],picture.innerHTML);assert.match(picture.innerHTML,/×3/);assert.doesNotMatch(picture.innerHTML,/u_cell_p2/);
-  assert.match(ui.renderGroupPanel(),/1 組連線/);
+  const choose=key=>listeners.change({target:{hasAttribute:name=>name==='data-arch-visible',dataset:{archVisible:key},checked:true}});
+  choose(e.a.key);assert.match(ui.render(),/0 組介面/);
+  choose(e.b.key);
+  const preview=ui.render();assert.match(preview,/1 組介面/);
+  assert.doesNotMatch(preview,/data-arch-action="(?:svg|png)" disabled/);
+  await ui.exportPicture('svg');
+  assert.equal(downloads.length,1);assert.equal(downloads[0][0],p.top+'-groups.svg');
+  const svg=downloads[0][1];
+  assert.equal(svg,diagram.draw(build(p),new Set(ui.getHidden())).svg);
+  assert.match(svg,/u_cell_p0 \/ Bus → u_cell_p1 \/ Bus · 3 nets/);
+  assert.doesNotMatch(svg,/data-arch-edge|<title>[^<]*u_cell_p2/);
   assert.equal(JSON.stringify(p),before);
 });
 
@@ -75,7 +137,10 @@ test('removing a group on a saved sheet takes precedence over an old import labe
   p.modules[0].ports[0].group='Imported';p.nets[0].group='Source';
   const W=require('../src/workbook'),d=W.makeDiagram(p,'cell');
   p.workbook.diagrams.cell=d;
-  assert.equal(build(p).edges.length,1);
+  const input=()=>build(p).edges.find(e=>e.nets.has('link_0_p0')).b;
+  assert.equal(input().name,'Imported');
   d.signals.left[0].groupId=null;
-  assert.equal(build(p).edges.length,0);
+  assert.equal(input().name,'未分組');assert.ok(input().unnamed);
+  assert.equal(p.modules[0].ports[0].group,'Imported');
+  assert.doesNotMatch(diagram.draw(build(p)).svg,/Imported/);
 });

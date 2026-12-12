@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>WrapItfUp Public r140</title>
-<style id="wiu-boot-style">body[data-wiu-boot]>:not(#wiu-boot-status){visibility:hidden!important;pointer-events:none!important}#wiu-boot-status{position:fixed;inset:0;display:grid;place-content:center;background:#f7f8f5;color:#263c43;font:16px system-ui;z-index:2147483647}</style>
+<title>WrapItfUp Public r149</title>
+<link rel="stylesheet" id="wiu-boot-style" href="./src/boot.css">
 <link rel="stylesheet" href="./src/editor.css">
 <link rel="stylesheet" href="./src/toolbar-overflow.css">
 <link rel="stylesheet" href="./src/workspace-shell.css">
@@ -26,8 +26,17 @@
 <link rel="stylesheet" href="./src/interaction-r128.css">
 <link rel="stylesheet" href="./src/net-review-r132.css">
 <link rel="stylesheet" href="./src/group-diagram.css">
+<link rel="stylesheet" href="./src/pair-wiring.css">
 <link rel="stylesheet" href="./src/net-inspection.css">
-</head>
+<link rel="stylesheet" href="./src/workspace-ui.css">
+<link rel="stylesheet" href="./src/project-launcher.css">
+<link rel="stylesheet" href="./src/export-workspace.css">
+<link rel="stylesheet" id="wiu-port-feedback-style" href="./src/port-feedback.css">
+<link rel="stylesheet" id="wiu-guide-responsive" href="./src/practice-guide.css">
+<link rel="stylesheet" id="wiu-intake-149" href="./src/import-options.css">
+<link rel="stylesheet" id="wiu-overview-styles" href="./src/overview-paths.css"><link rel="stylesheet" id="wiu-large-project" href="./src/large-project.css">
+<link rel="stylesheet" href="./src/sample-projects.css">
+<link rel="stylesheet" href="./src/overview-preference.css"><link rel="stylesheet" href="./src/connection-issues.css"></head>
 <body class="a-assembly" data-wiu-boot="loading">
 <div id="wiu-boot-status" role="status">WrapItfUp · 正在載入…<noscript>請啟用 JavaScript 後重新開啟。</noscript></div>
 <div class="app">
@@ -119,7 +128,15 @@
 <script src="./src/port-clipboard.js"></script>
 <script src="./src/editor.js"></script>
 
-<template id="a-readme-content"><article class="a-readme"><h2>WrapItfUp Public</h2><p>建立子模組介面，將 instance 放入 Top，完成接線後檢查並匯出。</p><ol><li>左側「＋」建立子模組，名稱在上方直接修改。</li><li>切到 Top 接線，使用「＋ Instance」加入模組；點兩個接腳連線。</li><li>「檢查」列出未接、位寬及驅動問題。</li><li>「RTL／工作包」匯出 RTL、org、Empty 與設定。Visio 按鈕下載 .vbs。</li></ol><p>Ctrl／Cmd＋Z 復原；Ctrl／Cmd＋Shift＋Z 重做。刪除模組會同步移除 instances 與相關接線，可復原。</p><p>專案存取在瀏覽器本機完成。公開版不含內部手冊、工具原始碼或內部教學資料。外部工具須自行提供與驗證。</p></article></template>
+<template id="a-readme-content"><article class="a-readme">
+<h2>從試接到自己的 Top</h2>
+<p>先選「試接一條線」, 點 tx_inst.data 和 rx_inst.data 的圓點. 接好後按「看產生的 RTL」, 可以在兩顆實例中找到 <code>.data(stream_data)</code>.</p>
+<p>練習與原專案分開. 想留著這次的接線, 先「另存練習專案」. 「匯入自己的 RTL」會先說明要回到哪一份設計.</p>
+<ol><li><b>加入模組</b>　用「新增子模組」畫介面, 或用「匯入 RTL」讀取 .v / .sv. 若要接線, 請確認本次要放入 Top 的實例數. 同一份模組定義可建立多顆實例.</li>
+<li><b>接線</b>　點兩端接腳的圓點. 按「只看兩端」縮小範圍, 在「接線表」核對每個接腳, 用「架構總覽」看模組之間的關係. 接同名 clk / rst_n 前先核對時脈域與極性.</li>
+<li><b>檢查</b>　確認待接、位寬、驅動與浮接提醒. Ctrl / Cmd + Z 復原, Ctrl / Cmd + Shift + Z 重做.</li>
+<li><b>儲存與匯出</b>　下載 .wiu.json 供下次續編, 依用途匯出模組 RTL、Top RTL 或 Linux 工作包. 單獨的 Top RTL 編譯時還需子模組.</li></ol>
+<p>專案在瀏覽器本機編輯. 外部產生工具、編譯及模擬需另行執行.</p></article></template>
 <template id="a-workflow-guide"><p>下載目前設計，依 README 選用正常或 Empty RTL。外部工具須自行提供。</p></template>
 <script data-wiu-source="release.js" src="./src/release.js"></script>
 <script data-wiu-source="delivery-assets.js" src="./src/delivery-assets.js"></script>
@@ -151,6 +168,8 @@
 <script data-wiu-source="native-visio-polyline-r98.js" src="./src/native-visio-polyline-r98.js"></script>
 <script data-wiu-source="history.js" src="./src/history.js"></script>
 <script data-wiu-source="rtl-interface-edit.js" src="./src/rtl-interface-edit.js"></script>
+<script data-wiu-source="rtl-rename-refs.js" src="./src/rtl-rename-refs.js"></script>
+<script data-wiu-source="rtl-module-rename.js" src="./src/rtl-module-rename.js"></script>
 <script data-wiu-source="workbook.js" src="./src/workbook.js"></script>
 <script data-wiu-source="graph-layout.js" src="./src/graph-layout.js"></script>
 <script data-wiu-source="graph-wiring.js" src="./src/graph-wiring.js"></script>
@@ -166,7 +185,9 @@
 <script data-wiu-source="group-focus-r100.js" src="./src/group-focus-r100.js"></script>
 <script data-wiu-source="issue-review-r131.js" src="./src/issue-review-r131.js"></script>
 <script data-wiu-source="net-review-r132.js" src="./src/net-review-r132.js"></script>
+<script data-wiu-source="group-compact.js" src="./src/group-compact.js"></script>
 <script data-wiu-source="group-diagram.js" src="./src/group-diagram.js"></script>
+<script data-wiu-source="group-diagram-ui.js" src="./src/group-diagram-ui.js"></script>
 <script data-wiu-source="workbook-view.js" src="./src/workbook-view.js"></script>
 <script data-wiu-source="port-widths.js" src="./src/port-widths.js"></script>
 <script data-wiu-source="canvas-editing.js" src="./src/canvas-editing.js"></script>
@@ -183,6 +204,10 @@
 <script data-wiu-source="release-review-r122.js" src="./src/release-review-r122.js"></script>
 <script data-wiu-source="connection-review.js" src="./src/connection-review.js"></script>
 <script data-wiu-source="graph-background-r129.js" src="./src/graph-background-r129.js"></script>
+<script src="./src/practice-project.js"></script>
+<script src="./src/workspace-ui.js"></script>
+<script src="./src/pair-wiring.js"></script>
+<script src="./src/pair-wiring-ui.js"></script>
 <script data-wiu-source="assembly-ui.js" src="./src/assembly-ui.js"></script>
 <script data-wiu-source="workspace-layout.js" src="./src/workspace-layout.js"></script>
 
@@ -302,7 +327,15 @@
 
 
 
-<template id="r81-guide"><article class="a-readme"><h2>WrapItfUp Public</h2><p>建立子模組介面，將 instance 放入 Top，完成接線後檢查並匯出。</p><ol><li>左側「＋」建立子模組，名稱在上方直接修改。</li><li>切到 Top 接線，使用「＋ Instance」加入模組；點兩個接腳連線。</li><li>「檢查」列出未接、位寬及驅動問題。</li><li>「RTL／工作包」匯出 RTL、org、Empty 與設定。Visio 按鈕下載 .vbs。</li></ol><p>Ctrl／Cmd＋Z 復原；Ctrl／Cmd＋Shift＋Z 重做。刪除模組會同步移除 instances 與相關接線，可復原。</p><p>專案存取在瀏覽器本機完成。公開版不含內部手冊、工具原始碼或內部教學資料。外部工具須自行提供與驗證。</p></article></template>
+<template id="r81-guide"><article class="a-readme">
+<h2>從試接到自己的 Top</h2>
+<p>先選「試接一條線」, 點 tx_inst.data 和 rx_inst.data 的圓點. 接好後按「看產生的 RTL」, 可以在兩顆實例中找到 <code>.data(stream_data)</code>.</p>
+<p>練習與原專案分開. 想留著這次的接線, 先「另存練習專案」. 「匯入自己的 RTL」會先說明要回到哪一份設計.</p>
+<ol><li><b>加入模組</b>　用「新增子模組」畫介面, 或用「匯入 RTL」讀取 .v / .sv. 若要接線, 請確認本次要放入 Top 的實例數. 同一份模組定義可建立多顆實例.</li>
+<li><b>接線</b>　點兩端接腳的圓點. 按「只看兩端」縮小範圍, 在「接線表」核對每個接腳, 用「架構總覽」看模組之間的關係. 接同名 clk / rst_n 前先核對時脈域與極性.</li>
+<li><b>檢查</b>　確認待接、位寬、驅動與浮接提醒. Ctrl / Cmd + Z 復原, Ctrl / Cmd + Shift + Z 重做.</li>
+<li><b>儲存與匯出</b>　下載 .wiu.json 供下次續編, 依用途匯出模組 RTL、Top RTL 或 Linux 工作包. 單獨的 Top RTL 編譯時還需子模組.</li></ol>
+<p>專案在瀏覽器本機編輯. 外部產生工具、編譯及模擬需另行執行.</p></article></template>
 
 <script data-wiu-source="workspace-r116.js" src="./src/workspace-r116.js"></script>
 <script data-wiu-source="startup.js" src="./src/startup.js"></script>

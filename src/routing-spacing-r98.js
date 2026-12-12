@@ -59,11 +59,26 @@ function scan(scene,{limit=200}={}){
  const issues=[],edges=scene.edges;
  const shapes=edges.map(edge=>edge.points.filter(p=>Math.abs(p[0]-p[2])+Math.abs(p[1]-p[3])>EPS).map(p=>({a:{x:p[0],y:p[1]},b:{x:p[2],y:p[3]}})));
  let count=0,shortest=Infinity;const gaps={};
- for(let i=0;i<edges.length;i++)for(let j=i+1;j<edges.length;j++)if(edges[i].net!==edges[j].net)
-  for(const a of shapes[i])for(const b of shapes[j]){const v=violation(a,b,edges[i],edges[j],scene);if(!v)continue;
+ // r149. Narrow the candidate strip by orientation and max ink radius.
+ const spatial=index(shapes.flatMap((segs,i)=>segs.map((s,j)=>({...s,i,j,weight:edges[i].weight}))));
+ for(let i=0;i<edges.length;i++){
+  const nearby=[];
+  for(const [k,a] of shapes[i].entries()){
+   const horizontal=eq(a.a.y,a.b.y);
+   if(!horizontal&&!eq(a.a.x,a.b.x))continue;
+   const reach=requiredGap(horizontal)+halfStroke(edges[i])+spatial.maxHalfStroke+EPS;
+   const axis=horizontal?'x':'y',lo=Math.min(a.a[axis],a.b[axis])-reach,hi=Math.max(a.a[axis],a.b[axis])+reach;
+   for(const b of near(spatial,a,reach)){
+    if(b.i<=i||edges[i].net===edges[b.i].net||Math.max(b.a[axis],b.b[axis])<lo||Math.min(b.a[axis],b.b[axis])>hi)continue;
+    const v=violation(a,b,edges[i],edges[b.i],scene);if(v)nearby.push({j:b.i,k,l:b.j,v});
+   }
+  }
+  nearby.sort((a,b)=>a.j-b.j||a.k-b.k||a.l-b.l);
+  for(const {j,v} of nearby){
    count++;shortest=Math.min(shortest,v.gap);gaps[Math.round(v.gap)]=(gaps[Math.round(v.gap)]||0)+1;
    if(issues.length<limit)issues.push({edgeA:i,edgeB:j,...v});
   }
+ }
  return {count,minGap:Number.isFinite(shortest)?shortest:null,gaps,issues};
 }
 const api={PAD,SHARED_LEAD,requiredGap,halfStroke,overlapInterval,sharedLeadExempt,violation,index,near,collides,scan};

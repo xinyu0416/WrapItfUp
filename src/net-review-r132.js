@@ -22,11 +22,45 @@ function index(p){
   }
   return [...pins.values()];
  };return {...n,drivers:unique(n.drivers),loads:unique(n.loads),bidirectional:unique(n.bidirectional)};};
- const peers=key=>{const e=byKey.get(key);if(!e)return [];const out=[];for(const r of refs(e.top?e.net.name:e.expr||'',p,resolved)){const n=netMap.get(r.name);if(!n)continue;const list=e.role==='source'?n.loads:e.role==='sink'?n.drivers:[...n.drivers,...n.loads];for(const peer of [...list,...n.bidirectional])if(peer.key!==key&&(!r.range||!peer.bits||Math.max(r.range[0],peer.bits[0])<=Math.min(r.range[1],peer.bits[1])))out.push({...peer,net:r.name});}return [...new Map(out.map(e=>[e.key+'|'+e.via,e])).values()];};
- return {ends,byKey,net,peers};
+ const neighborCache=new Map();const getPeers=key=>{const e=byKey.get(key);if(!e)return [];const out=[];for(const r of refs(e.top?e.net.name:e.expr||'',p,resolved)){const n=netMap.get(r.name);if(!n)continue;const list=e.role==='source'?n.loads:e.role==='sink'?n.drivers:[...n.drivers,...n.loads];for(const peer of [...list,...n.bidirectional])if(peer.key!==key&&(!r.range||!peer.bits||Math.max(r.range[0],peer.bits[0])<=Math.min(r.range[1],peer.bits[1])))out.push({...peer,net:r.name});}return [...new Map(out.map(e=>[e.key+'|'+e.via,e])).values()];};
+ const peers=key=>{if(!neighborCache.has(key))neighborCache.set(key,getPeers(key));return neighborCache.get(key);};return {ends,byKey,net,peers};
 }
-function endpointHTML(e){return '<span class="r132-endpoint"><span class="r132-instance">'+esc(e.instanceName)+'</span><span class="r132-group">'+esc(e.group)+'</span><strong>'+esc(e.pin)+'</strong></span>';}
-function destinationHTML(e,peers){if(e?.expr==null&&!e?.top)return '<span class="a-warn">尚未設定</span>';if(e?.expr===''&&!e?.top)return '刻意不接 NC';if(peers.length)return peers.map(p=>'<div class="r132-peer">'+endpointHTML(p)+(p.assign?'<code>'+esc(p.label)+'</code>':p.via&&p.via!==p.net?'<small>綁定：'+esc(p.via)+'</small>':'')+'</div>').join('');return '<span>'+esc(e?.expr||e?.net?.name||'—')+'</span><small>沒有可定位的另一端</small>';}
+// The scope limits *rows*. Peers continue to come from the full electrical
+// index so that a hidden driver is never misrepresented as an unbound pin.
+function tableProjection(review,rows,options={}){
+ const {scope=null,instance='',pin='',unbound=false,query=''}=options;
+ const owners=scope?new Set([scope.left,scope.right]):null;
+ const text=String(query).trim().toLowerCase(),matches=e=>[e.instanceName,e.group,e.pin,e.expr,e.label].some(s=>String(s||'').toLowerCase().includes(text));
+ const top=owners?.has('@top')||instance==='@top'?review.ends.filter(e=>e.top):[];
+ const all=top.concat(rows),visible=[],peers=new Map();
+ for(const r of all){
+  const id=r.top?'@top':r.instance;
+  if((owners&&!owners.has(id))||(instance&&id!==instance)||(pin&&r.key!==pin)||(scope?.keys?.length&&!scope.keys.includes(r.key)))continue;
+  const e=review.byKey.get(r.key);
+  if(!e||unbound&&!r.top&&r.expr!=null)continue;
+  const other=review.peers(r.key);
+  if(unbound&&r.top&&other.length)continue;
+  if(text&&!matches(e)&&!other.some(matches))continue;
+  visible.push(r);
+  peers.set(r.key,other);
+ }
+ return {all,visible,peers};
+}
+function endpointHTML(e){return '<span class="r132-endpoint"><span class="r132-instance">'+esc(e.instanceName)+'</span><span class="r132-group">'+esc(e.group||'—')+'</span><strong>'+esc(e.pin)+'</strong></span>';}
+function destinationHTML(e,peers,scope=null){
+ if(e?.expr==null&&!e?.top)return '<span class="a-warn">尚未設定</span>';
+ if(e?.expr===''&&!e?.top)return '刻意不接 NC';
+ if(!peers.length){
+  if(e?.top)return '<span>無對端</span>';
+  return refs(e?.expr||'',{}).length?'<span>無可定位的對端</span>':'<span>'+esc(e?.expr||'—')+'</span>';
+ }
+ const outside=p=>scope&&!p.assign&&![scope.left,scope.right].includes(p.top?'@top':p.instance);
+ const peer=p=>'<div class="r132-peer">'+endpointHTML(p)+(outside(p)?'<small class="r146-external">範圍外</small>':'')+(p.assign?'<code>'+esc(p.label)+'</code>':p.via&&p.via!==p.net?'<small>綁定 '+esc(p.via)+'</small>':'')+'</div>';
+ const sorted=scope?[...peers.filter(p=>!outside(p)),...peers.filter(outside)]:peers;
+ const rest=sorted.slice(1),hidden=rest.filter(outside).length;
+ return peer(sorted[0])+(rest.length?'<details class="r146-fanout"><summary>另接 '+rest.length+' 處'+(hidden?' · '+hidden+' 處在範圍外':'')+'</summary>'+rest.map(peer).join('')+'</details>':'');
+}
+
 function viewAt(point,width,height,zoom){const z=Math.max(.85,Math.min(1.25,zoom||1));return {zoom:z,pan:{x:width/2-point.x*z,y:height/2-point.y*z}};}
-const api={index,refs,endpointHTML,destinationHTML,viewAt};root.WIUNetReview=api;if(typeof module==='object')module.exports=api;
+const api={index,refs,tableProjection,endpointHTML,destinationHTML,viewAt};root.WIUNetReview=api;if(typeof module==='object')module.exports=api;
 })(globalThis);

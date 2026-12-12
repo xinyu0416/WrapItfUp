@@ -6,6 +6,6 @@ The public repository includes application source, generic examples, authored he
 
 Source references and schema metadata are kept when needed for compatibility. A literal syntax keyword in an exporter is not a bundled company file. The artifact audit checks for prohibited assets and network clients; it supplements, rather than replaces, human review of new content.
 
-The example in `examples/ExampleTop.wiu.json` is a generic two-module source/sink design with its matching Top RTL. Tests and baseline fixtures use that public project. No test or build step reads a parent workspace, private archive or company folder.
+The example in `examples/ExampleTop.wiu.json` is a generic two-module source/sink design with its matching Top RTL. The first-wire exercise and the 86-instance, 14-lane design are synthetic, self-contained examples. The editor reset command uses a generic StreamBuffer. The original two-module fixture remains the baseline for exported files. No test or build step reads a parent workspace, private archive or company folder.
 
-公開 repo 裡的「內部檔案」是維護網站所需的 JS、CSS、測試及工具；不是公司內部文件。開發、建置與測試都能只靠這個 repo 完成。
+公開版保留 `// realtek` 指令前綴供 .org 匯入與匯出. 這是檔案格式的一部分. 使用者另行提供 gen_top / gen_empty 執行環境. 公開版不附原工具、手冊、內部專案或內部驗證資料.

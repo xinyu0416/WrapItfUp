@@ -15,7 +15,11 @@ function segmentsOf(pts,net){return pts.slice(1).map((b,i)=>({a:pts[i],b,net})).
 function overlap(a,b){const ah=a.a.y===a.b.y,bh=b.a.y===b.b.y;if(ah!==bh)return 0;
  if(ah){if(a.a.y!==b.a.y)return 0;return Math.max(0,Math.min(Math.max(a.a.x,a.b.x),Math.max(b.a.x,b.b.x))-Math.max(Math.min(a.a.x,a.b.x),Math.min(b.a.x,b.b.x)));}
  if(a.a.x!==b.a.x)return 0;return Math.max(0,Math.min(Math.max(a.a.y,a.b.y),Math.max(b.a.y,b.b.y))-Math.max(Math.min(a.a.y,a.b.y),Math.min(b.a.y,b.b.y)));}
-function overlapCount(lines){let n=0;for(let i=0;i<lines.length;i++)for(let j=i+1;j<lines.length;j++)if(lines[i].net!==lines[j].net&&overlap(lines[i],lines[j])>.5)n++;return n;}
+function overlapCount(lines){let n=0;const buckets=[new Map(),new Map()];for(const line of lines){
+  const h=line.a.y===line.b.y,store=buckets[h?0:1],k=h?line.a.y:line.a.x;
+  if(!store.has(k))store.set(k,[]);
+  const strip=store.get(k);for(const item of strip)if(item.net!==line.net&&overlap(item,line)>.5)n++;strip.push(line);
+ }return n;}
 function routeScore(pts,net,occupied,blocks,base){if(!isOrthogonal(pts))return Infinity;
  let cost=0;for(const s of segmentsOf(pts,net)){
   let length=Math.hypot(s.a.x-s.b.x,s.a.y-s.b.y);cost+=length*.5;

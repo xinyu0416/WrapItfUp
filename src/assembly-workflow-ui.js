@@ -1,6 +1,36 @@
 (function(root){
 'use strict';
-root.WIUWorkflowPanel=function(h){
+
+ // A pending binding blocks a normal Top without implying a wiring defect.
+ // Preserve the original target-specific validation and generation gates.
+ root.WIUCheckDisplay={
+   counts(list) {
+     let errors=0,pending=0,warnings=0;
+     for(const i of list)if(i.severity==='warning')warnings++;else if(i.code==='UNCONFIGURED_PIN')pending++;else errors++;
+     return {errors,pending,warnings,text:errors+' 錯誤 · '+pending+' 待接 · '+warnings+' 提醒'};
+   },
+   message(i){
+     const s=String(i.message||i.reason||i);
+     switch(i.code){
+       case 'OPEN_INPUT': return s.replace(' is intentionally open; verify the floating input is intended',' 輸入刻意浮接 (NC), 請確認電路允許浮接.');
+       case 'UNUSED_DRIVER': return s.replace(/^Internal net (.+) has no sinks$/, '內部線 $1 有驅動, 沒有負載.');
+       case 'UNCONFIGURED_PIN':return s.replace('Set a connection or explicit open for ','待接 · ');
+       case 'MULTIPLE_DRIVERS':return s.replace(' driven by ',' 多重驅動 · ').replace(' and ',' / ');
+       case 'NO_INSTANCES':return 'Top 沒有子模組實例. 外部 gen_top 可能需要 -noinst.';
+       case 'UNUSED_NET':return s.replace(/^Unused /,'未使用的 ');
+       default:return s;
+     }
+   },
+   driverButtons(issue,escape){
+     if(issue.code!=='MULTIPLE_DRIVERS'||!issue.ref?.drivers?.length)return '';
+     const buttons=issue.ref.drivers.map(d=>{
+       if(d.type==='connection'||d.type==='assign')return '<button type="button" data-action="repair-driver" data-kind="'+d.type+'" data-id="'+escape(d.id)+'" data-net-id="'+escape(issue.ref.id)+'">修改 '+escape(d.owner)+'</button>';
+       return '<button type="button" data-action="issue-locate" data-ref="'+escape(JSON.stringify({type:'net',id:issue.ref.id,field:'direction'}))+'">檢查 '+escape(d.owner)+'</button>';
+     });
+     return '<div class="wiu-driver-actions">'+[...new Set(buttons)].join('')+'</div>';
+   }
+ };
+ root.WIUWorkflowPanel=function(h){
   const F=root.WIUFlow,B=root.WIUBundle,K=root.WIUCompany,C=root.WIUCore,A=root.WIUActions,D=root.WIUDefines,P=root.WIUParser,esc=h.esc;
   const $=s=>h.dialog.querySelector(s),$$=s=>[...h.dialog.querySelectorAll(s)];
   const errors=xs=>(xs||[]).map(x=>'<div class="a-note a-warn">'+esc(x.message||x.reason||x)+'<\/div>').join('');
@@ -11,15 +41,39 @@ root.WIUWorkflowPanel=function(h){
   function shellQuote(value){return "'"+String(value).replaceAll("'","'\"'\"'")+"'";}
   function displayPreviewStatus(message,failed=false){const el=$('#r85-preview-status');if(el){el.textContent=message;el.classList.toggle('r85-invalid-status',failed);}}
   async function showFilePreview(f,collection=null,apply=null){
+    const filter=collection===previewFiles?$('#r119-file-search')?.value||'':'';
     previewFiles=collection||[f];previewApply=apply;
     if(!f)throw Error('找不到檔案預覽；請重新開啟工作包。');
     previewSource={path:f.path,text:String(f.text??''),description:f.description||''};
     const source=previewSource,bytes=new TextEncoder().encode(source.text);
     const verify='wc -c -- '+shellQuote(source.path)+' && sha256sum -- '+shellQuote(source.path);
-    const index=previewFiles.indexOf(f),navigation='<aside class="r119-preview-files"><input id="r119-file-search" placeholder="搜尋檔名…" aria-label="搜尋預覽檔案">'+previewFiles.map((x,i)=>'<button data-action="r119-file-select" data-id="'+i+'" data-r119-file-name="'+esc(x.path.toLowerCase())+'" aria-current="'+(i===index)+'">'+esc(x.path)+'</button>').join('')+'</aside>';
-    h.openDialog(source.path,'<div class="r119-preview-layout">'+navigation+'<section class="r119-preview-main"><p>'+esc(source.description)+'</p><div class="r85-file-metadata"><b>UTF-8 大小</b><code>'+bytes.length+' bytes</code><b>SHA-256</b><code id="r85-preview-sha">計算中…</code></div><div class="a-actions"><button class="a-primary" data-action="r85-file-copy">複製完整內容</button><button data-action="r119-file-download">下載此檔案</button><button data-action="r119-file-prev" '+(index<=0?'disabled':'')+'>上一檔</button><button data-action="r119-file-next" '+(index>=previewFiles.length-1?'disabled':'')+'>下一檔</button></div><p id="r85-preview-status" role="status">檔案本體保留原始換行；複製後會顯示檔名、大小與 SHA-256。</p><textarea class="r85-file-preview" id="r85-file-preview" readonly spellcheck="false" aria-label="'+esc(source.path)+' 檔案本體">'+esc(source.text)+'</textarea><details class="r119-help"><summary>Linux 接收後校驗</summary><button data-action="r85-file-verify-copy">複製 Linux 校驗指令</button><pre class="a-code">'+esc(verify)+'</pre><p>接收端的 wc -c 與 sha256sum 都相符才表示傳輸完整。</p></details></section></div>',apply?'套用設定':undefined,apply);
-    $('#r119-file-search').oninput=e=>{for(const b of $$('[data-r119-file-name]'))b.hidden=!b.dataset.r119FileName.includes(e.target.value.toLowerCase());};
-
+    const multiple=previewFiles.length>1,index=previewFiles.indexOf(f);
+    const steps=multiple?'<button data-action="r119-file-prev">上一檔</button><button data-action="r119-file-next">下一檔</button>':'';
+    const navigation=multiple?'<aside class="r119-preview-files"><input type="search" value="'+esc(filter)+'" id="r119-file-search" placeholder="搜尋檔名…" aria-label="搜尋預覽檔案">'+previewFiles.map((x,i)=>'<button data-action="r119-file-select" data-id="'+i+'" data-r119-file-name="'+esc(x.path.toLowerCase())+'" aria-current="'+(i===index)+'">'+esc(x.path)+'</button>').join('')+'<p id="r146-file-empty" hidden>沒有符合的檔名</p></aside>':'';
+    h.openDialog(source.path,'<div class="'+(multiple?'r119-preview-layout':'')+'">'+navigation+'<section class="r119-preview-main"><p>'+esc(source.description)+'</p><div class="r85-file-metadata"><b>UTF-8 大小</b><code>'+bytes.length+' bytes</code><b>SHA-256</b><code id="r85-preview-sha">計算中…</code></div><div class="a-actions"><button class="a-primary" data-action="r85-file-copy">複製完整內容</button><button data-action="r119-file-download">下載此檔案</button>'+steps+'</div><p id="r85-preview-status" role="status">檔案本體保留原始換行；複製後會顯示檔名、大小與 SHA-256。</p><textarea class="r85-file-preview" id="r85-file-preview" readonly spellcheck="false" aria-label="'+esc(source.path)+' 檔案本體">'+esc(source.text)+'</textarea><details class="r119-help"><summary>Linux 接收後校驗</summary><button data-action="r85-file-verify-copy">複製 Linux 校驗指令</button><pre class="a-code">'+esc(verify)+'</pre><p>接收端的 wc -c 與 sha256sum 都相符才表示傳輸完整。</p></details></section></div>',apply?'套用設定':undefined,apply);
+    const search=$('#r119-file-search');
+    if(multiple&&search){
+      search.oninput=()=>{
+        const query=search.value.trim().toLowerCase();
+        let prev=-1,next=-1,count=0;
+        for(const b of $$('[data-r119-file-name]')){
+          b.hidden=!b.dataset.r119FileName.includes(query);
+          if(b.hidden)continue;
+          count++;
+          const i=Number(b.dataset.id);
+          if(i<index)prev=i;
+          if(i>index&&next<0)next=i;
+        }
+        for(const [direction,id] of [['prev',prev],['next',next]]){
+          const step=$('[data-action="r119-file-'+direction+'"]');
+          if(step){step.disabled=id<0;step.dataset.id=id;}
+        }
+        const empty=$('#r146-file-empty');
+        if(empty)empty.hidden=count>0;
+      };
+      search.oninput();
+      $('.r119-preview-files [aria-current="true"]')?.scrollIntoView({block:'nearest'});
+    }
     previewHash=root.WIUTransfer.sha(bytes).catch(e=>'無法計算：'+e.message);
     const hash=await previewHash;
     if(previewSource===source){const el=$('#r85-preview-sha');if(el)el.textContent=hash;}
@@ -52,21 +106,96 @@ root.WIUWorkflowPanel=function(h){
   }
   function start(){return '<div class="ux-setup-heading"><h2>你想從哪裡開始？<\/h2><p class="a-lead">選擇你手上已有的資料，接著一步一步完成 Top。<\/p><\/div><div class="ux-start-options" role="group" aria-label="選擇設計起點"><button class="ux-start-option" data-action="import-rtl"><strong>我已有子模組 RTL <span aria-hidden="true">→<\/span><\/strong><span>匯入 .v／.sv，確認要放入的模組與份數。<\/span><small>由內往外組裝 · Bottom-up<\/small><\/button><button class="ux-start-option" data-action="flow-top-interface"><strong>我先定義 Top 介面 <span aria-hidden="true">→<\/span><\/strong><span>列出對外接腳，再加入暫代模組規劃接線。<\/span><small>由外往內規劃 · Top-down<\/small><\/button><\/div>';}
   function guide(){return document.getElementById('a-workflow-guide')?.innerHTML||'<p>接線在連線表；組態在 Defines；暫代輸出在 Empty／工具包。最後下載 ZIP，依 README 執行。<\/p>';}
-  function banner(){const p=get();if(!['eight-lane-v1','eight-lane-v2'].includes(p.flow?.tutorial))return '';const steps=F.tutorialTasks(p),next=steps.find(x=>!x.done),done=steps.filter(x=>x.done).length;return '<section class="ux-advanced-guide" aria-label="8 通道練習的目前步驟"><p class="a-hint">8 通道練習 · '+done+' / '+steps.length+' 步已完成<\/p><h3>'+esc(next?.title||'範例接線已完成')+'<\/h3><p>'+esc(next?.why||'到公司工具包核對暫代 Top 輸出，然後下載完整檔案。')+'<\/p>'+(next?'<button class="a-primary" data-action="flow-tutorial-step" data-id="'+esc(next.id)+'">'+(next.id==='package'?'核對公司工具包':'核對並完成這一步 →')+'<\/button>':'<button class="a-primary" data-action="bundle-open">核對公司工具包<\/button>')+'<details class="a-reference-details"><summary>查看全部步驟與練習說明<\/summary><p>'+(p.flow.mode==='top-down'?'從 Top 介面開始':'從子模組 RTL 開始')+' · 每條通道把 req 經過兩個示範模組送到 ack；這是接線練習。<\/p><ol>'+steps.map(s=>'<li>'+esc((s.done?'已完成 · ':'')+s.title)+'<\/li>').join('')+'<\/ol><button data-action="flow-tutorial-stop">退出練習，返回我的專案<\/button><\/details><\/section>';}
+  function banner(){const p=get();if(!['eight-lane-v1','eight-lane-v2'].includes(p.flow?.tutorial))return '';const steps=F.tutorialTasks(p),next=steps.find(x=>!x.done),done=steps.filter(x=>x.done).length;return '<section class="ux-advanced-guide" aria-label="8 通道練習的目前步驟"><p class="a-hint">8 通道練習 · '+done+' / '+steps.length+' 步已完成<\/p><h3>'+esc(next?.title||'範例接線已完成')+'<\/h3><p>'+esc(next?.why||'到Linux 工作包核對暫代 Top 輸出，然後下載完整檔案。')+'<\/p>'+(next?'<button class="a-primary" data-action="flow-tutorial-step" data-id="'+esc(next.id)+'">'+(next.id==='package'?'核對Linux 工作包':'核對並完成這一步 →')+'<\/button>':'<button class="a-primary" data-action="bundle-open">核對Linux 工作包<\/button>')+'<details class="a-reference-details"><summary>查看全部步驟與練習說明<\/summary><p>'+(p.flow.mode==='top-down'?'從 Top 介面開始':'從子模組 RTL 開始')+' · 每條通道把 req 經過兩個示範模組送到 ack；這是接線練習。<\/p><ol>'+steps.map(s=>'<li>'+esc((s.done?'已完成 · ':'')+s.title)+'<\/li>').join('')+'<\/ol><button data-action="flow-tutorial-stop">退出練習，返回我的專案<\/button><\/details><\/section>';}
   function example(){h.startPractice(root.WIUFocusGuide.createTemplate(),'graph');h.dialog.close();}
   function topInterface(){h.openDialog('先建立 Top 介面','<p>每行 <code>方向 名稱 範圍<\/code>，例如 <code>input req [63:0]<\/code>；也能貼上 module 的完整介面。只增加／核對宣告，既有接線保留。<\/p><label>Top 名稱<input id="f-top-name" value="'+esc(get().top)+'" spellcheck="false"><\/label><label>介面清單<textarea id="f-interface" spellcheck="false" placeholder="input clk_a&#10;input rst_n_a&#10;input req [63:0]&#10;output ack [63:0]"><\/textarea><\/label>','預覽介面',()=>{const p=A.clone(get());p.top=$('#f-top-name').value.trim();p.entryRoute='top-down';if(!C.validName(p.top))throw Error('Top 名稱不是有效識別字。');applyPlan('核對 Top 介面',F.addTopInterface(p,$('#f-interface').value),'ports');});}
   function moduleInterface(){h.openDialog('先定義子模組介面','<p>RTL 還沒完成也能先接線。這裡生成標記清楚的暫代 RTL，輸出不預設接零；介面骨架尚未實作功能。<\/p><div class="a-grid2"><label>Module 名稱<input id="f-module-name" placeholder="例如 cemac_core"><\/label><label>建立幾個 instances<input id="f-module-count" type="number" min="1" max="64" value="1"><\/label><\/div><label>介面清單<textarea id="f-module-ports" spellcheck="false" placeholder="input clk&#10;input req [7:0]&#10;output ack [7:0]"><\/textarea><\/label>','預覽暫代模組',()=>{const p=A.clone(get()),name=$('#f-module-name').value.trim(),n=Number($('#f-module-count').value);if(p.modules.some(m=>m.name===name))throw Error('同名 module 已存在。請用匯入 RTL 更新介面。');if(!Number.isInteger(n)||n<1||n>64)throw Error('Instance 數量請填 1～64。');const result=F.makePlaceholder(name,$('#f-module-ports').value,{config:p.defineConfig});if(result.issues?.some(x=>x.severity==='error'))throw Error(result.issues.map(x=>x.message).join('\n'));p.modules.push(result.module);p.rtlSources.push({name:result.filename,text:result.source});for(let i=0;i<n;i++)p.instances.push({id:'f_'+name+'_'+i,name:name+'_inst'+(n===1?'':'_'+i),module:name,parameters:{}});applyPlan('核對暫代介面',{project:p,changes:[name+'：'+result.module.ports.length+' ports，建立 '+n+' instances。'],issues:result.issues},'modules');});}
   function auto(){
-    const R=root.WIUConnectionReview,original=get(),signature=JSON.stringify(original),plan=R.suggestions(original);
-    const table=rows=>'<div class="a-tablebox"><table class="a-table" style="table-layout:fixed;width:100%"><thead><tr><th style="width:42%">目的接腳</th><th>選擇來源</th></tr></thead><tbody>'+rows.map(r=>'<tr><td style="overflow-wrap:anywhere"><b>'+esc(r.pin.instanceName+'.'+r.pin.port)+'</b><small style="display:block">'+esc(r.pin.direction+' · '+(r.pin.width||'?')+' bit')+'</small></td><td>'+(r.candidates.length?'<select style="width:100%;min-width:0;max-width:100%" data-r126-choice="'+plan.rows.indexOf(r)+'" aria-label="選擇 '+esc(r.pin.instanceName+'.'+r.pin.port)+' 的接線"><option value="">保持未設定'+(r.candidates.length>1?'（'+r.candidates.length+' 個候選）':'')+'</option>'+r.candidates.map(o=>'<option value="'+o.id+'">'+esc(o.direction==='output'?'連到 Top.'+o.net:o.sourceLabel)+(o.kind==='top'?'（新增 Top 接腳）':'')+'</option>').join('')+'</select><small data-r126-reason style="display:block;overflow-wrap:anywhere;margin-top:6px">'+esc(r.candidates.length>1?'有多個來源，請確認設計用途。':r.candidates[0].reason)+'</small>':esc(r.reason||'沒有方向及位寬相容的候選'))+'</td></tr>').join('')+'</tbody></table></div>';
-    const inputs=plan.rows.filter(r=>r.pin.direction!=='output'),outputs=plan.rows.filter(r=>r.pin.direction==='output');
-    h.openDialog('核對來源 → 目的','<p>依方向、位寬、instance 與通道名稱提出建議。請選擇要套用的來源；已有接線不變。</p>'+table(inputs)+(outputs.length?'<details><summary>進階：將 '+outputs.length+' 個未接 output 對外提供為 Top 接腳</summary><p>內部連線的來源會隨 input 一起接好，通常不需要在這裡再提升為 Top。</p>'+table(outputs)+'</details>':''),'預覽選取接線',()=>{
-      if(JSON.stringify(get())!==signature)throw Error('專案已變更，請重新檢查。');const ids=$$('[data-r126-choice]').map(x=>x.value).filter(Boolean);if(!ids.length)throw Error('請選擇至少一個候選。');const result=R.apply(get(),ids);
-      h.openDialog('確認接線與 Top 介面變更','<p>'+result.changes.length+' 筆綁定；一次套用、一次復原。</p><table class="a-table" style="table-layout:fixed;width:100%;overflow-wrap:anywhere"><thead><tr><th>來源</th><th>目的</th><th>宣告</th></tr></thead><tbody>'+result.options.map(o=>'<tr><td>'+esc(o.sourceLabel)+'</td><td>'+esc(o.direction==='output'?'Top.'+o.net:o.target.instanceName+'.'+o.target.port)+'</td><td>'+esc(o.kind==='top'?'新增 Top '+o.direction:o.kind==='internal'?'內部連線，不增加 Top 接腳':'沿用宣告')+'</td></tr>').join('')+'</tbody></table><details><summary>新增宣告與完整綁定</summary><pre>'+esc(result.nets.map(n=>n.direction+' '+(n.range||'')+' '+n.name).concat(result.changes.map(c=>get().instances.find(i=>i.id===c.instance)?.name+'.'+c.port+' = '+c.expr)).join('\n'))+'</pre></details>','確認套用',()=>{if(JSON.stringify(get())!==signature)throw Error('專案已變更，請重新預覽。');h.commit(()=>h.setProject(result.project,'connections'),'已套用選取接線；可一次復原。');h.dialog.close();});
-    });
-    for(const select of $$('[data-r126-choice]'))select.addEventListener('change',()=>{const option=plan.options.find(o=>o.id===select.value);select.parentElement.querySelector('[data-r126-reason]').textContent=option?option.reason:'保持未設定；不修改此接腳。';});
-  }
-
+ const R=root.WIUConnectionReview,original=get(),signature=JSON.stringify(original),plan=R.suggestions(original);
+ const byId=new Map(plan.options.map(o=>[o.id,o])),inputs=plan.rows.filter(r=>r.pin.direction!=='output'),outputs=plan.rows.filter(r=>r.pin.direction==='output');
+ const unique=inputs.filter(r=>!r.separate&&r.candidates.length===1&&r.candidates[0].kind==='internal');
+ const choices=new Map(),paged=plan.rows.length>80,pageSize=36;
+ let query='',mode='all',offset=0;
+ const hint=o=>o.kind==='internal'?o.sourceLabel:(o.kind==='top'?'新增 ':'沿用 ')+'Top.'+o.net;
+ function table(rows,output=false){
+   if(!rows.length)return '';
+   return '<div class="a-tablebox" style="margin-top:10px"><table class="a-table r149-review"><thead><tr><th style="width:39%">'+(output?'輸出接腳':'目的接腳')+'</th><th>'+(output?'對外提供給 Top':'選擇來源')+'</th></tr></thead><tbody>'+rows.map(r=>'<tr><td><b>'+esc(r.pin.instanceName+'.'+r.pin.port)+'</b><small>'+esc(r.pin.direction+' · '+(r.pin.width||'?')+' bit')+'</small></td><td>'+(r.candidates.length?'<select data-r126-choice="'+r.index+'" aria-label="選擇 '+esc(r.pin.instanceName+'.'+r.pin.port)+' 的接線"><option value="">保持未設定'+(r.candidates.length>1?' ('+r.candidates.length+' 個候選)':'')+'</option>'+r.candidates.map(o=>'<option value="'+o.id+'">'+esc(hint(o))+(o.id===r.shared&&o.id!==r.separate?' (共用)':'')+'</option>').join('')+'</select><small data-r126-reason></small>':esc(r.reason||'沒有相容候選'))+'</td></tr>').join('')+'</tbody></table></div>';
+ }
+ const groups=plan.groups.length?'<div class="r149-note"><strong>Clock / Reset</strong>　同名、同寬仍可能跨域. 請核對時脈域、重設來源與極性, 再選共用或分開.</div>'+plan.groups.map((g,index)=>'<div class="r149-domain" data-r149-domain="'+index+'"><strong><code>'+esc(g.port)+'</code> · '+g.width+' bit'+(g.signed?' signed':'')+' × '+g.rows.length+'</strong><button type="button" data-r149-shared="'+esc(g.port)+'">共用 Top.'+esc(g.net)+(g.existing?' (沿用)':'')+'</button><button type="button" data-r149-separate="'+esc(g.port)+'">分開建立 '+g.rows.length+' 個</button><button type="button" data-r149-clear>清除此組</button></div>').join(''):'';
+ const quick=unique.length?'<button type="button" data-r149-matched>選入唯一的內部來源 ('+unique.length+')</button>':'';
+ function choose(){
+   h.openDialog('同名建議 · 核對來源與目的',plan.rows.length?
+     '<div class="r149-head"><strong>全專案 · '+plan.rows.length+' 個未接腳</strong><span>保留既有接線, 預覽後才套用.</span></div>'+groups+
+     '<div class="r149-row" style="margin-top:12px">'+quick+'<span class="r149-sub" role="status" id="r149-selected"></span></div>'+
+     (paged?'<p class="r149-sub">上方批次按鈕對整個專案生效. 搜尋只篩選下方清單, 已選接腳會跨頁保留.</p><div class="r149-row r149-pager"><input id="r149-lookup" type="search" placeholder="搜尋實例、接腳或候選來源" aria-label="搜尋同名建議"><select id="r149-show" aria-label="篩選同名建議"><option value="all">全部接腳</option><option value="input">只看輸入</option><option value="output">只看輸出</option><option value="picked">已選接腳</option><option value="multi">多個候選</option></select><span id="r149-page" role="status" class="r149-sub"></span><button type="button" id="r149-prev">上一頁</button><button type="button" id="r149-next">下一頁</button></div><div id="r149-roster"></div>':table(inputs)+(outputs.length?'<details><summary>對外輸出 · '+outputs.length+' 個 output</summary><p>內部來源會隨 input 接好, 只有對外提供訊號才需要選取.</p>'+table(outputs,true)+'</details>':'')):'<p>所有接腳都已設定.</p>',plan.rows.length?'預覽選取接線':'',()=>{
+       if(JSON.stringify(get())!==signature)throw Error('專案已變更, 請重新檢查.');
+       const ids=plan.rows.map(r=>choices.get(r.index)).filter(Boolean);
+       if(!ids.length)throw Error('請選擇至少一個候選.');
+       const result=R.apply(get(),ids),names=new Map(get().instances.map(i=>[i.id,i.name]));
+       const top=result.nets.filter(n=>n.direction!=='wire');
+       const preview='<div class="r149-head"><strong>'+result.changes.length+' 筆綁定 · 新增 '+top.length+' 個 Top 接腳</strong><span>整批可一次復原</span></div>'+
+         (plan.rows.some(r=>r.separate&&choices.get(r.index))?'<div class="r149-note">套用前請再次確認 Clock / Reset 的來源與時脈域.</div>':'')+
+         '<div class="a-tablebox"><table class="a-table r149-review"><thead><tr><th>來源</th><th>目的</th><th>實際線名 / 宣告</th></tr></thead><tbody>'+result.options.map(o=>'<tr><td>'+esc(o.sourceLabel)+'</td><td>'+esc(o.direction==='output'?'Top.'+o.net:o.target.instanceName+'.'+o.target.port)+'</td><td><code>'+esc(o.net)+'</code><small>'+esc(o.kind==='top'?'新增 Top '+o.direction:o.kind==='internal'?'內部連線':'沿用宣告')+'</small></td></tr>').join('')+'</tbody></table></div>'+
+         '<details><summary>新增宣告與完整綁定</summary><pre>'+esc(result.nets.map(n=>n.direction+' '+(n.range||'')+' '+n.name).concat(result.changes.map(c=>names.get(c.instance)+'.'+c.port+' = '+c.expr)).join('\n'))+'</pre></details>';
+       h.openDialog('確認接線與 Top 介面變更',preview,'確認套用',()=>{
+         if(JSON.stringify(get())!==signature)throw Error('專案已變更, 請重新預覽.');
+         h.commit(()=>h.setProject(result.project,root.document?.querySelector('.a-shell:not([hidden]) .r145-pair')?'pairGraph':'connections'),'已套用選取接線, 可一次復原.');h.dialog.close();
+       });
+       const back=document.createElement('button');back.type='button';back.textContent='← 返回調整';back.onclick=choose;$('.a-dialog-foot').prepend(back);
+     });
+   if(!plan.rows.length)return;
+   const selectors=new Map(),count=$('#r149-selected');
+   function set(row,id){
+     if(id)choices.set(row.index,id);else choices.delete(row.index);
+     const el=selectors.get(row.index);if(!el)return;
+     el.value=id||'';
+     const o=byId.get(el.value);
+     el.parentElement.querySelector('[data-r126-reason]').textContent=o?o.reason:row.candidates.length===1?'候選　'+hint(row.candidates[0]):'請核對來源與用途.';
+   }
+   function refresh(){
+     const hidden=paged?choices.size-[...selectors.keys()].filter(k=>choices.has(k)).length:0;
+     count.textContent='已選 '+choices.size+' 個接腳'+(hidden?' · 本頁外 '+hidden+' 個':'');
+     plan.groups.forEach((g,i)=>{
+       const host=$('[data-r149-domain="'+i+'"]');
+       for(const key of ['shared','separate'])host.querySelector('[data-r149-'+key+']').setAttribute('aria-pressed',String(g.rows.every(r=>choices.get(r.index)===r[key])));
+     });
+   }
+   function renderRows(){
+     if(paged){
+       const term=query.toLowerCase().trim();
+       const found=plan.rows.filter(r=>(mode==='all'||mode===r.pin.direction||mode==='picked'&&choices.has(r.index)||mode==='multi'&&r.candidates.length>1)&&(!term||(r.pin.instanceName+'.'+r.pin.port).toLowerCase().includes(term)||r.candidates.some(o=>o.sourceLabel.toLowerCase().includes(term))));
+       offset=Math.max(0,Math.min(offset,(Math.ceil(found.length/pageSize)-1)*pageSize));
+       const part=found.slice(offset,offset+pageSize);
+       $('#r149-page').textContent=found.length?(offset+1)+'–'+(offset+part.length)+' / '+found.length:'0 項';
+       $('#r149-prev').disabled=!offset;$('#r149-next').disabled=offset+pageSize>=found.length;
+       $('#r149-roster').innerHTML=part.length?table(part.filter(r=>r.pin.direction!=='output'))+table(part.filter(r=>r.pin.direction==='output'),true):'<p>沒有符合的接腳.</p>';
+     }
+     selectors.clear();
+     for(const el of $$('[data-r126-choice]')){
+       const i=Number(el.dataset.r126Choice),row=plan.rows[i];selectors.set(i,el);set(row,choices.get(i));
+       el.onchange=()=>{set(row,el.value);if(paged&&mode==='picked')renderRows();else refresh();};
+     }
+     refresh();
+   }
+   if(paged){
+     const lookup=$('#r149-lookup'),show=$('#r149-show'),content=$('.a-dialog-content'),bar=$('.r149-pager');
+     function update(){const delta=bar.getBoundingClientRect().top-content.getBoundingClientRect().top;renderRows();if(delta<4){content.scrollTop=0;content.scrollTop=bar.getBoundingClientRect().top-content.getBoundingClientRect().top;}}
+     lookup.value=query;show.value=mode;
+     lookup.oninput=()=>{query=lookup.value;offset=0;update();};
+     show.onchange=()=>{mode=show.value;offset=0;update();};
+     $('#r149-next').onclick=()=>{offset+=pageSize;update();};
+     $('#r149-prev').onclick=()=>{offset-=pageSize;update();};
+   }
+   renderRows();
+   plan.groups.forEach((g,i)=>{
+     const host=$('[data-r149-domain="'+i+'"]');
+     for(const key of ['shared','separate','clear'])host.querySelector('[data-r149-'+key+']').onclick=()=>{for(const r of g.rows)set(r,r[key]);if(paged&&mode==='picked')renderRows();else refresh();};
+   });
+   if(unique.length)$('[data-r149-matched]').onclick=()=>{for(const r of unique)set(r,r.candidates[0].id);if(paged&&mode==='picked')renderRows();else refresh();};
+   refresh();
+ }
+ choose();
+}
   function quickInstance(moduleName){
     root.WIUBridge?.finish();
     const plan=F.planInstances(get(),moduleName,{count:1});
@@ -78,7 +207,7 @@ root.WIUWorkflowPanel=function(h){
   function instances(moduleName){
     const p=get();if(!p.modules.length)throw Error('先匯入 RTL 或定義子模組介面。');
     const chosen=p.modules.find(m=>m.name===moduleName)||p.modules[0];
-    h.openDialog('批次放入 instances','<p>只新增 instances，既有名稱、參數、接線與圖面位置不變。遇到已使用的名稱會跳過該編號。</p><label>Module<select id="f-repeat-module">'+p.modules.map(m=>'<option value="'+esc(m.name)+'" '+(m.name===chosen.name?'selected':'')+'>'+esc(m.name)+'</option>').join('')+'</select></label><div class="a-grid2"><label>新增幾顆<input id="f-repeat-count" type="number" min="1" max="64" value="1"></label><label>起始編號<input id="f-repeat-start" type="number" min="0" value="0"></label></div><label>名稱前綴<input id="f-repeat-base" value="'+esc(chosen.name+'_inst_')+'" spellcheck="false"></label><p class="a-hint">例如 etn_p 搭配編號會產生 etn_p0、etn_p1。統一既有 gen_top 名稱需另外執行「核對 gen_top 名稱」。</p>','預覽新增名稱',()=>{
+    h.openDialog('批次放入 instances','<p>只新增 instances，既有名稱、參數、接線與圖面位置不變。遇到已使用的名稱會跳過該編號。</p><label>Module<select id="f-repeat-module">'+p.modules.map(m=>'<option value="'+esc(m.name)+'" '+(m.name===chosen.name?'selected':'')+'>'+esc(m.name)+'</option>').join('')+'</select></label><div class="a-grid2"><label>新增幾顆<input id="f-repeat-count" type="number" min="1" max="64" value="1"></label><label>起始編號<input id="f-repeat-start" type="number" min="0" value="0"></label></div><label>名稱前綴<input id="f-repeat-base" value="'+esc(chosen.name+'_inst_')+'" spellcheck="false"></label><p class="a-hint">例如 lane 搭配編號會產生 lane0、lane1。統一既有 gen_top 名稱需另外執行「核對 gen_top 名稱」。</p>','預覽新增名稱',()=>{
       const before=JSON.stringify(get()),plan=F.planInstances(get(),$('#f-repeat-module').value,{count:Number($('#f-repeat-count').value),base:$('#f-repeat-base').value,start:Number($('#f-repeat-start').value),numbered:true});
       if(plan.issues.length)throw Error(plan.issues.map(x=>x.message).join('；'));
       const mod=plan.project.modules.find(m=>m.name===plan.added[0].module),params=(mod.parameters||[]).filter(p=>!p.local);
@@ -105,36 +234,80 @@ root.WIUWorkflowPanel=function(h){
   function scriptSettings(draft){
     const before=JSON.stringify(get()),p=A.clone(draft||get()),c=K.scriptConfig(p),used=p.modules.filter(m=>p.instances.some(i=>i.module===m.name));
     const val=key=>esc(c[key]);
+    const reviewField=(row,i)=>row?.renameReview?'<label><input type="checkbox" data-script-review="'+i+'"> 已確認外部 RTL 與改名後的專案一致。若要用工作包內的 RTL，請清空上方路徑。<\/label>':'';
     const argFields='<label>gen_top 參數（每行一個參數，不加 shell 引號）<textarea id="f-script-gen-args">'+esc(c.genTopArgs.join('\n'))+'<\/textarea><\/label><label>Python 參數（例如 -u，每行一個）<textarea id="f-script-python-args">'+esc(c.pythonArgs.join('\n'))+'<\/textarea><\/label><details><summary>Grid 與共用環境（選用）<\/summary><p>本機執行可留白。Grid 請填會等待工作完成的 launcher；只提交不代表成功。Bash 環境檔會在 worker 載入，產生、編譯與模擬共用此設定。<\/p><label>Launcher 執行檔及參數（每行一個）<textarea id="f-script-launcher">'+esc(c.launcher.join('\n'))+'<\/textarea><\/label><label>Bash 環境設定檔路徑<input id="f-script-env" value="'+esc(c.environmentScript)+'"><\/label><\/details>';
-    h.openDialog('公司執行設定','<p>設定會隨專案保存，也會同步到下載的 .sh 與 README。相對路徑以解壓後、與 .sh 同層的資料夾為基準；直接填 Linux 實際路徑。<\/p><div class="ux-script-fields"><label>Top module 名稱<input id="f-script-top" value="'+esc(p.top)+'" spellcheck="false"><\/label><p class="a-hint">這是專案本身的 Top 名稱，會一起更新 RTL、org、cfg 與腳本檔名。<\/p><h3>1. Define 檔案<\/h3><p>留白使用網站下載的檔案；填入路徑則改用公司的 define。外部檔案需與網站 Defines 設定一致。<\/p><label>ASIC／共用 define 路徑<input id="f-script-asic" value="'+val('asicDefine')+'" placeholder="留白：./&lt;top&gt;_asic_define.v" spellcheck="false"><\/label><label>FPGA define 路徑<input id="f-script-fpga" value="'+val('fpgaDefine')+'" placeholder="留白：./&lt;top&gt;_fpga_define.v" spellcheck="false"><\/label><h3>2. 子模組 RTL 來源／link<\/h3><p>一種 module 設定一次，多個 instances 共用。留白使用下載檔；填入完整檔案路徑，腳本會建立 <code>&lt;module&gt;.v<\/code> link。<\/p><div class="a-tablebox"><table class="a-table ux-script-sources"><thead><tr><th>Module／下載來源<\/th><th>公司 RTL 檔案路徑（可留白）<\/th><\/tr><\/thead><tbody>'+used.map((m,i)=>{const row=c.sources.find(r=>r.moduleId?r.moduleId===m.id:r.module===m.name);return '<tr><td><b>'+esc(m.name)+'<\/b><small>'+esc(m.sourceFilename||m.filename||m.name+'.v')+'<\/small><\/td><td><input data-script-source="'+i+'" value="'+esc(row?.path||'')+'" placeholder="例如 ../../blocks/'+esc(m.name)+'/src_rtl/'+esc(m.name)+'.v" spellcheck="false"><\/td><\/tr>';}).join('')+'<\/tbody><\/table><\/div><h3>3. 公司工具位置<\/h3><label>gen_empty.py 路徑<input id="f-script-empty" value="'+val('genEmpty')+'" spellcheck="false"><\/label><p class="a-hint">預設 ./gen_empty.py 表示你會把公司版本放在解壓後、與 .sh 同層的資料夾；ZIP 不附這支 Python。<\/p><div class="ux-script-tool-grid"><label>gen_top 執行檔名稱／路徑（不含參數）<input id="f-script-gen-top" value="'+val('genTop')+'" spellcheck="false"><\/label><label>Python 執行檔名稱／路徑（不含參數）<input id="f-script-python" value="'+val('python')+'" spellcheck="false"><\/label><\/div>'+argFields+'<p class="a-hint">例如 python -u：執行檔填 python，參數填 -u。合法路徑可含空白，不要加外層引號；不展開 shell 變數。<\/p><p class="a-hint">公司路徑只會寫入腳本，網站無法讀取或驗證其中的 RTL／define。請使用與此專案匯入來源相同的版本。<\/p><\/div>','預覽設定',()=>{
+    h.openDialog('Linux 執行設定','<p>設定會隨專案保存，也會同步到下載的 .sh 與 README。相對路徑以解壓後、與 .sh 同層的資料夾為基準；直接填 Linux 實際路徑。<\/p><div class="ux-script-fields"><label>Top module 名稱<input id="f-script-top" value="'+esc(p.top)+'" spellcheck="false"><\/label><p class="a-hint">這是專案本身的 Top 名稱，會一起更新 RTL、org、cfg 與腳本檔名。<\/p><h3>1. Define 檔案<\/h3><p>留白使用網站下載的檔案；填入路徑則改用指定的 define。外部檔案需與網站 Defines 設定一致。<\/p><label>ASIC／共用 define 路徑<input id="f-script-asic" value="'+val('asicDefine')+'" placeholder="留白：./&lt;top&gt;_asic_define.v" spellcheck="false"><\/label><label>FPGA define 路徑<input id="f-script-fpga" value="'+val('fpgaDefine')+'" placeholder="留白：./&lt;top&gt;_fpga_define.v" spellcheck="false"><\/label><h3>2. 子模組 RTL 來源／link<\/h3><p>一種 module 設定一次，多個 instances 共用。留白使用下載檔；填入完整檔案路徑，腳本會建立 <code>&lt;module&gt;.v<\/code> link。<\/p><div class="a-tablebox"><table class="a-table ux-script-sources"><thead><tr><th>Module／下載來源<\/th><th>外部 RTL 檔案路徑（可留白）<\/th><\/tr><\/thead><tbody>'+used.map((m,i)=>{const row=c.sources.find(r=>r.moduleId?r.moduleId===m.id:r.module===m.name);return '<tr><td><b>'+esc(m.name)+'<\/b><small>'+esc(m.sourceFilename||m.filename||m.name+'.v')+'<\/small><\/td><td><input data-script-source="'+i+'" value="'+esc(row?.path||'')+'" placeholder="例如 ../../blocks/'+esc(m.name)+'/src_rtl/'+esc(m.name)+'.v" spellcheck="false">'+reviewField(row,i)+'<\/td><\/tr>';}).join('')+'<\/tbody><\/table><\/div><h3>3. 外部工具位置<\/h3><label>gen_empty.py 路徑<input id="f-script-empty" value="'+val('genEmpty')+'" spellcheck="false"><\/label><p class="a-hint">預設 ./gen_empty.py 表示你會把自備的工具放在解壓後、與 .sh 同層的資料夾；ZIP 不附這支 Python。<\/p><div class="ux-script-tool-grid"><label>gen_top 執行檔名稱／路徑（不含參數）<input id="f-script-gen-top" value="'+val('genTop')+'" spellcheck="false"><\/label><label>Python 執行檔名稱／路徑（不含參數）<input id="f-script-python" value="'+val('python')+'" spellcheck="false"><\/label><\/div>'+argFields+'<p class="a-hint">例如 python -u：執行檔填 python，參數填 -u。合法路徑可含空白，不要加外層引號；不展開 shell 變數。<\/p><p class="a-hint">路徑會寫入工作包. 網站無法讀取或驗證這些路徑下的 RTL 或 define 檔案.請使用與此專案匯入來源相同的版本。<\/p><\/div>','預覽設定',()=>{
       p.top=$('#f-script-top').value.trim();
-      p.companyConfig={...c,genTopArgs:$('#f-script-gen-args').value.split('\n').filter(x=>x!==''),pythonArgs:$('#f-script-python-args').value.split('\n').filter(x=>x!==''),launcher:$('#f-script-launcher').value.split('\n').filter(x=>x!==''),environmentScript:$('#f-script-env').value.trim(),genTop:$('#f-script-gen-top').value.trim(),genEmpty:$('#f-script-empty').value.trim(),python:$('#f-script-python').value.trim(),asicDefine:$('#f-script-asic').value.trim(),fpgaDefine:$('#f-script-fpga').value.trim(),sources:used.map((m,i)=>({moduleId:m.id||'',module:m.name,path:$('[data-script-source="'+i+'"]').value.trim()})).filter(r=>r.path)};
+      const sources=c.sources.filter(r=>!used.some(m=>r.moduleId?m.id===r.moduleId:m.name===r.module));
+      for(const [i,m] of used.entries()){
+        const path=$('[data-script-source="'+i+'"]').value.trim(),review=$('[data-script-review="'+i+'"]');
+        if(!path)continue;
+        if(review&&!review.checked){review.focus();throw Error('請確認 '+m.name+' 的外部 RTL 已同步，或清空路徑使用工作包內的檔案。');}
+        sources.push({moduleId:m.id||'',module:m.name,path});
+      }
+      p.companyConfig={...c,genTopArgs:$('#f-script-gen-args').value.split('\n').filter(x=>x!==''),pythonArgs:$('#f-script-python-args').value.split('\n').filter(x=>x!==''),launcher:$('#f-script-launcher').value.split('\n').filter(x=>x!==''),environmentScript:$('#f-script-env').value.trim(),genTop:$('#f-script-gen-top').value.trim(),genEmpty:$('#f-script-empty').value.trim(),python:$('#f-script-python').value.trim(),asicDefine:$('#f-script-asic').value.trim(),fpgaDefine:$('#f-script-fpga').value.trim(),sources};
       if(p.modules.some(m=>m.name===p.top))throw Error('Top 名稱不能與子模組名稱相同。');
       K.scriptPlan(p);
-      scriptPreview(p,()=>{if(before!==JSON.stringify(get()))throw Error('專案已變更，請重新設定。');h.commit(()=>h.setProject(p,'bundle'),'公司執行設定已保存。');h.dialog.close();});
+      scriptPreview(p,()=>{if(before!==JSON.stringify(get()))throw Error('專案已變更，請重新設定。');h.commit(()=>h.setProject(p,'bundle'),'Linux 執行設定已保存。');h.dialog.close();});
     });
   }
 
   // Copy state, terminal receipt, generation and verification are distinct.
   let transfer=null,transferIndex=0,transferPhase=-1,transferSignature='',transferBatchSize=5,transferStatus='',transferLastStart=0,transferCopied=false,transferBusy=false;
+  let transferEvidence=null,transferReceiptText='';
+  function transferMatches(entries){
+    return !!(transfer&&entries.length&&transferSignature===JSON.stringify(entries));
+  }
+  function transferProgress(){
+    if(!transfer)return '尚未傳送';
+    const received=transferEvidence?.received?'收件回報符合':'收件待確認';
+    const verified=transferEvidence?.verified?'SHA-256 回報符合':'SHA-256 待確認';
+    return '工作包 '+transfer.id.slice(0,12)+' · '+received+' · '+verified;
+  }
+  function syncTransferProgress(){
+    const progress=root.document?.getElementById('wiu-transfer-overview');
+    if(progress&&transferMatches(packageReview().entries))progress.textContent=transferProgress();
+  }
+  function resetReceipt(){
+    transferEvidence=null;transferReceiptText='';transferCopied=false;transferStatus='';
+  }
+  function restartReception(){
+    if(!transfer)return;
+    resetReceipt();
+    transferPhase=0;transferLastStart=0;transferIndex=0;transferView();syncTransferProgress();
+  }
   function transferStart(fresh=false){
-    if(!fresh&&transfer&&transferSignature===JSON.stringify(files())){transferView();return;}
-    h.openDialog('傳送工作包到 Linux','<p>接下來依序切換 bash、啟動接收、貼上資料及核對 SHA-256。</p><label>Linux 已存在的接收資料夾<input id="f-linux-target" value="'+esc(transfer?.target||'/tmp')+'" spellcheck="false"></label>','開始傳送',async()=>{
-      const input=files();transfer=await root.WIUTransfer.prepare(input,$('#f-linux-target').value.trim());transferSignature=JSON.stringify(input);transferIndex=0;transferLastStart=0;transferPhase=-1;transferStatus='';transferCopied=false;transferView();
+    const snapshot=files();
+    if(!fresh&&transferMatches(snapshot)){transferView();return;}
+    h.openDialog('傳送工作包到 Linux','<p>準備 '+snapshot.length+' 份檔案。接下來依序切換 bash、啟動接收、貼上資料及核對 SHA-256。</p><label>Linux 已存在的接收資料夾<input id="f-linux-target" value="'+esc(transfer?.target||'/tmp')+'" spellcheck="false"></label>','開始傳送',async()=>{
+      const target=$('#f-linux-target'),input=files();
+      if(input!==snapshot)throw Error('專案已變更，請重新開啟傳送。');
+      const prepared=await root.WIUTransfer.prepare(input,target.value.trim());
+      if(!target.isConnected||!h.dialog.open)return;
+      if(files()!==input)throw Error('專案已變更，請重新建立工作包。');
+      transfer=prepared;transferSignature=JSON.stringify(input);
+      transferIndex=0;transferLastStart=0;transferPhase=-1;resetReceipt();syncTransferProgress();transferView();
     });
   }
   function transferView(){
-    if(!transfer)return;let body='',kind='',content='';
+    if(!transfer)return;if(!transferMatches(files()))throw Error('工作包內容已變更，請重新傳送。');let body='',kind='',content='';
     const last=Math.min(transfer.chunks.length,transferIndex+transferBatchSize);
-    if(transferPhase===-1){kind='shell';content='bash';body='<h3>1. 先切換 bash</h3><p>公司預設 csh 不支援下一步的多行命令。複製 <code>bash</code> 到 Linux，<b>按 Enter</b>，看到新提示字元後繼續。完成後可用 exit 返回原 shell。</p>';}
+    if(transferPhase===-1){kind='shell';content='bash';body='<h3>1. 先切換 bash</h3><p>csh 不支援下一步的多行命令。複製 <code>bash</code> 到 Linux，<b>按 Enter</b>，看到新提示字元後繼續。完成後可用 exit 返回原 shell。</p>';}
     else if(transferPhase===0){kind='command';content=transfer.command;body='<h3>2. 啟動 Linux 接收器</h3><p>確認目前在 bash。貼上命令後<b>按 Enter</b>；等 Linux 顯示 <code>Linux receiver ready</code> 再繼續。</p><small>'+esc(transfer.target)+' · '+transfer.files.length+' 個檔案 · '+transfer.chunks.length+' 段</small>';}
     else if(transferPhase===1){kind='segment';content=transfer.chunks.slice(transferIndex,last).join('\n');body='<h3>3. 貼上第 '+(Math.floor(transferIndex/transferBatchSize)+1)+' 批，共 '+Math.ceil(transfer.chunks.length/transferBatchSize)+' 批</h3><p>複製這批資料，貼到正在執行的接收器，<b>按 Enter</b>。Linux 應顯示 RECEIVED '+last+'/'+transfer.chunks.length+'；未收到時先重貼這一批。</p><progress max="'+transfer.chunks.length+'" value="'+transferIndex+'"></progress>';}
     else {kind='check';content='CHECK';body='<h3>4. 校驗完整檔案</h3><p>貼上 CHECK 後<b>按 Enter</b>。請核對 Linux 的檔案數、SHA-256 與 COMPLETE 回報。</p>';}
     body+='<textarea id="r126-transfer-content" readonly rows="'+(kind==='shell'||kind==='check'?1:5)+'" aria-label="目前要貼到 Linux 的內容">'+esc(content)+'</textarea><button class="a-primary" data-action="linux-transfer-copy" data-kind="'+kind+'">'+(transferCopied?'再次複製':'複製這一步')+'</button><p id="r126-copy-status" role="status">'+esc(transferStatus||'尚未複製；網站無法直接讀取 Linux 狀態。')+'</p>';
-    if(transferPhase<2)body+='<button data-action="r126-transfer-continue">'+(transferPhase===-1?'已在 Linux 執行 bash → 下一步':transferPhase===0?'已看到 receiver ready → 貼資料':'已貼上、按 Enter 並核對 RECEIVED → 下一批')+'</button>';
-    else body+='<label>貼回本次終端回報<textarea id="r94-linux-receipt" rows="4" placeholder="RECEIVED …\nVerified '+transfer.files.length+' files and all SHA-256 hashes.\nCOMPLETE: '+esc(transfer.directory)+'"></textarea></label><button data-action="linux-transfer-verify">核對接收與校驗回報</button><p id="r94-linux-receipt-state" role="status">Linux 已接收：待確認 · 檔案校驗：待確認 · 產生：未確認 · 編譯／模擬：未確認</p><button data-action="linux-transfer-guide">接著在 Linux 產生 RTL</button>';
-    body+='<details><summary>重傳與接收資訊</summary><p>'+esc(transfer.directory)+'</p><button data-action="linux-transfer-retry">重貼上一批</button><button data-action="linux-transfer-command">重新啟動接收器</button><p>重貼相同段落可恢復，不會覆寫不同的檔案。</p></details>';
+    if(transferPhase<2)body+='<button data-action="r126-transfer-continue">'+(transferPhase===-1?'已在 Linux 執行 bash → 下一步':transferPhase===0?'已看到 receiver ready → 貼資料':'已貼上、按 Enter 並核對 RECEIVED → '+(last===transfer.chunks.length?'校驗檔案':'下一批'))+'</button>';
+    else body+='<label>貼回本次終端回報<textarea id="r94-linux-receipt" rows="4" placeholder="RECEIVED …\nVerified '+transfer.files.length+' files and all SHA-256 hashes.\nCOMPLETE: '+esc(transfer.directory)+'">'+esc(transferReceiptText)+'</textarea></label><button data-action="linux-transfer-verify">核對接收與校驗回報</button><p id="r94-linux-receipt-state" role="status">'+esc(transferProgress())+' · 產生、編譯與模擬尚未驗證</p><button data-action="linux-transfer-guide" '+(transferEvidence?.verified?'':'disabled')+'>接著在 Linux 產生 RTL</button>';
+    body+='<details><summary>重傳與接收資訊</summary><p>'+esc(transfer.directory)+'</p><button data-action="linux-transfer-retry" '+(!transferIndex?'disabled':'')+'>重貼上一批</button><button data-action="linux-transfer-new">更換接收位置</button><button data-action="linux-transfer-command">重新啟動接收器</button><p>重貼相同段落可恢復，不會覆寫不同的檔案。</p></details>';
     h.openDialog('傳送到 Linux',body);
+    const receipt=$('#r94-linux-receipt');
+    if(receipt)receipt.oninput=()=>{
+      transferReceiptText=receipt.value;transferEvidence=null;
+      $('#r94-linux-receipt-state').textContent=transferProgress();
+      $('[data-action="linux-transfer-guide"]').disabled=true;
+      syncTransferProgress();
+    };
   }
   async function transferCopy(kind){
     if(!transfer||transferBusy)return;
@@ -151,91 +324,240 @@ root.WIUWorkflowPanel=function(h){
     transferCopied=false;transferStatus='';transferView();
   }
   function transferVerify(){
-    const receipt=root.WIUTransfer.receipt(transfer,$('#r94-linux-receipt')?.value||'');
+    if(!transferMatches(files()))throw Error('工作包已變更，請重新開始。');
+    transferReceiptText=$('#r94-linux-receipt')?.value||'';
+    transferEvidence=root.WIUTransfer.receipt(transfer,transferReceiptText);
+    const receipt=transferEvidence;
+    $('[data-action="linux-transfer-guide"]').disabled=!receipt.verified;
+    syncTransferProgress();
     $('#r94-linux-receipt-state').textContent='貼回回報核對：Linux 已接收 '+(receipt.received?'符合':'待確認')+' · '+(receipt.verified?'檔案 SHA-256 校驗符合':'檔案 SHA-256 校驗待確認')+' · 產生、編譯／模擬仍未確認。網站沒有直接連接 Linux。';
   }
 
-  function groupedFiles(entries){
-    const groups=[['先讀使用說明',f=>f.path==='README.md'],['正常 RTL 與子模組',f=>/\.(?:v|sv)$/.test(f.path)&&!/(?:\.empty|_define)\.v$/.test(f.path)],['公司生成輸入、Defines 與腳本',f=>/\.v\.org$|\.vh$|_define\.v$|\.sh$/.test(f.path)],['可選 Empty · 目前模組的替代實作',f=>/\.empty\.v$|\.output\.cfg$/.test(f.path)],['其他來源',()=>true]],remaining=entries.map((f,i)=>({f,i}));
-    return groups.map(([label,match])=>{const items=remaining.filter(x=>!x.used&&match(x.f));items.forEach(x=>x.used=true);return items.length?'<h4>'+label+'<\/h4><div class="a-file-list">'+items.map(({f,i})=>'<div><code>'+esc(f.path)+'<\/code><span>'+esc(f.description||f.kind)+'<\/span><button data-action="bundle-file-preview" data-id="'+i+'">預覽<\/button><button data-action="bundle-file-download" data-id="'+i+'">單獨下載<\/button><\/div>').join('')+'<\/div>':'';}).join('');
-  }
   // Shared gen_empty parser limitations reported in company workflow tests.
   // Advisory only: the website must never silently modify .org or shared tools.
   function compatibilityNotices(p){
     const rows=[];
     const clockAssigns=(p.assigns||[]).filter(a=>/clk|clock|rst|reset/i.test(a.target||'')||/clk|clock/i.test(a.expr||''));
-    for(const a of clockAssigns)rows.push({kind:'shared-tool',ref:'assign '+(a.target||'<未命名>'),message:'共享 gen_empty 對一般 clock assign 的解析可能失敗。可在專案 .org 使用經公司實測確認的等價寫法；不改共享 gen_empty，不修改已生成 RTL。'});
-    for(const n of (p.nets||[]).filter(x=>x.direction==='input'&&/[()]/.test(x.range||'')))rows.push({kind:'shared-tool',ref:'input '+n.name+' '+n.range,message:'共享 gen_empty 的輸入位寬解析可能不接受括號算式。先核對有效位寬，再使用公司實測等價 .org 表達式；不代表解析器已修正。'});
-    if(!rows.length)rows.push({kind:'unknown',ref:'公司解析器',message:'本設計沒有命中已知的兩種語法特徵，但網站無法證明公司 gen_empty 能解析全部 .org；仍須在 Linux 實際生成及驗證。'});
+    for(const a of clockAssigns)rows.push({kind:'shared-tool',ref:'assign '+(a.target||'<未命名>'),message:'共享 gen_empty 對一般 clock assign 的解析可能失敗。可在專案 .org 使用經實測確認的等價寫法；不改共享 gen_empty，不修改已生成 RTL。'});
+    for(const n of (p.nets||[]).filter(x=>x.direction==='input'&&/[()]/.test(x.range||'')))rows.push({kind:'shared-tool',ref:'input '+n.name+' '+n.range,message:'共享 gen_empty 的輸入位寬解析可能不接受括號算式。先核對有效位寬，再使用已驗證的等價 .org 表達式；不代表解析器已修正。'});
+    if(!rows.length)rows.push({kind:'unknown',ref:'外部解析器',message:'本設計沒有命中已知的兩種語法特徵，但網站無法證明外部 gen_empty 能解析全部 .org；仍須在 Linux 實際生成及驗證。'});
     return rows;
   }
-  function linuxBundle(){
-    const p=get(),{validation:v,entries}=packageReview(),cfg=B.normalize(p.bundleConfig);
-    const c=K.scriptConfig(p),outputPorts=(p.nets||[]).filter(n=>n.direction==='output'),custom=outputPorts.filter(o=>cfg.outputTies.some(t=>t.port===o.name)).length;
-    const visibleErrors=v.errors.filter((issue,index,all)=>all.findIndex(other=>(other.message||other.reason||String(other))===(issue.message||issue.reason||String(issue)))===index);
-    const fixes=visibleErrors.map(issue=>{const code=issue.code||'',missingSource=/(?:缺少.+RTL\s*原始碼|Missing.+RTL)/i.test(issue.message||issue.reason||''),action=code==='COMPANY_NO_INSTANCES'?(p.modules.length?'flow-instances':'wb-add'):/^COMPANY_SCRIPT_/.test(code)?'bundle-script-settings':/^COMPANY_/.test(code)?'readme':missingSource?'import-rtl':code==='BUNDLE_INSTANCE_NAME'?'flow-standard-names':['BUNDLE_TOP_PARAMETER','ORG_TOP_PARAMETERS'].includes(code)?'flow-parameters':/^STUB_/.test(code)?'bundle-stub-edit':/^PROFILE_/.test(code)?'bundle-profile-options':'review';return '<div class="a-note a-warn ux-bundle-issue"><span>'+esc(issue.message||issue.reason||issue)+'<\/span><button data-action="'+action+'">'+(action==='flow-instances'?'加入實例':action==='wb-add'?'新增子模組':action==='readme'?'查看相容性說明':action==='bundle-script-settings'?'修改執行設定':action==='review'?'定位接線問題':'前往修正')+'<\/button><\/div>';}).join('');
-    return '<div class="r69-package-head"><div><h2>交付目前設計<\/h2><p>選擇搬到 Linux 的方式；設定與材料都會一起帶走。<\/p><\/div><span class="r69-package-count">'+(visibleErrors.length?visibleErrors.length+' 項待修正':entries.length+' 份工作檔案')+'<\/span><\/div>'+
-      (v.errors.length?'<section class="ux-bundle-blockers" aria-label="下載前必須修正">'+fixes+'<\/section>':'<p class="r94-status">✓ 設計檢查完成 · Linux 產生／編譯／模擬待驗證<\/p>')+
-      '<div class="r69-delivery-methods"><button class="a-primary a-bundle-cta" data-action="bundle-download" '+(v.errors.length?'disabled':'')+'>下載 Linux 工作包<\/button><button data-action="linux-transfer" '+(v.errors.length?'disabled':'')+'>無法傳 ZIP？用文字傳送<\/button>'+root.WIUExperience.commandButton('bundle-show-files',{disabled:!entries.length})+'</div>'+
-      (v.errors.length?'<p class="r68-disabled-note">先處理上方錯誤後再下載。<\/p>':'')+
-      '<details class="a-reference-details"><summary>進階設定 · Linux 工具與來源<\/summary><div class="r69-config-summary"><div><strong>Linux 工具與來源<\/strong><code>'+esc(c.genTop)+'<\/code> · <code>'+esc(c.python)+'<\/code><br><span>'+c.sources.filter(x=>x.path).length+' 個外部來源 link · '+(c.launcher.length?'使用執行 wrapper':'直接執行')+'<\/span><\/div><button data-action="bundle-script-settings">修改工具路徑<\/button><\/div><\/details>'+
-      '<div class="r69-config-summary"><div><strong>Empty 輸出<\/strong><span>'+custom+' 個自訂 · '+(outputPorts.length-custom)+' 個預設接 0<\/span><\/div><button data-action="bundle-stub-edit" '+(!outputPorts.length&&!cfg.outputTies.length?'disabled':'')+'>設定暫代輸出<\/button><\/div>'+
-      '<div class="r69-after-transfer"><button data-action="linux-guide">Linux 執行指令<\/button><\/div>'+
-      (v.warnings?.length?'<details class="a-reference-details"><summary>'+v.warnings.length+' 項警告 · 可繼續交付<\/summary>'+errors(v.warnings)+'<\/details>':'')+
-      '<details class="a-reference-details"><summary>正常 / Empty 用法與接線核對<\/summary>'+deliveryOverview(p,cfg,v.outputs||[])+'<p class="a-hint">正常與 .empty.v 為同名模組，必須擇一編譯。缺少 .output.cfg 時，公司工具會將 Empty 所有輸出接零；交付助手會先阻擋。刻意全部接零仍需保留空 cfg。<\/p><button data-action="bundle-cfg-import" '+(!outputPorts.length?'disabled':'')+'>貼上既有 cfg<\/button><\/details>'+
-      '<details class="a-reference-details ux-bundle-options" id="ux-bundle-profile-options"><summary>Defines 與 instance 名稱<\/summary><div class="a-actions"><button data-action="defines-open">編輯 Defines<\/button><button data-action="flow-standard-names">核對 gen_top 名稱<\/button><\/div>'+profilesHtml(cfg)+'<\/details>'+
-      (entries.length?'<details id="r107-bundle-files" class="a-reference-details ux-bundle-files"><summary>檔案清單與個別預覽 · '+entries.length+' 份<\/summary><div class="a-actions"><button data-action="bundle-readme">README · 檔案說明<\/button><button data-action="bundle-script-preview">預覽 .sh<\/button><button data-action="delivery-purpose" data-id="rtl">只取目前單一組態 Top<\/button><\/div>'+groupedFiles(entries)+'<\/details>':'')+
-      '';
+  // Each deliverable has its own eligibility. The four views below read the
+  // same results, without making an Empty or tool setting block standalone RTL.
+  const purposes={rtl:'Top RTL',org:'gen_top · org',empty:'Empty 輸出',linux:'Linux 工作包'};
+  function selectPurpose(id){deliveryPurpose=Object.hasOwn(purposes,id)?id:'rtl';}
+  function openPurpose(id){
+    selectPurpose(id);
+    h.show('bundle');
+    const choice=root.document?.querySelector('.wiu-delivery [aria-pressed="true"]');
+    choice?.closest('.a-panel')?.scrollTo?.(0,0);
+    choice?.focus({preventScroll:true});
+  }
+  const issueKey=i=>JSON.stringify([i.code,i.ref,i.port,i.modes,i.message||i.reason||String(i)]);
+  const uniqueIssues=list=>Array.from(new Map(list.map(i=>[issueKey(i),i])).values());
+  function status(id,issues=[],extra={}){
+    return {id,label:purposes[id],errors:uniqueIssues(issues.filter(i=>i.severity!=='warning')),
+      warnings:uniqueIssues(issues.filter(i=>i.severity==='warning')),...extra};
   }
   function normalTopFile(){
-    const p=get();return {path:p.top+'.v',text:C.exportVerilog(p),description:'目前 Defines 單一組態的正常 Top。保留目前接線；編譯需另提供子模組 RTL 與相同 Defines。'};
+    const p=get();return {path:p.top+'.v',text:C.exportVerilog(p),description:'目前組態的 Top 接線。編譯時請一併提供子模組 RTL 與相同的 Defines。'};
   }
-  function normalDelivery(){
-    const p=get(),found=C.validate(p,{target:'verilog'}).filter(i=>i.severity==='error');let file=null;
-    if(!found.length)try{file=normalTopFile();}catch(e){found.push({message:e.message});}
-    return '<section class="r118-delivery-panel"><h2>正常 Top RTL</h2><p>下載目前單一組態的 <code>'+esc(p.top)+'.v</code>，保留目前所有接線。子模組 RTL 與 Defines 由編譯環境提供。</p>'+
-      (found.length?'<div class="a-note a-warn">'+found.length+' 項 Top 結構問題需要修正。<button data-tab="check">前往檢查</button></div>'+errors(found):'<p class="r94-status">Top 結構檢查通過 · 尚未編譯／模擬</p>')+
-      '<div class="a-actions"><button class="a-primary" data-action="delivery-normal-download" '+(!file?'disabled':'')+'>下載 '+esc(p.top)+'.v</button><button data-action="delivery-normal-preview" '+(!file?'disabled':'')+'>預覽／複製完整 RTL</button><button data-action="save">儲存可續編專案</button></div>'+
-      '<p class="a-hint">需要子模組來源、org、ASIC／FPGA、執行腳本時，切換到「Linux 工作包」。Empty 的設定不會阻擋正常 Top RTL。</p></section>';
+  function orgFile(){
+    const p=get();return {path:p.top+'.v.org',text:K.org(p),description:'目前組態的 gen_top 輸入。請在 Linux 使用相符的子模組來源與 Defines。'};
+  }
+  function designStatus(id,p){
+    const org=id==='org';
+    try{
+      const snapshot=org?K.companyCompatibility(B.orgSnapshot(p)).project:p;
+      const result=status(id,C.validate(snapshot,{target:org?'org':'verilog'}));
+      // Exercise the actual writer too. For example, org may reject a layout
+      // that the current Top can express without the company parser.
+      if(!result.errors.length)(org?orgFile:normalTopFile)();
+      return result;
+    }catch(e){return status(id,e.issues?.length?e.issues:[{message:e.message}]);}
+  }
+  let reviewedDelivery;
+  // On large projects, opening RTL should not build both Linux modes or inspect Empty.
+  // Unvisited targets do not advertise readiness. Every actual writer still validates.
+  function deliverySummary(purpose='all'){
+    const p=get(),key=JSON.stringify(p);
+    if(reviewedDelivery?.key!==key)reviewedDelivery={key,byPurpose:new Map()};
+    const lazy=p.connections.length>250||p.instances.length>20||p.nets.length>160;
+    return Object.keys(purposes).map(id=>{
+      const cache=reviewedDelivery.byPurpose;
+      if(cache.has(id))return cache.get(id);
+      if(lazy&&purpose!=='all'&&purpose!==id)return status(id,[],{deferred:true});
+      let row;
+      if(id==='linux'){
+        const {validation,entries}=packageReview();
+        row=status(id,[...validation.errors,...(validation.warnings||[])],{entries,validation});
+      }else if(id==='empty'){
+        const empty=K.emptyValidation(p);
+        row=status(id,[...empty.currentErrors,...empty.warnings],{validation:empty});
+      }else row=designStatus(id,p);
+      cache.set(id,row);return row;
+    });
+  }
+  function button(action,label,{primary=false,disabled=false,attrs=''}={}){
+    return '<button type="button" data-action="'+action+'" '+(primary?'class="a-primary" ':'')+(disabled?'disabled ':'')+attrs+'>'+esc(label)+'</button>';
+  }
+  function details(summary,body,attrs=''){
+    return '<details class="wiu-delivery-more" '+attrs+'><summary>'+esc(summary)+'</summary>'+body+'</details>';
+  }
+  function repair(issue){
+    const code=issue.code||'',ref=issue.ref;
+    if(code==='MULTIPLE_DRIVERS'&&ref?.drivers?.length)return root.WIUCheckDisplay.driverButtons(issue,esc);
+    if(code==='COMPANY_NO_INSTANCES')return get().modules.length?button('flow-instances','加入實例'):button('wb-add','新增子模組');
+    if(code==='COMPANY_PROFILES'||/^PROFILE_/.test(code))return button('bundle-profile-options','管理組態');
+    if(/^COMPANY_SCRIPT_/.test(code))return button('bundle-script-settings','修改工具路徑');
+    if(['COMPANY_MODE_CFG','STUB_OUTPUT','STUB_DUPLICATE','STUB_EXPRESSION','STUB_CYCLE'].includes(code)){
+      return button('delivery-fix-empty',code==='STUB_OUTPUT'?'移除或重新指定':'編輯 Empty 輸出',{attrs:'data-id="'+esc(issue.port||'')+'"'});
+    }
+    if(code==='STUB_TOP')return button('project-name','修改 Top 名稱');
+    if(['STUB_RANGE','STUB_DIRECTION','STUB_PORT','STUB_DUPLICATE_PORT'].includes(code))return button('wb-open','編輯 Top 介面',{attrs:'data-id="top"'});
+    if(['BUNDLE_TOP_PARAMETER','ORG_TOP_PARAMETERS','STUB_PARAMETER'].includes(code))return button('flow-parameters','編輯 Top 參數');
+    if(code==='BUNDLE_INSTANCE_NAME')return button('flow-standard-names','核對實例名稱');
+    if(['COMPANY_MODE_DEFINES','COMPANY_MODE_ORG','STUB_CONFIG','BUNDLE_MACRO_STATE','BUNDLE_MODE_SELECTOR'].includes(code)||ref?.type==='defines')return button('defines-open','編輯 Defines');
+    if(['COMPANY_MULTI_MODULE','COMPANY_MODE_SOURCES'].includes(code)||/(?:缺少.+RTL\s*原始碼|Missing.+RTL)/i.test(issue.message||''))return button('import-rtl','匯入來源');
+    if(ref?.type&&['net','module','assign','instance','connection','advanced','prelude','top'].includes(ref.type))
+      return button('issue-locate','定位問題',{attrs:'data-ref="'+esc(JSON.stringify(ref))+'"'});
+    if(/^COMPANY_/.test(code))return button('readme','相容性說明');
+    return '<button data-tab="check">檢查設計</button>';
+  }
+  function blockers(issues){
+    if(!issues.length)return '';
+    return '<section class="wiu-delivery-blocked" aria-label="匯出前待修正">'+
+      issues.map(i=>'<div><span>'+esc(root.WIUCheckDisplay.message(i))+'</span>'+repair(i)+'</div>').join('')+'</section>';
+  }
+  function notices(list){
+    return list.length?details('另有 '+list.length+' 項提醒，可繼續匯出',list.map(i=>'<p>'+esc(root.WIUCheckDisplay.message(i))+'</p>').join('')):'';
+  }
+
+  function childSource(p,id){
+    const m=p.modules.find(m=>m.id===id);
+    if(!m)throw Error('找不到所選的模組, 請重新選擇.');
+    const f=B.moduleFile(p,m);
+    if(!f)throw Error('沒有完整來源檔, 請先匯入子模組 RTL.');
+    return {path:f.name.split('/').pop(),text:f.text,description:'專案保存的完整來源檔, 包含同檔定義.'};
+  }
+  function deliveryChild(files,m,primary){
+    const path=m.sourceFilename||m.filename||m.name+'.v',f=files.get(path)?.trim(),attrs='data-id="'+esc(m.id)+'"',name=path.split('/').pop();
+    const type=m.interfaceOnly||m.placeholder?'介面骨架, 未實作功能':'完整來源檔, 含同檔其他定義';
+    return '<div class="wiu-child-file"><span><code>'+esc(m.name)+'</code> · '+(f?type:'尚未匯入來源')+'</span>'+
+      (f?button('delivery-child-download','下載 '+name,{primary,attrs})+button('delivery-child-preview','預覽',{attrs}):button('import-rtl','匯入來源'))+
+      button('quick-instance','把 '+m.name+' 加入 Top',{attrs:'data-id="'+esc(m.name)+'"'})+'</div>';
+  }
+  function childArea(p) {
+    if(!p.modules.length)return '';
+    const m=p.modules.find(m=>m.id===h.getActiveChild())||(!p.instances.length?p.modules[0]:null);
+    const files=B.sourceMap(p),other=p.modules.filter(x=>x!==m),list=other.map(x=>deliveryChild(files,x,false)).join('');
+    const body=m?deliveryChild(files,m,!p.instances.length)+(other.length?details('選擇其他子模組 ('+other.length+')',list):''):list;
+    return p.instances.length?details('下載子模組來源 · '+p.modules.length+' 個定義',body):body;
+  }
+  function normalDelivery(row){
+    const p=get(),disabled=!!row.errors.length;
+    const noChild=!p.instances.length,hasLogic=p.nets.length||p.assigns?.length||p.advanced||p.prelude;
+    const child=noChild?'<h3>Top 尚未放入實例</h3><p>'+esc(p.top)+'.v 不含任何子模組. '+(p.modules.length?'可先下載子模組, 或加入 Top 再接線.':'請先建立或匯入子模組.')+'</p>'+(p.modules.length?childArea(p):button('wb-add','新增子模組',{primary:true})+button('import-rtl','匯入 RTL')):'';
+    return child+'<h3>'+esc(p.top)+'.v</h3><p>'+(noChild?(hasLogic?'保留 Top 現有宣告與邏輯, 不含子模組實例.':'只有 Top 外殼, 不含子模組與接線.'):'保留完整 Top 接線. 編譯時需另備子模組 RTL 和相同的 Defines.')+'</p>'+
+      blockers(row.errors)+'<div class="a-actions">'+
+      button('delivery-normal-download',noChild?(hasLogic?'仍下載 0 實例 Top':'仍下載空 Top'):'下載 Top RTL',{primary:!noChild,disabled})+
+      button('delivery-normal-preview','預覽與複製',{disabled})+'</div>'+notices(row.warnings)+(noChild?'':childArea(p))+
+      details('其他格式與專案備份','<p>一般下載保留產生器註解。需要精簡檔案時，可另外下載不含產生器與線路註解的版本。</p><div class="a-actions">'+
+        button('download-output','下載精簡 .v',{disabled,attrs:'data-kind="verilog"'})+button('save','儲存可續編專案 .wiu.json')+'</div>');
+  }
+  function orgDelivery(row){
+    const p=get(),disabled=!!row.errors.length;
+    const raw=!!(p.advanced||p.prelude||p.importUnresolved?.length);
+    const rawReady=raw&&row.errors.every(i=>['RAW_ACK_REQUIRED','IMPORT_ACK_REQUIRED'].includes(i.code));
+    return '<h3>'+esc(p.top)+'.v.org</h3><p>供 gen_top 讀取的目前組態。需要 ASIC／FPGA 兩種組態、所有來源和腳本時，請選 Linux 工作包。</p>'+
+      blockers(row.errors)+'<div class="a-actions">'+
+      button('download-output','下載 .v.org',{primary:true,disabled,attrs:'data-kind="org"'})+
+      button('delivery-org-preview','預覽與複製',{disabled})+
+      button('download-output','下載 Define 檔',{disabled:D.validate(p.defineConfig).some(i=>i.severity==='error'),attrs:'data-kind="defines"'})+'</div>'+
+      (raw?'<p>進階原文需要另外核對，候選檔須交由外部工具驗證。</p>'+button('download-raw','確認並下載含原文的候選檔…',{disabled:!rawReady}):'')+
+      notices(row.warnings)+details('格式、原始指令與相容性','<div class="a-actions"><button data-tab="advanced">編輯 org 格式與原文</button>'+
+      (p.originalOrg?button('original-org','下載匯入時的原始 org'):'')+button('flow-standard-names','核對實例名稱')+'</div>'+
+      compatibilityNotices(p).map(i=>'<p><code>'+esc(i.ref)+'</code>　'+esc(i.message)+'</p>').join(''));
   }
   function emptyFiles(){
     const p=get(),result=K.stub(p);return [
       {path:p.top+'.empty.v',text:result.verilog,description:'網站生成的目前組態 Empty RTL；與正常 Top 同名，編譯時擇一。'},
-      {path:p.top+'.output.cfg',text:result.configText,description:'供公司 gen_empty 使用的輸出覆寫；未列出的輸出預設接 0。'},
-      {path:'README.md',text:'# '+p.top+' Empty\n\n此包由 WrapItfUp 網站生成，尚未執行公司 gen_empty、編譯或模擬。\n\n- '+p.top+'.empty.v：目前單一組態的暫代 Top，保留對外介面，內部不包含原始 instances 與接線。\n- '+p.top+'.output.cfg：公司 gen_empty 輸出覆寫；沒有列出的 output 預設接 0。\n- 正常 Top 與 Empty 為同名模組，請擇一編譯。\n- 需要 ASIC／FPGA 分支與公司工具鏈執行腳本，請下載 Linux 工作包。\n',description:'Empty 使用方式'}
+      {path:p.top+'.output.cfg',text:result.configText,description:'供外部 gen_empty 使用的輸出覆寫；未列出的輸出預設接 0。'},
+      {path:'README.md',text:'# '+p.top+' Empty\n\n此包由 WrapItfUp 網站生成，尚未執行外部 gen_empty、編譯或模擬。\n\n- '+p.top+'.empty.v：目前單一組態的暫代 Top，保留對外介面，內部不包含原始 instances 與接線。\n- '+p.top+'.output.cfg：外部 gen_empty 輸出覆寫；沒有列出的 output 預設接 0。\n- 正常 Top 與 Empty 為同名模組，請擇一編譯。\n- 需要 ASIC／FPGA 分支與外部工具鏈執行腳本，請下載 Linux 工作包。\n',description:'Empty 使用方式'}
     ];
   }
-  function emptyDelivery(){
-    const p=get(),v=K.emptyValidation(p),custom=v.outputs.filter(x=>!x.defaulted).length;
-    return '<section class="r118-delivery-panel"><h2>Empty 暫代電路</h2><p>保留 Top 對外介面，輸出依 cfg 設定。這份暫代 RTL 不保留正常 Top 的子模組與接線；正常與 Empty 擇一編譯。</p>'+
-      '<div class="a-actions"><button data-action="bundle-stub-edit" '+(!v.outputs.length&&!B.normalize(p.bundleConfig).outputTies.length?'disabled':'')+'>設定 Empty 輸出</button><button data-action="bundle-cfg-import" '+(!v.outputs.length?'disabled':'')+'>匯入 output.cfg</button></div>'+
-      '<p>'+v.outputs.length+' 個 outputs · '+custom+' 個自訂 · '+(v.outputs.length-custom)+' 個預設全 0</p>'+
-      (v.errors.length?'<p>Empty 檢查結果 · '+(v.currentErrors.length?'目前組態待修正':'目前組態可下載，Linux 工作包另有待修正項目')+'</p>'+errors(v.errors):'<p class="r94-status">Empty 表達式檢查通過 · 網站生成，尚未在公司工具執行</p>')+
-      '<div class="a-actions"><button class="a-primary" data-action="delivery-empty-download" '+(v.currentErrors.length?'disabled':'')+'>下載 Empty RTL＋cfg</button><button data-action="delivery-empty-preview" '+(v.currentErrors.length?'disabled':'')+'>預覽／複製 Empty RTL</button><button data-action="delivery-empty-cfg-preview" '+(v.currentErrors.length?'disabled':'')+'>預覽／複製 cfg</button></div>'+
-      (v.warnings.length?'<details><summary>'+v.warnings.length+' 項提醒</summary>'+errors(v.warnings)+'</details>':'')+
-      '<p class="a-hint">要在公司 gen_empty 重新產生，切換至「Linux 工作包」，此處的 cfg 設定會一起帶入。</p></section>';
+  function emptyDelivery(row){
+    const p=get(),v=row.validation,custom=v.outputs.filter(x=>!x.defaulted).length,disabled=!!row.errors.length;
+    const ports=C.projectView(p).nets.filter(n=>n.direction==='output');
+    return '<h3>'+esc(p.top)+'.empty.v　+　'+esc(p.top)+'.output.cfg</h3>'+
+      '<p>保留 Top 對外介面，替代內部實作。正常版與 Empty 同名，編譯時擇一。</p>'+
+      '<div class="a-actions">'+button('bundle-stub-edit','設定 Empty 輸出',{disabled:!ports.length&&!v.config.outputTies.length})+
+        button('bundle-cfg-import','貼上 output.cfg',{disabled:!ports.length})+
+        '<span>'+ports.length+' 個輸出 · '+custom+' 個自訂 · '+(v.outputs.length-custom)+' 個預設全 0</span></div>'+
+      blockers(row.errors)+(!disabled&&v.errors.length?details('目前組態可下載，其他組態有待修正項目',blockers(v.errors)):'')+
+      '<div class="a-actions">'+button('delivery-empty-download','下載 Empty 與 cfg',{primary:true,disabled})+
+      button('delivery-empty-preview','預覽 Empty RTL',{disabled})+button('delivery-empty-cfg-preview','預覽 cfg',{disabled})+'</div>'+
+      notices(row.warnings)+'<p class="wiu-delivery-hint">下載內容由網站產生。Linux 工作包會一併帶入 cfg，供 gen_empty 使用。</p>';
+  }
+  function linuxBundle(row){
+    const p=get(),cfg=B.normalize(p.bundleConfig),c=K.scriptConfig(p);
+    const disabled=!!row.errors.length,entries=row.entries,outputCount=(p.nets||[]).filter(n=>n.direction==='output').length;
+    const current=transferMatches(entries);
+    return '<h3>'+esc(p.top)+'-design.zip</h3><p>ASIC／FPGA · 正常與 Empty。包括來源、org、cfg、Defines 及執行腳本。</p>'+
+      blockers(row.errors)+'<div class="a-actions">'+
+        button('bundle-download','下載 Linux 工作包',{primary:true,disabled})+
+        button('linux-transfer',current?'繼續文字傳送':'分段文字傳送',{disabled})+
+        root.WIUExperience.commandButton('bundle-show-files',{disabled,label:entries.length?'查看 '+entries.length+' 份檔案':'工作檔案'})+'</div>'+
+      (!disabled?'<div class="wiu-delivery-terminal"><span id="wiu-transfer-overview">'+esc(current?transferProgress():'Linux 收件與 SHA-256 尚未確認')+'</span>'+
+        button('linux-guide','Linux 執行指令')+'</div>':'')+notices(row.warnings)+
+      details('Linux 工具與來源','<p>gen_top　<code>'+esc(c.genTop)+'</code>　Python　<code>'+esc(c.python)+'</code>　外部來源 '+c.sources.filter(x=>x.path).length+' 個</p><div class="a-actions">'+
+        button('bundle-script-settings','修改工具路徑')+button('bundle-script-preview','檢視執行腳本',{disabled})+button('bundle-readme','工作包說明',{disabled})+'</div>')+
+      details('Empty 設定與接線核對','<div class="a-actions">'+button('bundle-stub-edit','設定 Empty 輸出',{disabled:!outputCount&&!cfg.outputTies.length})+
+        button('bundle-cfg-import','貼上 output.cfg',{disabled:!outputCount})+'</div>'+
+        (!disabled?deliveryOverview(p,cfg,row.validation.outputs||[]):'<p>修正上述項目後即可核對完整接線。</p>')+
+        '<p>未列的輸出預設為 0。即使所有輸出都接 0，仍需保留空 cfg。</p>')+
+      details('組態、Defines 與實例名稱','<div class="a-actions">'+button('defines-open','編輯 Defines')+
+        button('bundle-profile-save','保存組態快照')+button('flow-standard-names','核對實例名稱')+'</div>'+
+        profilesHtml(cfg),'id="ux-bundle-profile-options"');
   }
   function bundle(){
-    const items=[['rtl','Top RTL','目前單一組態'],['linux','Linux 工作包','來源、org、腳本'],['empty','Empty 暫代','輸出 cfg 與暫代 RTL']];
-    return '<nav class="r118-delivery-purpose a-toolbar" aria-label="選擇交付成果">'+items.map(([id,name,note])=>'<button data-action="delivery-purpose" data-id="'+id+'" aria-pressed="'+(deliveryPurpose===id)+'"><strong>'+name+'</strong><small>'+note+'</small></button>').join('')+'</nav>'+
-      (deliveryPurpose==='linux'?linuxBundle():deliveryPurpose==='empty'?emptyDelivery():normalDelivery());
+    const p=get(),rows=deliverySummary(deliveryPurpose),selected=rows.find(r=>r.id===deliveryPurpose);
+    const show={rtl:normalDelivery,org:orgDelivery,empty:emptyDelivery,linux:linuxBundle};
+    const all=h.getSiteIssues(),counts=root.WIUCheckDisplay.counts(all);
+    const warnings=all.filter(i=>i.severity==='warning');
+    const siteWarnings=warnings.length?details('查看 '+warnings.length+' 項提醒',warnings.map(i=>'<p>'+esc(root.WIUCheckDisplay.message(i))+'</p>').join('')):'';
+    const siteKeys=new Set(warnings.map(issueKey));
+    const specific={...selected,warnings:selected.warnings.filter(i=>!siteKeys.has(issueKey(i)))};
+    return '<div class="wiu-delivery"><div class="wiu-delivery-title"><h2>匯出</h2><span><code>'+esc(p.top)+'</code> · '+p.instances.length+' 個實例 · '+p.modules.length+' 個模組定義</span>'+button(h.isPractice()?'wb-practice-save':'save','儲存可續編專案 .wiu.json')+'</div>'+
+      '<section class="wiu-site-check"><div><b>網站接線檢查</b><button type="button" data-action="review-queue">'+counts.text+'</button><span>外部編譯 / 模擬未執行</span></div>'+siteWarnings+'</section>'+
+      '<div class="wiu-delivery-content"><nav aria-label="選擇匯出內容">'+rows.map(r=>{
+        const count=r.errors.length;
+        const stat=root.WIUCheckDisplay.counts(r.errors);
+        const state=r.deferred?'點選檢查':count?[stat.errors?stat.errors+' 項阻擋':'',stat.pending?stat.pending+' 待接':''].filter(Boolean).join(' · '):(!p.instances.length&&r.id==='rtl'?'0 實例 · 先選擇內容':'可下載');
+        return '<button type="button" data-action="delivery-purpose" data-id="'+r.id+'" aria-pressed="'+(selected===r)+'"><strong>'+r.label+'</strong><small class="'+(r.deferred?'deferred':count?'blocked':'ready')+'">'+state+'</small></button>';
+      }).join('')+'</nav><section aria-label="'+selected.label+'">'+show[deliveryPurpose](specific)+'</section></div>'+
+      '<p class="wiu-delivery-hint">各檔案分別檢查下載條件. 外部 gen_top / gen_empty 尚未執行. 需保留接線與圖面供下次編輯時, 請另存 .wiu.json.</p></div>';
   }
   function verificationSetup(){
     const existing=get().quickVerification||{};
     const options=(all,current)=>all.map(([id,label])=>'<option value="'+id+'" '+(current===id?'selected':'')+'>'+label+'<\/option>').join('');
-    h.openDialog('編譯／模擬設定','<p>公司產生 RTL 成功後，填入 Testbench 並取得 Linux 命令。<\/p><div class="a-grid2"><label>版本<select id="r95-kind">'+options([['normal','正常'],['empty','Empty']],existing.kind||'normal')+'<\/select><\/label><label>模式<select id="r95-mode">'+options([['asic','ASIC'],['fpga','FPGA']],existing.mode||'asic')+'<\/select><\/label><\/div><label>Testbench 路徑<input id="r95-tb" value="'+esc(existing.tb||'')+'" placeholder="tb/example_tb.sv"><\/label><label>Testbench module（不確定可留白）<input id="r95-top" value="'+esc(existing.top||'')+'"><\/label><details><summary>進階設定<\/summary><label>模擬器<select id="r95-simulator">'+options([['vcs','VCS'],['iverilog','Icarus']],existing.simulator||'vcs')+'<\/select><\/label><label>PASS 標記<input id="r95-marker" value="'+esc(existing.marker||'TB_RESULT PASS')+'"><\/label><\/details>','產生指令',()=>{
+    h.openDialog('編譯／模擬設定','<p>使用外部工具產生 RTL 後，填入 Testbench 並取得 Linux 命令。<\/p><div class="a-grid2"><label>版本<select id="r95-kind">'+options([['normal','正常'],['empty','Empty']],existing.kind||'normal')+'<\/select><\/label><label>模式<select id="r95-mode">'+options([['asic','ASIC'],['fpga','FPGA']],existing.mode||'asic')+'<\/select><\/label><\/div><label>Testbench 路徑<input id="r95-tb" value="'+esc(existing.tb||'')+'" placeholder="tb/example_tb.sv"><\/label><label>Testbench module（不確定可留白）<input id="r95-top" value="'+esc(existing.top||'')+'"><\/label><details><summary>進階設定<\/summary><label>模擬器<select id="r95-simulator">'+options([['vcs','VCS'],['iverilog','Icarus']],existing.simulator||'vcs')+'<\/select><\/label><label>PASS 標記<input id="r95-marker" value="'+esc(existing.marker||'TB_RESULT PASS')+'"><\/label><\/details>','產生指令',()=>{
       const c={kind:$('#r95-kind').value,mode:$('#r95-mode').value,tb:$('#r95-tb').value.trim(),top:$('#r95-top').value.trim(),simulator:$('#r95-simulator').value,marker:$('#r95-marker').value.trim()};
       if(!c.tb||!c.marker||/[\r\n]/.test(c.tb+c.top+c.marker))throw Error('請填有效的 Testbench 路徑與 PASS 標記。');
       const p=A.clone(get());p.quickVerification=c;h.commit(()=>h.setProject(p,'bundle'));
       const cmd='python3 run_wiu.py verify --run latest --implementation '+c.kind+' --device '+c.mode+' --testbench '+shellQuote(c.tb)+(c.top?' --tb-top '+shellQuote(c.top):'')+' --simulator '+c.simulator+' --pass-marker '+shellQuote(c.marker);
-      h.openDialog('Linux 驗證命令','<p>請在工作包資料夾執行：<\/p><pre class="a-code" id="r95-verify-command">'+esc(cmd)+'<\/pre><p>未執行：只有新編譯產物、無錯誤 log、testbench PASS 同時成立才算通過。<\/p>','複製命令',async()=>{try{await navigator.clipboard.writeText(cmd);h.toast('已複製；請在 Linux 執行並核對結果。');}catch(e){h.toast('無法複製：'+e.message);}});
+      h.openDialog('Linux 驗證命令','<p>請在工作包資料夾貼上命令，按 Enter。<\/p><pre class="a-code" id="r95-verify-command">'+esc(cmd)+'<\/pre><p>未執行：只有新編譯產物、無錯誤 log、testbench PASS 同時成立才算通過。<\/p>','複製命令',async()=>{try{await navigator.clipboard.writeText(cmd);h.toast('已複製。請貼到 Linux，按 Enter，再核對結果。');}catch(e){h.toast('無法複製：'+e.message);}});
     });
   }
   function linuxSteps(fromTransfer=false){
+    const {validation,entries}=packageReview();
+    if(validation.errors.length||!entries.length){openPurpose('linux');return;}
+    if(fromTransfer&&(!transferMatches(entries)||!transferEvidence?.verified))throw Error('請先核對本包的 Linux 收件與 SHA-256 回報。');
     const p=get(),plan=K.scriptPlan(p);
     const directory=fromTransfer&&transfer?transfer.directory:null,quote=s=>"'"+s.replaceAll("'","'\"'\"'")+"'";
     const cmd=(directory?'cd '+quote(directory)+' && ':'')+'python3 run_wiu.py diagnose && python3 run_wiu.py generate';
-    h.openDialog('在 Linux 產生 RTL','<p>'+(directory?'接收資料已校驗時，貼上以下命令會進入本次接收資料夾。':'先在 Linux 輸入 bash 並按 Enter，再進入解壓後的工作包資料夾。')+'複製以下命令，貼上後按 Enter。<\/p><pre class="a-code" id="r94-linux-command">'+esc(cmd)+'<\/pre><button class="a-primary" data-action="linux-guide-copy">複製執行指令<\/button><p class="r94-status">網站設計檢查完成 → Linux 產生待驗證 → 編譯／模擬待驗證<\/p><p>成功後按下方按鈕取得編譯／模擬指令；請使用當次 runs/&lt;run&gt;/output 內的 filelist。正常與 Empty 請分別使用 <code>normal-asic.f / normal-fpga.f<\/code>、<code>empty-asic.f / empty-fpga.f<\/code>，兩者不可一起編譯。<\/p><button data-action="linux-verify-setup">編譯／模擬命令<\/button><details><summary>進階設定與驗證<\/summary><p>gen_top：<code>'+esc(plan.config.genTop)+'<\/code> · gen_empty：<code>'+esc(plan.config.genEmpty)+'<\/code> · Python：<code>'+esc(plan.config.python)+'<\/code><\/p><button data-action="bundle-script-settings">修改工具路徑<\/button><p>公司工具不隨包附上。VCS 編譯要同時檢查 log 與新產物，模擬要有測試 PASS。詳細記錄保存於工作包產生的 runs 目錄。<\/p><\/details>');
+    h.openDialog('在 Linux 產生 RTL','<p>'+(directory?'接收資料已校驗時，貼上以下命令會進入本次接收資料夾。':'先在 Linux 輸入 bash 並按 Enter，再進入解壓後的工作包資料夾。')+'複製以下命令，貼上後按 Enter。<\/p><pre class="a-code" id="r94-linux-command">'+esc(cmd)+'<\/pre><button class="a-primary" data-action="linux-guide-copy">複製執行指令<\/button><p class="r94-status">'+esc(directory?transferProgress():'ZIP 收件及檔案校驗請在 Linux 確認')+' · 產生、編譯與模擬尚未驗證<\/p><p>成功後按下方按鈕取得編譯／模擬指令；請使用當次 runs/&lt;run&gt;/output 內的 filelist。正常與 Empty 請分別使用 <code>normal-asic.f / normal-fpga.f<\/code>、<code>empty-asic.f / empty-fpga.f<\/code>，兩者不可一起編譯。<\/p><button data-action="linux-verify-setup">編譯／模擬命令<\/button><details><summary>進階設定與驗證<\/summary><p>gen_top：<code>'+esc(plan.config.genTop)+'<\/code> · gen_empty：<code>'+esc(plan.config.genEmpty)+'<\/code> · Python：<code>'+esc(plan.config.python)+'<\/code><\/p><button data-action="bundle-script-settings">修改工具路徑<\/button><p>請另行準備外部工具。VCS 編譯要同時檢查 log 與新產物，模擬要有測試 PASS。詳細記錄保存於工作包產生的 runs 目錄。<\/p><\/details>');
   }
   function profilesHtml(config){return (config.profiles||[]).map((x,i)=>'<div class="a-card"><b>'+esc(x.name)+'<\/b> · '+x.defineConfig.rows.filter(r=>r.enabled).length+' 個啟用 define <button data-action="bundle-profile-load" data-id="'+i+'">預覽並切換<\/button><button data-action="bundle-profile-remove" data-id="'+i+'">移除快照…<\/button><\/div>').join('');}
   function saveProfile(){h.openDialog('保存目前 Define 組態','<p>保存目前所有 Defines 和 include 引用檔。連線由同一專案重新檢查，不會保存另一份不同步的接線。使用 <code>asic<\/code>、<code>fpga<\/code> 名稱下載時會產生合併的 ASIC／FPGA 分支；合併前會驗證 FPGA 旗標。<\/p><label>組態名稱<input id="f-profile-name" value="asic" spellcheck="false"><\/label>','保存快照',()=>{const p=A.clone(get()),c=B.normalize(p.bundleConfig),name=$('#f-profile-name').value.trim();if(!/^[A-Za-z][A-Za-z0-9_-]*$/.test(name)||name==='current')throw Error('請使用英文字母開頭的名稱；current 保留給目前組態。');const profile={name,defineConfig:D.normalize(p.defineConfig)},i=c.profiles.findIndex(x=>x.name===name);if(i>=0)throw Error('此快照名稱已存在。請先移除舊快照，或使用不同名稱。');c.profiles.push(profile);p.bundleConfig=c;h.commit(()=>h.setProject(p,'bundle'));h.dialog.close();});}
@@ -304,22 +626,36 @@ root.WIUWorkflowPanel=function(h){
     if(!el)return;
     el.value=kind==='default'?'':stubLiteral(width,kind);if(!validation)stubRefresh();
   }
-  function stubEdit(){
+  function stubEdit(resume=false){
+    const saved=resume?stubEditing:null;
+    if(resume&&saved?.snapshot!==JSON.stringify(get()))throw Error('原專案已變更，請重新編輯 Empty 輸出。');
     const p=A.clone(get()),config=B.normalize(p.bundleConfig),ports=C.projectView(p).nets.filter(x=>x.direction==='output');
     const seen=new Set(),retained=[];
     config.outputTies.forEach((tie,index)=>{if(!ports.some(n=>n.name===tie.port)||seen.has(tie.port))retained.push({...tie,index,originalPort:tie.port});seen.add(tie.port);});
-    stubEditing={project:p,config,ports,retained,snapshot:JSON.stringify(get())};stubFilter='all';
+    stubEditing=saved||{project:p,config,ports,retained,snapshot:JSON.stringify(get())};stubFilter=saved?.draft?.filter||'all';
     const result=B.validate(p,config),width=n=>stubWidth(n.name,result);
     h.openDialog('Empty 輸出設定 · '+ports.length+' outputs','<p>留白＝預設全 0；需要全 1 請按「全位元 1」。只會將明確設定的輸出寫到 cfg。<\/p><div class="r85-stub-toolbar"><input id="r85-stub-search" placeholder="搜尋 output 名稱／設定式" aria-label="搜尋 Empty 輸出"><div class="r85-stub-filters" role="group" aria-label="Empty 篩選"><button data-action="r85-stub-filter" data-stub-filter="all" aria-pressed="true">全部<\/button><button data-action="r85-stub-filter" data-stub-filter="custom">只看自訂<\/button><button data-action="r85-stub-filter" data-stub-filter="errors">只看錯誤<\/button><\/div><\/div><div class="r85-stub-batch"><button data-action="r85-stub-select-visible">勾選目前顯示<\/button><button data-action="r85-stub-batch" data-id="zero">選取的全位元 0<\/button><button data-action="r85-stub-batch" data-id="one">選取的全位元 1<\/button><button data-action="r85-stub-batch" data-id="default">選取的恢復預設<\/button><button data-action="r85-stub-unselect">取消勾選<\/button><\/div><p id="r85-stub-count" role="status"><\/p><div id="r85-stub-errors" role="alert" class="r85-stub-errors"><\/div><div id="r126-retained-ties"></div><div class="r85-stub-table"><table class="a-table"><thead><tr><th>選取<\/th><th>Output／位寬<\/th><th>設定式與錯誤位置<\/th><th>快捷操作<\/th><th>預估結果<\/th><\/tr><\/thead><tbody>'+ports.map(n=>'<tr data-stub-row="'+esc(n.name)+'"><td><input type="checkbox" data-stub-select="'+esc(n.name)+'" aria-label="勾選 '+esc(n.name)+'"><\/td><td><b>'+esc(n.name)+'<\/b><small>'+esc(n.range||'1 bit')+' · '+esc(width(n)||'?')+' bit<\/small><\/td><td><input data-stub-port="'+esc(n.name)+'" value="'+esc(config.outputTies.find(x=>x.port===n.name)?.expr||'')+'" aria-label="'+esc(n.name)+' Empty 運算式" placeholder="留白＝預設全 0" spellcheck="false"><small data-stub-example><\/small><small class="r85-field-error" data-stub-error hidden><\/small><\/td><td><div class="r85-stub-quick"><button data-action="r85-stub-quick" data-id="'+esc(n.name)+'" data-kind="zero">全位元 0<\/button><button data-action="r85-stub-quick" data-id="'+esc(n.name)+'" data-kind="one">全位元 1<\/button><button data-action="r85-stub-quick" data-id="'+esc(n.name)+'" data-kind="default">預設<\/button><\/div><\/td><td><small data-stub-actual><\/small><\/td><\/tr>').join('')+'<\/tbody><\/table><\/div>','預覽 Empty／差異',()=>{
       if(stubRefresh(true).length)return;
       const model=stubModel(),config=model.config,result=K.stub(p,config),original=new Map(stubEditing.config.outputTies.map(x=>[x.port,x.expr])),next=new Map(config.outputTies.map(x=>[x.port,x.expr]));
       const changes=[...new Set([...ports.map(p=>p.name),...original.keys(),...next.keys()])].map(name=>{const w=stubWidth(name,model.validation)||1,before=original.get(name)||'',after=next.get(name)||'';return {name,exists:ports.some(p=>p.name===name),width:w,before,after,actual:ports.some(p=>p.name===name)?stubActual(after,w):'已移除失去對應的設定',changed:before!==after};});
-      h.openDialog('Empty 差異核對 · '+config.outputTies.length+' 個覆寫','<p>套用前核對 '+changes.length+' 個 output：'+changes.filter(x=>x.changed).length+' 個和目前儲存值不同；'+config.outputTies.length+' 個在 cfg 明確覆寫；其餘仍保持預設全 0。<\/p><div class="r85-stub-table"><table class="a-table"><thead><tr><th>Output<\/th><th>位寬<\/th><th>儲存值<\/th><th>將套用的設定式<\/th><th>實際值／靜態判讀<\/th><\/tr><\/thead><tbody>'+changes.map(x=>'<tr class="'+(x.changed?'r85-diff-changed':'')+'"><td><b>'+esc(x.name)+'<\/b><\/td><td>'+x.width+' bit<\/td><td><code>'+esc(x.before||'預設接 0')+'<\/code><\/td><td><code>'+esc(x.exists?(x.after||'預設接 0'):'移除此設定')+'<\/code><\/td><td>'+esc(x.actual)+'<\/td><\/tr>').join('')+'<\/tbody><\/table><\/div><h3>下載時的 '+esc(p.top)+'.output.cfg（只含明確覆寫）<\/h3><pre class="a-code">'+esc(result.configText||'（空白：全部預設接零）')+'<\/pre><details><summary>查看網站生成的完整 Empty RTL（不是公司執行結果）<\/summary><pre class="a-code">'+esc(result.verilog)+'<\/pre><\/details><p class="a-hint">尚未執行公司 gen_empty、VCS 或自訂值模擬；請在目標環境另外驗收目前設計。<\/p>','確認並套用 Empty',()=>{
+      stubEditing.draft={
+        query:$('#r85-stub-search').value,filter:stubFilter,
+        values:$$('[data-stub-port]').map(x=>x.value),checks:$$('[data-stub-select]').map(x=>x.checked),
+        scroll:$('.r85-stub-table').scrollTop,panel:$('.a-dialog-content').scrollTop
+      };
+      h.openDialog('Empty 差異核對 · '+config.outputTies.length+' 個覆寫','<button data-action="delivery-stub-back">← 返回編輯</button><p>套用前核對 '+changes.length+' 個 output：'+changes.filter(x=>x.changed).length+' 個和目前儲存值不同；'+config.outputTies.length+' 個在 cfg 明確覆寫；其餘仍保持預設全 0。<\/p><div class="r85-stub-table"><table class="a-table"><thead><tr><th>Output<\/th><th>位寬<\/th><th>儲存值<\/th><th>將套用的設定式<\/th><th>實際值／靜態判讀<\/th><\/tr><\/thead><tbody>'+changes.map(x=>'<tr class="'+(x.changed?'r85-diff-changed':'')+'"><td><b>'+esc(x.name)+'<\/b><\/td><td>'+x.width+' bit<\/td><td><code>'+esc(x.before||'預設接 0')+'<\/code><\/td><td><code>'+esc(x.exists?(x.after||'預設接 0'):'移除此設定')+'<\/code><\/td><td>'+esc(x.actual)+'<\/td><\/tr>').join('')+'<\/tbody><\/table><\/div><h3>下載時的 '+esc(p.top)+'.output.cfg（只含明確覆寫）<\/h3><pre class="a-code">'+esc(result.configText||'（空白：全部預設接零）')+'<\/pre><details><summary>查看網站生成的完整 Empty RTL（需另行驗證）<\/summary><pre class="a-code">'+esc(result.verilog)+'<\/pre><\/details><p class="a-hint">尚未執行外部 gen_empty、VCS 或自訂值模擬；請在目標環境另外驗收目前設計。<\/p>','確認並套用 Empty',()=>{
         if(JSON.stringify(get())!==stubEditing.snapshot)throw Error('專案已在另一個畫面變更；請重新編輯。');
         h.commit(()=>{const next=A.clone(get());next.bundleConfig=config;h.setProject(next,'bundle');});stubEditing=null;h.dialog.close();
       });
     });
+    const draft=saved?.draft;
+    if(draft){
+      $('#r85-stub-search').value=draft.query;
+      $$('[data-stub-port]').forEach((el,i)=>el.value=draft.values[i]);
+      $$('[data-stub-select]').forEach((el,i)=>el.checked=draft.checks[i]);
+    }
     stubRefresh();
+    if(draft){$('.r85-stub-table').scrollTop=draft.scroll;$('.a-dialog-content').scrollTop=draft.panel;}
   }
   h.dialog.addEventListener('change',e=>{if(e.target.dataset.stubRemap!=null){const tie=stubEditing?.retained.find(r=>r.index===Number(e.target.dataset.stubRemap));if(tie){tie.port=e.target.value;stubRefresh();}}});
   h.dialog.addEventListener('input',e=>{if(e.target.id==='r85-stub-search'||e.target.dataset.stubPort)stubRefresh();});
@@ -360,46 +696,48 @@ root.WIUWorkflowPanel=function(h){
     if(validation.errors.length)throw Error(validation.errors.map(x=>x.message).join('\n'));
     return entries;
   }
-  function referenceFiles(){return B.referenceFiles(get());}
-  function references(){const list=referenceFiles();h.openDialog('gen_top 教學原始程式與完整文件','<p>這裡可隨時查閱或下載，不需要先完成接線。原始程式保留不變，操作說明為英文。公司 binary 與尚未提供的 ASIC define 原檔不在其中。<\/p><div class="a-file-list">'+list.map((f,i)=>'<div><code>'+esc(f.path)+'<\/code><span>'+esc(f.description)+'<\/span><\/div>').join('')+'<\/div>');}
   const actions={
     'flow-open':()=>h.show('start'),'flow-example-bottom':()=>example('bottom-up'),'flow-example-top':()=>example('top-down'),
     'quick-instance':b=>quickInstance(b?.dataset.id),'flow-instances':b=>instances(b?.dataset.id),'flow-top-interface':topInterface,'flow-module-interface':moduleInterface,'flow-auto':auto,'flow-parameters':parameters,'flow-standard-names':standard,
     'flow-tutorial-stop':()=>h.commit(()=>{const p=A.clone(get());delete p.flow;h.setProject(p,'connections');}),
     'flow-tutorial-step':b=>{if(b.dataset.id==='package'||b.dataset.id==='export'){h.show('bundle');return;}applyPlan('核對範例：'+(F.tutorialTasks(get()).find(x=>x.id===b.dataset.id)?.title||b.dataset.id),F.previewTutorialStep(get(),b.dataset.id));},
-    'r126-transfer-continue':transferContinue,'linux-transfer':()=>transferStart(),'linux-transfer-command':()=>{if(transfer){transferPhase=0;transferView();}},'linux-transfer-restart':()=>{if(transfer){transferIndex=0;transferLastStart=0;transferPhase=-1;transferView();}}, 'linux-transfer-verify':transferVerify, 'linux-transfer-retry':()=>{if(transfer){transferIndex=transferLastStart;transferPhase=1;transferView();}}, 'linux-guide-copy':async()=>{try{await navigator.clipboard.writeText($('#r94-linux-command').textContent);h.toast('已複製 Linux 指令；需在 Linux 實際執行。');}catch(e){h.toast('複製失敗：'+e.message);}},'linux-transfer-new':()=>transferStart(true),'linux-transfer-phase':b=>{transferPhase=Number(b.dataset.id);transferView();},'linux-transfer-jump':()=>{const n=Number($('#r69-segment-number').value);if(!Number.isInteger(n)||n<1||n>transfer.chunks.length)throw Error('請輸入 1～'+transfer.chunks.length+' 的段號。');transferIndex=n-1;transferView();},'linux-transfer-guide':()=>linuxSteps(true),'linux-guide':()=>linuxSteps(false),'linux-verify-setup':verificationSetup,'linux-guide-step':()=>linuxSteps(false),'linux-transfer-copy':b=>transferCopy(b.dataset.kind),'linux-transfer-next':()=>{transferIndex=Math.min(transfer.chunks.length-1,transferIndex+transferBatchSize);transferView();},'linux-transfer-prev':()=>{transferIndex=Math.max(0,transferIndex-transferBatchSize);transferView();},'linux-transfer-batch-size':b=>{transferBatchSize=Number(b.dataset.id);transferView();},
-    'r119-file-select':b=>showFiles(previewFiles,Number(b.dataset.id),previewApply),'r119-file-prev':()=>showFiles(previewFiles,previewFiles.findIndex(f=>f.path===previewSource.path)-1,previewApply),'r119-file-next':()=>showFiles(previewFiles,previewFiles.findIndex(f=>f.path===previewSource.path)+1,previewApply),'r119-file-download':()=>{h.download(previewSource.path.split('/').pop(),previewSource.text);displayPreviewStatus('已送出下載：'+previewSource.path+'；請在瀏覽器下載列表確認。');},
+    'r126-transfer-continue':transferContinue,'linux-transfer':()=>transferStart(),'linux-transfer-command':restartReception,'linux-transfer-restart':()=>{if(transfer){transferIndex=0;transferLastStart=0;transferPhase=-1;resetReceipt();transferView();syncTransferProgress();}}, 'linux-transfer-verify':transferVerify, 'linux-transfer-retry':()=>{if(transfer){transferIndex=transferLastStart;transferPhase=1;resetReceipt();transferView();syncTransferProgress();}}, 'linux-guide-copy':async()=>{try{await navigator.clipboard.writeText($('#r94-linux-command').textContent);h.toast('已複製指令。請貼到 Linux，按 Enter，再核對執行結果。');}catch(e){h.toast('複製失敗：'+e.message);}},'linux-transfer-new':()=>transferStart(true),'linux-transfer-phase':b=>{transferPhase=Number(b.dataset.id);transferView();},'linux-transfer-jump':()=>{const n=Number($('#r69-segment-number').value);if(!Number.isInteger(n)||n<1||n>transfer.chunks.length)throw Error('請輸入 1～'+transfer.chunks.length+' 的段號。');transferIndex=n-1;transferView();},'linux-transfer-guide':()=>linuxSteps(true),'linux-guide':()=>linuxSteps(false),'linux-verify-setup':verificationSetup,'linux-guide-step':()=>linuxSteps(false),'linux-transfer-copy':b=>transferCopy(b.dataset.kind),'linux-transfer-next':()=>{transferIndex=Math.min(transfer.chunks.length-1,transferIndex+transferBatchSize);transferView();},'linux-transfer-prev':()=>{transferIndex=Math.max(0,transferIndex-transferBatchSize);transferView();},'linux-transfer-batch-size':b=>{transferBatchSize=Number(b.dataset.id);transferView();},
+    'r119-file-select':b=>showFiles(previewFiles,Number(b.dataset.id),previewApply),
+    'r119-file-prev':b=>actions['r119-file-select'](b),'r119-file-next':b=>actions['r119-file-select'](b),
+    'r119-file-download':()=>{h.download(previewSource.path.split('/').pop(),previewSource.text);displayPreviewStatus('已送出下載：'+previewSource.path+'；請在瀏覽器下載列表確認。');},
     'r85-file-copy':copyPreviewFile,'r85-file-verify-copy':copyPreviewVerify,
     'r126-tie-remove':b=>{const tie=stubEditing.retained.find(r=>r.index===Number(b.dataset.id));if(tie)tie.removed=true;stubRefresh();},
     'r85-stub-filter':b=>{stubFilter=b.dataset.stubFilter;stubRefresh();},
-    'r85-stub-locate':b=>{stubFilter='all';$('#r85-stub-search').value='';stubRefresh();const retained=stubEditing?.retained.find(x=>!x.removed&&x.port===b.dataset.id),input=$$('[data-stub-port]').find(x=>x.dataset.stubPort===b.dataset.id)||$$('[data-stub-remap]').find(x=>Number(x.dataset.stubRemap)===retained?.index);input?.scrollIntoView({block:'center'});input?.focus({preventScroll:true});},
+    'r85-stub-locate':b=>{stubFilter='all';$('#r85-stub-search').value='';stubRefresh();const retained=stubEditing?.retained.find(x=>!x.removed&&x.port===b.dataset.id),input=$$('[data-stub-remap]').find(x=>Number(x.dataset.stubRemap)===retained?.index)||$$('[data-stub-port]').find(x=>x.dataset.stubPort===b.dataset.id);input?.scrollIntoView({block:'center'});input?.focus({preventScroll:true});},
     'r85-stub-quick':b=>stubSet(b.dataset.id,b.dataset.kind),
     'r85-stub-batch':b=>{const chosen=$$('[data-stub-select]').filter(x=>x.checked);if(!chosen.length)throw Error('先勾選要批次設定的 output。');const validation=stubModel().validation;for(const x of chosen)stubSet(x.dataset.stubSelect,b.dataset.id,validation);stubRefresh();},
     'r85-stub-select-visible':()=>{$$('[data-stub-row]').filter(x=>!x.hidden).forEach(x=>x.querySelector('[data-stub-select]').checked=true);stubRefresh();},
     'r85-stub-unselect':()=>{$$('[data-stub-select]').forEach(x=>x.checked=false);stubRefresh();},
-    'delivery-purpose':b=>{deliveryPurpose=['rtl','linux','empty'].includes(b.dataset.id)?b.dataset.id:'rtl';h.show('bundle');},
+    'delivery-purpose':b=>openPurpose(b.dataset.id),
+    'delivery-child-preview':b=>showFilePreview(childSource(get(),b.dataset.id)),
+    'delivery-child-download':b=>{const f=childSource(get(),b.dataset.id);h.download(f.path,f.text);h.toast('已送出 '+f.path+' 下載.');},
+    'delivery-rtl':()=>openPurpose('rtl'),'delivery-org':()=>openPurpose('org'),'delivery-empty':()=>openPurpose('empty'),
+    'delivery-org-preview':()=>showFilePreview(orgFile()),
+    'delivery-fix-empty':b=>{stubEdit();if(b.dataset.id)actions['r85-stub-locate'](b);},
+    'delivery-stub-back':()=>stubEdit(true),
     'delivery-normal-download':()=>{const f=normalTopFile();h.download(f.path,f.text);h.toast('已送出 '+f.path+' 下載；請確認瀏覽器已保存。');},
     'delivery-normal-preview':()=>showFilePreview(normalTopFile()),
     'delivery-empty-download':()=>{const list=emptyFiles();h.download(get().top+'-empty.zip',B.zip(list),'application/zip');h.toast('已送出 Empty RTL＋cfg 下載；尚未編譯／模擬。');},
-    'delivery-empty-preview':()=>showFilePreview(emptyFiles()[0]),
-    'delivery-empty-cfg-preview':()=>showFilePreview(emptyFiles()[1]),
-    'bundle-open':()=>{deliveryPurpose='linux';h.show('bundle');},'bundle-script-settings':()=>scriptSettings(),'bundle-script-preview':()=>scriptPreview(get()),'bundle-stub-edit':stubEdit,'bundle-cfg-import':cfgImport,
+    'delivery-empty-preview':()=>showFiles(emptyFiles()),
+    'delivery-empty-cfg-preview':()=>showFiles(emptyFiles(),1),
+    'bundle-open':()=>openPurpose('linux'),'bundle-script-settings':()=>scriptSettings(),'bundle-script-preview':()=>scriptPreview(get()),'bundle-stub-edit':()=>stubEdit(),'bundle-cfg-import':cfgImport,
     'bundle-review':()=>{const file={text:K.review(get())};h.openDialog('核對這次下載的接線與 Empty 值','<p>以下直接核對目前專案；工作包不另加報告。每種模式分開列出正常接線、刻意留空、輸入常數與 Empty 預設／自訂值；不代表已執行模擬。<\/p><pre class="a-code">'+esc(file.text)+'<\/pre>');},
-    'bundle-show-files':()=>showFiles(files()),
-    'bundle-profile-options':()=>{const details=document.getElementById('ux-bundle-profile-options');if(details){details.open=true;details.querySelector('summary')?.focus();details.scrollIntoView({block:'nearest'});}},
+    'bundle-show-files':()=>{if(packageReview().validation.errors.length){openPurpose('linux');return;}return showFiles(files());},
+    'bundle-profile-options':()=>{if(deliveryPurpose!=='linux')openPurpose('linux');const details=document.getElementById('ux-bundle-profile-options');if(details){details.open=true;details.querySelector('summary')?.focus();details.scrollIntoView({block:'nearest'});}},
     'bundle-profile-save':saveProfile,
     'bundle-profile-load':b=>{const current=get(),c=B.normalize(current.bundleConfig),profile=c.profiles[Number(b.dataset.id)],r=D.plan(current,profile.defineConfig,P),oldErrors=C.validate(current).filter(x=>x.severity==='error').length,newErrors=C.validate(r.project).filter(x=>x.severity==='error').length;r.changes=[...(r.defineChanges||[]).map(x=>x.name+'：'+x.before+' → '+x.after),...(r.changes||[]),'接線需修正項目：'+oldErrors+' → '+newErrors+'。既有接線保留，套用後可繼續修正。'];applyPlan('核對組態切換：'+profile.name,r,'bundle');},
     'bundle-profile-remove':b=>{const p=A.clone(get()),c=B.normalize(p.bundleConfig),i=Number(b.dataset.id);h.openDialog('移除組態快照 '+c.profiles[i].name,'<p>只移除此保存的快照，目前 Defines 設定不變。<\/p>','移除快照',()=>{c.profiles.splice(i,1);p.bundleConfig=c;h.commit(()=>h.setProject(p,'bundle'));h.dialog.close();});},
     'bundle-download':()=>{const list=files();h.download(get().top+'-design.zip',B.zip(list),'application/zip');h.toast('已送出 ZIP 下載；請確認瀏覽器已保存。Linux 產生／編譯／模擬仍待驗證。');},
-    'bundle-readme':()=>showFilePreview(files().find(f=>f.path==='README.md')),
+    'bundle-readme':()=>{const list=files();return showFiles(list,list.findIndex(f=>f.path==='README.md'));},
     'bundle-mode-toggle':()=>h.commit(()=>{const p=A.clone(get()),c=B.normalize(p.bundleConfig);c.dualMode=!c.dualMode;p.bundleConfig=c;h.setProject(p,'bundle');}),
     'bundle-file-preview':b=>showFiles(files(),Number(b.dataset.id)),
     'bundle-file-download':b=>{const f=files()[Number(b.dataset.id)];h.download(f.path.split('/').pop(),f.text);h.toast('已送出下載；完整相對路徑為 '+f.path);},
-    'bundle-reference':references,
-    'bundle-reference-download':()=>{h.download('gen-top-reference.zip',B.zip(referenceFiles()),'application/zip');h.toast('已送出參考資料 ZIP 下載；請確認瀏覽器已保存。');},
-    'bundle-reference-preview':b=>showFilePreview(referenceFiles()[Number(b.dataset.id)]),
-    'bundle-reference-file':b=>{const f=referenceFiles()[Number(b.dataset.id)];h.download(f.path.split('/').pop(),f.text);}
   };
-  return {start,banner,bundle,actions,applyPlan,normalTopFile,emptyFiles,showFiles,purposeLabel:()=>({rtl:'Top RTL',linux:'Linux 工作包',empty:'Empty 暫代'})[deliveryPurpose]};
+  return {start,banner,bundle,actions,applyPlan,normalTopFile,emptyFiles,showFiles,selectPurpose,deliverySummary,purposeLabel:()=>purposes[deliveryPurpose]};
 };
 })(typeof globalThis!=='undefined'?globalThis:this);

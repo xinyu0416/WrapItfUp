@@ -1,0 +1,6 @@
+
+.fg-shell .r149-samples{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.fg-shell .r149-samples .wiu-start-sample{margin:8px 0 0;padding-inline:2px;white-space:nowrap}
+.fg-shell .r149-samples .wiu-start-sample:first-child{color:#006960;font-weight:600;gap:7px}
+.fg-shell .r149-samples button:disabled{opacity:.6}
+@media(max-width:480px){.fg-shell .r149-samples .wiu-start-sample{font-size:12px;min-height:40px}}

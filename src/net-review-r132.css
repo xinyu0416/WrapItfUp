@@ -1,16 +1,71 @@
-/* Keep electrical paths readable without replacing the established editors. */
+/* Connection review shares the graph's public endpoint names and wire data. */
 .r132-endpoint{display:grid;gap:3px;font:12px/1.4 ui-monospace,Consolas,monospace;white-space:normal;overflow-wrap:anywhere}
 .r132-instance{font-weight:600;color:#334b57}
-.r132-group{font-size:11px;color:#647581}
+.r132-group{font-size:11px;color:#586e7f}
 .r132-group::before{content:'Group: ';font-family:system-ui,sans-serif}
 .r132-endpoint strong{font-size:13px;color:#183a41}
-.r132-review-table{min-width:1030px;width:100%;table-layout:fixed}
-.r132-review-table th:first-child{width:38px}.r132-review-table th:nth-child(2){width:23%}.r132-review-table th:nth-child(3){width:64px}.r132-review-table th:nth-child(4){width:110px}.r132-review-table th:nth-child(5){width:34%}.r132-review-table th:nth-child(6){width:130px}.r132-review-table th:last-child{width:110px}
-.r132-review-table td{vertical-align:top;padding:12px 10px;border-bottom:1px solid #dce5e6}
-.r132-review-table .r119-binding{margin-top:9px;padding-top:8px;border-top:1px dashed #dce5e6;display:flex;flex-wrap:wrap;gap:5px}
-.r132-review-table .r119-binding input{flex:1 1 180px;min-width:140px}.r132-review-table .r119-binding small{flex-basis:100%}
-.r132-destinations small,.r132-peer small{display:block;color:#566772}.r132-peer+.r132-peer{margin-top:8px;padding-top:8px;border-top:1px solid #e8eeee}
+.r119-connections:has(.r146-table-box){display:flex;flex-direction:column;height:100%;min-height:325px}
+.r119-connections>*{flex-shrink:0}
+.r119-connections .r146-table-tools{gap:7px;align-items:center}
+.r146-table-tools label{display:inline-flex;align-items:center;gap:5px;font-size:13px;white-space:nowrap}
+.r146-table-tools :is(input[type=checkbox],label){cursor:pointer}
+.r146-table-tools #a-unbound{min-width:0;width:16px;height:16px;flex:0 0 16px;margin:0}
+.r146-table-tools #a-filter{flex:1 1 190px;min-width:175px;max-width:360px;font-size:13px}
+.r146-table-tools #a-instance-filter{max-width:min(220px,70vw);font-size:13px}
+.r146-table-tools .r69-menu{margin-left:auto}
+.r146-table-tools .r69-menu summary{border:1px solid #ccd7df}
+.r119-connections .r146-context{
+ display:flex;align-items:center;white-space:nowrap;gap:7px;flex-wrap:nowrap;
+ padding:4px 9px;margin:4px 0 8px;min-height:43px;height:43px;overflow:auto;scrollbar-width:thin;
+ background:#f5f8fb;border-color:#dce5eb;color:#435c73;font-size:13px
+}
+.r119-connections .r146-context>*{flex:0 0 auto}
+.r119-connections .r146-context button{min-height:29px;font-size:12px;padding:4px 8px}
+.r119-connections .r146-context strong{color:#006e66;margin-left:4px}
+.r119-connections .r146-context:has(strong){background:#eaf6f3;border-color:#b9dfd4}
+.r146-context .r146-hint{margin-left:auto;color:#597184;font-size:12px}
+.r146-context .r146-hidden-count{color:#8d4900}
+.r146-context .r146-filter-chip{color:#005f59;background:#e1f3ef;max-width:42ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.r119-connections .r146-context>span.r146-row-count:first-child{flex:0 0 auto;min-width:0}
+.r119-connections .r146-table-box{flex:1 1 auto;min-height:164px;overflow:auto;scrollbar-gutter:stable;border:1px solid #d6e0e8;border-radius:7px}
+.r119-connections .r132-review-table{width:100%;min-width:876px;table-layout:fixed;border-collapse:separate;border-spacing:0}
+.r119-connections .r132-review-table :is(th,td){line-height:1.4;white-space:normal;overflow-wrap:anywhere}
+.r119-connections .r132-review-table th{height:39px;letter-spacing:0;color:#40576c;font-weight:600;background:#eef3f7}
+.r119-connections .r132-review-table thead th:is(:first-child,:nth-child(2)){background:#eef3f7}
+.r119-connections .r132-review-table :is(th,td):first-child{width:40px;text-align:center}
+.r119-connections .r132-review-table :is(th,td):nth-child(2){left:40px;min-width:0;width:20%;resize:none;overflow:visible}
+.r119-connections .r132-review-table th:nth-child(3){width:76px}
+.r119-connections .r132-review-table th:nth-child(4){width:66px}
+.r119-connections .r132-review-table td:nth-child(4){min-width:0}
+.r119-connections .r132-review-table th:nth-child(5){width:23%}
+.r119-connections .r132-review-table th:nth-child(7){width:99px}
+.r119-connections .r132-review-table th:last-child{width:77px}
+.r119-connections .r132-review-table tr:has(input[type=checkbox]:checked)>td{background:#eaf6f3}
+.r119-connections .r132-review-table tr:hover td{background:#f1f7f9}
+.r119-connections .r132-review-table tr:focus-within td{background:#f1f8f7}
+.r132-review-table input[type=checkbox]{display:block;margin:0 auto;width:17px;height:17px;cursor:pointer;accent-color:#006e66}
+.r132-review-table .r132-endpoint{display:flex;align-items:baseline;flex-wrap:wrap;gap:1px 5px;padding:3px 0}
+.r132-review-table .r132-endpoint>*{min-width:0;max-width:100%}
+.r132-review-table .r132-group{font-size:12px}
+.r132-review-table .r132-group::before{content:'/ ';font:inherit;color:#758c9f}
+.r132-review-table .r132-endpoint strong{flex-basis:100%;font-size:14px;line-height:1.4}
+.r132-review-table .a-badge{font-size:11px;padding:3px 5px}
+.r132-review-table .a-pin-problem{min-width:0;white-space:normal;overflow-wrap:anywhere}
+.r132-review-table .r119-binding{display:grid;grid-template-columns:minmax(66px,30%) minmax(0,1fr);gap:3px;align-items:center}
+.r132-review-table .r119-binding select.r118-binding-mode{margin:0;min-width:0;width:100%;background:#f6f9fa}
+.r132-review-table .r119-binding input.a-expr{min-width:0;width:100%;font:13px/1.5 ui-monospace,Consolas,monospace}
+.r132-review-table .r119-binding input.a-expr:focus{border-color:#007970;outline:2px solid #78beb4;outline-offset:0}
+.r132-review-table input[aria-invalid=true]{border-color:#a63023}
+.r132-destinations small,.r132-peer small{display:block;color:#566772}
+.r132-peer+.r132-peer{margin-top:6px;padding-top:6px;border-top:1px solid #e8eeee}
 .r132-peer code{display:block;white-space:pre-wrap;overflow-wrap:anywhere}
+.r132-destinations .r146-external{font-weight:600;color:#8d4900}
+.r146-fanout summary{cursor:pointer;padding:3px 0;color:#006e66;font-weight:600}
+@media(max-width:720px){
+ .r119-connections .r132-review-table :is(th,td):nth-child(2){position:static}
+ .r119-connections .r146-table-tools .r69-menu{margin-left:0}
+}
+
 .r132-net-navigation{display:flex;align-items:center;flex-wrap:wrap;gap:5px}.r132-net-navigation small{max-width:350px;overflow-wrap:anywhere}.r132-net-navigation button{min-height:30px;white-space:nowrap}
 .r132-endpoint-list{display:grid;gap:7px;max-height:60vh;overflow:auto}.r132-endpoint-list button{text-align:left;padding:12px;background:#f7faf9;border:1px solid #ccd9d6;border-radius:6px}.r132-endpoint-list small{display:block;margin-top:6px}
 .wb-canvas .r132-located{outline:3px solid #dc870b!important;outline-offset:5px;background:#fff1b9!important;z-index:15!important;box-shadow:0 0 0 9px #fff7dcbb!important}

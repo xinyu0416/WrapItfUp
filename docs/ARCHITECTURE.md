@@ -38,6 +38,14 @@ The directory convention follows WaveASecond. A React/Vite conversion is unneces
 | `shortcut-routing.js`, history and workspace modules | Command routing, history and workspace behavior |
 | `*.css` | Ordered style layers; original style IDs remain in the shell |
 
+## Large designs in r149 / 大型設計
+
+- `group-diagram.js` and `group-diagram-ui.js` collect connections by group or instance. Group membership is optional. A summary edge can include nets flowing in opposite directions.
+- `pair-wiring.js` projects the shared endpoint index onto two owners. `pair-wiring-ui.js` sends edits to the project host. Reversing the selected owners must preserve each net's electrical direction.
+- `assembly-ui.js` renders only the current table window and an active edit. Filtering and bulk selection use the complete row model. `workspace-ui.js` shares commands and status across Top views.
+- `practice-project.js` builds the first connection exercise. The compressed synthetic 14-lane workbook is embedded in `assembly-ui.js`. The large-project regression reads this same fixture and checks connectivity and exported RTL after save and reload.
+- `rtl-rename-refs.js` and `rtl-module-rename.js` handle source references during module rename. Unsupported source edits retain their restrictions.
+
 ## Version and schema policy
 
 - Product/repository/artifact prefix: **WrapItfUp**. npm identifier: `wrapitfup`.

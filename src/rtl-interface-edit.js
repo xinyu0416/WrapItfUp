@@ -62,7 +62,7 @@ function status(p,m,physical){
 }
 function patch(p,old,next,physical,mayInstantiate){
  const info=inspect(p,old,physical),{source,clean,headerEnd}=info;
- if(old.name!==next.name)error('RTL 模組名稱同時影響其他來源的 instantiation，請使用「更新 RTL」改名');
+ if(old.name!==next.name)error('請先單獨修改模組名稱，再編輯接腳或參數');
  if(params(old)!==params(next))error('RTL 參數定義需連同內部使用位置核對，請使用「更新 RTL」修改參數');
  const byId=new Map(next.ports.map(p=>[p.id,p])),oldByName=new Map(old.ports.map(p=>[p.name,p]));
  const added=next.ports.filter(n=>!old.ports.some(p=>p.id===n.id));

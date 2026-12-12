@@ -43,11 +43,11 @@ function metrics(pts,net,used=[]){let length=0,overlapCost=0;for(const s of segs
 function contextFor(scene){
  const blocks=scene.placed.map(p=>({id:p.instance.id,x:p.x,y:p.y,w:p.width,h:p.height}));
  const pads=Object.values(scene.points).map(p=>({id:p.key,x:p.x,y:p.y,instance:p.instance,side:p.side}));
- return {blocks,moats:blocks.map(o=>inflate(o,MOAT)),pads,top:{left:scene.topBoundary.left,right:scene.topBoundary.right,top:scene.topBoundary.headerBottom??66,bottom:scene.topBoundary.bottom??scene.canvasBounds.height-18}};
+ return {blocks,moats:blocks.map(o=>inflate(o,MOAT)),pads,topPads:pads.filter(p=>!p.instance),top:{left:scene.topBoundary.left,right:scene.topBoundary.right,top:scene.topBoundary.headerBottom??66,bottom:scene.topBoundary.bottom??scene.canvasBounds.height-18}};
 }
 const expired=()=>Number.isFinite(root.WIURoutingDeadline)&&Date.now()>=root.WIURoutingDeadline;
 function valid(pts,edge,scene,ctx){
- const {blocks,moats,pads,top}=ctx;const src=scene.points[edge.source],dst=scene.points[edge.target];
+ const {blocks,moats,top}=ctx,pads=ctx.topPads||ctx.pads;const src=scene.points[edge.source],dst=scene.points[edge.target];
  if(!pts||pts.length<2||!src||!dst||!same(pts[0],src)||!same(pts.at(-1),dst))return false;
  if(pts.some((p,i)=>i&&(!ortho(pts[i-1],p)||same(pts[i-1],p))))return false;
  for(const [p,q] of [[src,pts[1]],[dst,pts.at(-2)]]){const [dx,dy]=IL.vector(p.side);if(dx&&(!eq(q.y,p.y)||(q.x-p.x)*dx+EPS<MOAT)||dy&&(!eq(q.x,p.x)||(q.y-p.y)*dy+EPS<MOAT))return false;}

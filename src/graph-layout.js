@@ -111,5 +111,13 @@ function arrange(project){
  const d=root.WIUWorkbook.makeDiagram(project,'top');project.workbook.topPortY={};
  for(const side of ['left','right']){d.signals[side]=arrangeTopSignals(d.signals[side],ys,d.groups[side]);let y=100;for(const sig of d.signals[side]){if(!String(sig.name||'').trim())continue;y=Math.max(y+42,ys.get(sig.name)??110);project.workbook.topPortY[sig.id]=y;}}project.workbook.diagrams.top=d;
 }
-const api={ports,layout,move,topPorts,moveTop,arrange,arrangeTopSignals};root.WIUGraphLayout=api;if(typeof module==='object')module.exports=api;
+// Explicit spacing preview: scale the shared positions, preserve dimensions
+// and locked blocks. Callers own the transaction and routing snapshot.
+function expandPositions(project,scene,factor){
+ if(!Number.isFinite(factor)||factor<=1)throw Error('間距倍率必須大於 1');
+ const locked=new Set(project.workbook.layoutLocks||[]),left=scene.topBoundary.left,top=scene.topBoundary.headerBottom;
+ project.workbook.graphPositions||={};
+ for(const b of scene.placed)project.workbook.graphPositions[b.instance.id]=locked.has(b.instance.id)?{x:b.x,y:b.y}:{x:Math.round(left+(b.x-left)*factor),y:Math.round(top+(b.y-top)*factor)};
+}
+const api={ports,layout,move,topPorts,moveTop,arrange,arrangeTopSignals,expandPositions};root.WIUGraphLayout=api;if(typeof module==='object')module.exports=api;
 })(globalThis);

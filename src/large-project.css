@@ -1,0 +1,25 @@
+
+ .r119-connections .r146-table-box{overflow-anchor:none;overscroll-behavior:contain}
+ .r119-connections .r132-review-table .wiu-pad>td{padding:0!important;font-size:0!important;line-height:0!important;border:0!important;position:static!important;background:none!important;min-height:0!important;pointer-events:none}
+ .r119-connections .r132-review-table thead{position:sticky;top:0;z-index:5}
+ .r119-connections .r132-review-table td{scroll-margin-top:44px}
+ .r132-review-table .r119-binding{position:relative}
+ .r132-review-table .r119-binding input.a-expr:focus{position:relative;width:clamp(240px,29vw,540px);justify-self:end;z-index:5;background:white;color:#0e3048}
+ .r132-review-table .r119-binding:has(input.a-expr:focus){z-index:6}
+ .r119-connections .r132-review-table .r132-instance{font-weight:600}
+ .r119-connections .r132-review-table .r132-endpoint strong{user-select:text}
+ .r119-connections .r132-review-table tr:not(.wiu-pad) td:nth-child(2){border-left:2px solid transparent}
+ .r119-connections .r132-review-table tr:focus-within td:nth-child(2){border-left-color:#00766d}
+ body.wb-active:has(>.r118-issue-queue:not([hidden])):not(.wiu-view-focus)>.a-shell,body.wb-active:has(>.r118-issue-queue:not([hidden])):not(.wiu-view-focus)>.app{right:var(--review-width)!important;width:auto!important}
+ body.wb-active{--review-width:clamp(298px,25vw,372px)}
+ body.wb-active>.r118-issue-queue:not([hidden]){top:var(--r116-top,54px)!important;right:0;bottom:0;max-height:none;width:var(--review-width);border-radius:0;box-shadow:none;border:0;border-left:1px solid #ccdae2;padding:14px;background:#f8fbfc}
+ body.wb-active>.r118-issue-queue .wiu-issue-list{flex:1;border:1px solid #d8e1e7;border-radius:6px;background:white}
+ body.wb-active>.r118-issue-queue .wiu-issue-list .wiu-issue{font-size:12px;line-height:1.5}
+ @media(max-width:1470px) and (min-width:851px){
+   body.wb-active:has(>.r118-issue-queue:not([hidden]))>.wb-rail{display:none!important}
+   body.wb-active:has(>.r118-issue-queue:not([hidden]))>.a-shell,body.wb-active:has(>.r118-issue-queue:not([hidden]))>.app{left:0!important}
+ }
+ @media(max-width:850px){
+   body.wb-active>.r118-issue-queue:not([hidden]){top:auto!important;bottom:0!important;max-height:38dvh;width:100%;border-top:1px solid #b0c8cf;box-shadow:0 -4px 20px #15303d10}
+   body.wb-active:has(>.r118-issue-queue:not([hidden])):not(.wiu-view-focus)>.a-shell,body.wb-active:has(>.r118-issue-queue:not([hidden])):not(.wiu-view-focus)>.app{bottom:38dvh!important;right:0!important}
+ }

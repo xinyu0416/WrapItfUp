@@ -219,7 +219,7 @@
       if(n.kind==='ref'||n.kind==='select') {
         const net=netMap.get(n.name);if(!net) {
           if(n.kind==='ref'&&Object.prototype.hasOwnProperty.call(context,n.name))return Object.assign({width:32,signed:true},context[PARAM_TYPES]&&context[PARAM_TYPES][n.name],{refs:[],lvalue:false,ast:n});
-          throw Error('Unknown net '+n.name);
+          throw Error('找不到線名 '+n.name);
         }
         const r=parseRange(net.range,context);let low=r.low,high=r.high,width=r.width;
         if(n.kind==='select') {
@@ -303,14 +303,14 @@
     for(const i of instances) {if(symbolNames.has(i.name))err('SYMBOL_COLLISION','Instance and net share name '+i.name,ref('instance',i.id));symbolNames.add(i.name);}
     for(const t of tp)if(symbolNames.has(t.name))err('SYMBOL_COLLISION','Parameter and net/instance share name '+t.name,ref('top',p.top));
     const cases=new Map(),ranges=new Map(),drivers=new Map(),sinks=new Map();
-    const addUse=(table,r,owner,bidir)=>{if(!table.has(r.name))table.set(r.name,[]);table.get(r.name).push({low:r.low,high:r.high,owner,bidir:!!bidir});};
+    const addUse=(table,r,owner,bidir,endpoint)=>{if(!table.has(r.name))table.set(r.name,[]);table.get(r.name).push({low:r.low,high:r.high,owner,endpoint,bidir:!!bidir});};
     for(const n of nets) {
       const nr=ref('net',n.id), lower=str(n.name).toLowerCase();
       if(cases.has(lower)&&cases.get(lower)!==n.name)targetIssue('org','ORG_CASE_COLLISION','gen_top rejects net names differing only in case: '+cases.get(lower)+' / '+n.name,nr);cases.set(lower,n.name);
       if(!['wire','input','output','inout'].includes(n.direction))err('NET_DIRECTION','Invalid direction for '+n.name,nr);
       if(!singleLine(n.comment)||!singleLine(n.group))err('COMMENT_NEWLINE','Comments and groups must be one line',nr);
       if(n.signed)targetIssue('org','ORG_SIGNED','Signed net '+n.name+' has no verified signed declaration directive; direct Verilog is supported',nr);
-      try {const r=parseRange(n.range,topContext);ranges.set(n.name,r);if(n.direction==='input'||n.direction==='inout')addUse(drivers,{name:n.name,low:r.low,high:r.high},'top.'+n.name,n.direction==='inout');if(n.direction==='output')addUse(sinks,{name:n.name,low:r.low,high:r.high},'top.'+n.name);}catch(e){err('NET_RANGE',n.name+': '+e.message,{...nr,field:'range'});}
+      try {const r=parseRange(n.range,topContext);ranges.set(n.name,r);if(n.direction==='input'||n.direction==='inout')addUse(drivers,{name:n.name,low:r.low,high:r.high},'top.'+n.name,n.direction==='inout',nr);if(n.direction==='output')addUse(sinks,{name:n.name,low:r.low,high:r.high},'top.'+n.name);}catch(e){err('NET_RANGE',n.name+': '+e.message,{...nr,field:'range'});}
     }
     for(const m of modules) {
       const used=instances.some(i=>i.module===m.name),moduleIssue=used?err:warn;
@@ -345,7 +345,7 @@
       }
       for(const port of arr(mod.ports)) {
         const c=bindingMap.get(inst.id+'\u0000'+port.name),owner=inst.name+'.'+port.name;
-        if(!c){err('UNCONFIGURED_PIN','Set a connection or explicit open for '+owner,{...ir,port:port.name});continue;}
+        if(!c){err('UNCONFIGURED_PIN',owner+' 尚未接線, 請指定訊號或明確設為 NC',{...ir,port:port.name});continue;}
         const cr=ref('connection',c.id);
         if(c.orgDirection && c.orgDirection!==({input:'i',output:'o',inout:'io'}[port.direction]))err('DIRECTION_CONSTRAINT','Stored gen_top direction does not match '+owner+' ('+port.direction+')',cr);
         if(str(c.expr).trim()==='') {if(port.direction==='input'||port.direction==='inout')warn('OPEN_INPUT',owner+' is intentionally open; verify the floating input is intended',cr);continue;}
@@ -353,10 +353,10 @@
         try {
           const info=expressionInfo(str(c.expr).trim(),netMap,topContext);
           if(info.width!==pr.width)err('WIDTH_MISMATCH',owner+'：目前 '+c.expr+' 為 '+info.width+' bits；預期 '+pr.width+' bits（'+(port.range||'scalar')+'）',cr);
-          if(info.unsized)warn('UNSIZED_CONSTANT',owner+' uses a 32-bit unsized literal; use an explicit width',cr);
+          if(info.unsized)warn('UNSIZED_CONSTANT',owner+' 使用未標寬度的 32-bit 常數, 請明確指定位寬',cr);
           if(port.direction==='output'||port.direction==='inout') {
             if(!info.lvalue)err('OUTPUT_LVALUE',owner+' must drive a net, slice, or net concatenation',cr);
-            else info.refs.forEach(r=>addUse(drivers,r,owner,port.direction==='inout'));
+            else info.refs.forEach(r=>addUse(drivers,r,owner,port.direction==='inout',cr));
           }
           if(port.direction==='input'||port.direction==='inout')info.refs.forEach(r=>addUse(sinks,r,owner,port.direction==='inout'));
         }catch(e){err('CONNECTION_EXPRESSION',owner+': '+e.message,cr);}
@@ -370,7 +370,7 @@
         const lhs=expressionInfo(str(a.target),netMap,topContext),rhs=expressionInfo(str(a.expr),netMap,topContext);
         assignmentDeps.push({id:a.id,lhs:lhs.refs,rhs:rhs.refs});
         if(!lhs.lvalue)err('ASSIGN_TARGET','Assignment target must be a net, slice, or net concatenation',ar);
-        else lhs.refs.forEach(r=>addUse(drivers,r,owner));
+        else lhs.refs.forEach(r=>addUse(drivers,r,owner,false,ar));
         rhs.refs.forEach(r=>addUse(sinks,r,owner));
         if(lhs.width!==rhs.width)err('ASSIGN_WIDTH',owner+' is '+lhs.width+' bits; expression is '+rhs.width+' bits',ar);
       }catch(e){err('ASSIGN_EXPRESSION',owner+': '+e.message,ar);}
@@ -387,8 +387,8 @@
     for(const n of nets) {
       const ds=drivers.get(n.name)||[],ss=sinks.get(n.name)||[],nr=ref('net',n.id);
       for(let a=0;a<ds.length;a++)for(let b=a+1;b<ds.length;b++)if(Math.max(ds[a].low,ds[b].low)<=Math.min(ds[a].high,ds[b].high)) {
-        const msg=n.name+'['+Math.min(ds[a].high,ds[b].high)+':'+Math.max(ds[a].low,ds[b].low)+'] driven by '+ds[a].owner+' and '+ds[b].owner;
-        if(ds[a].bidir||ds[b].bidir)warn('BIDIRECTIONAL_DRIVERS',msg+'; verify tri-state control',nr);else err('MULTIPLE_DRIVERS',msg,nr);
+        const msg=n.name+'['+Math.min(ds[a].high,ds[b].high)+':'+Math.max(ds[a].low,ds[b].low)+'] 的驅動端為 '+ds[a].owner+' 與 '+ds[b].owner;
+        if(ds[a].bidir||ds[b].bidir)warn('BIDIRECTIONAL_DRIVERS',msg+'。請確認雙向接腳的三態控制, 避免兩端同時驅動。',nr);else err('MULTIPLE_DRIVERS',msg,{...nr,drivers:[ds[a],ds[b]].map(d=>({...d.endpoint,owner:d.owner}))});
       }
       for(const s of ss) {
         const intervals=ds.filter(d=>d.owner!==s.owner||!d.bidir).map(d=>[Math.max(s.low,d.low),Math.min(s.high,d.high)]).filter(x=>x[0]<=x[1]).sort((a,b)=>a[0]-b[0]);
@@ -435,12 +435,18 @@
     let header='module '+p.top;
     if(parameters.length&&!org)header+=' #(\n'+parameters.map(x=>'  parameter '+(x.type?'integer ':'')+x.name+' = '+x.value).join(',\n')+'\n)';
     header+=' (';
-    const connections=arr(p.connections),moduleMap=new Map(arr(p.modules).map(m=>[m.name,m]));
+    const byOwner=new Map();
+    for(const binding of arr(p.connections)){
+      let ports=byOwner.get(binding.instance);
+      if(!ports)byOwner.set(binding.instance,ports=new Map());
+      if(!ports.has(binding.port))ports.set(binding.port,binding);
+    }
+    const moduleMap=new Map(arr(p.modules).map(m=>[m.name,m]));
     const instances=arr(p.instances).map(inst=> {
       const mod=moduleMap.get(inst.module),params=Object.entries(inst.parameters||{});let result=inst.module;
       if(params.length)result+=' #(\n'+params.map(([name,value])=>'  .'+name+'('+value+')').join(',\n')+'\n)';
       result+=' '+inst.name+' (\n';
-      result+=arr(mod&&mod.ports).map(port=>{const c=connections.find(x=>x.instance===inst.id&&x.port===port.name);return '  .'+port.name+'('+str(c&&c.expr)+')';}).join(',\n');
+      result+=arr(mod&&mod.ports).map(port=>{const c=byOwner.get(inst.id)?.get(port.name);return '  .'+port.name+'('+str(c&&c.expr)+')';}).join(',\n');
       return result+'\n);';
     }).join('\n\n');
     const locals=allParameters.filter(x=>x.local).map(x=>'localparam '+(x.type?'integer ':'')+x.name+' = '+x.value+';');

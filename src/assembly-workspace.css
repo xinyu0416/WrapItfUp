@@ -1399,12 +1399,39 @@ body.r82-fullscreen .a-switch,body.r82-fullscreen .r69-stagebar,body.r82-fullscr
 /* r86: click a real wire stroke to inspect its logical net; no project mutation. */
 .wb-canvas>svg g[data-wire-net] .r86-wire-hit{pointer-events:stroke!important;cursor:pointer;stroke:transparent!important;stroke-width:16!important;fill:none!important}
 .wb-canvas>svg g[data-wire-net] .r86-wire-hit:focus-visible{stroke:rgba(0,102,153,.23)!important;outline:none}
-.wb-canvas.r86-net-focus g[data-wire-net]{opacity:.09;transition:opacity .11s}
+/* Screen-space minimums only. The transparent hit region and exported
+   drawing continue using their original geometry. */
+.wb-canvas.r82-scene{
+  --wire-min:calc(1.45px * var(--r128-edit-scale,1));
+  --label-min:calc(10.5px * var(--r128-edit-scale,1));
+}
+.wb-canvas.r82-scene g[data-wire-net] > polyline:not(.r86-wire-hit){
+  stroke-width:clamp(1.5px,var(--wire-min),12px);stroke-linecap:round;
+}
+.wb-canvas.r82-scene g[data-wire-net] > polyline[stroke-width="1.7"]{
+  stroke-width:clamp(2px,calc(1.85px * var(--r128-edit-scale,1)),15px);
+}
+.wb-canvas.r82-scene ellipse[data-net-label]{
+  rx:clamp(3.8px,calc(2.55px * var(--r128-edit-scale,1)),9px);
+  ry:clamp(3.8px,calc(2.55px * var(--r128-edit-scale,1)),9px);
+}
+.wb-canvas.r82-scene text[data-ink-size="11"]{font-size:clamp(11px,var(--label-min),15px)!important}
+.wb-canvas.r82-scene text[data-ink-size="12"]{font-size:clamp(12px,var(--label-min),16px)!important}
+/* Keep live text clear even when a sub-pixel white border would touch
+   a highlighted trace. Label hit targets still use their measured boxes. */
+.wb-canvas.r82-scene rect[data-net-label]:not([data-branch-label]){fill:none;stroke:none;pointer-events:none}
+.wb-canvas.r82-scene text[data-net-label]:not([data-branch-label]){font-weight:600!important}
+.wb-canvas.r82-scene text[data-net-label][data-ink-size="11"]{font-size:clamp(11px,var(--label-min),15.5px)!important}
+.wb-canvas.r82-scene.is-routing .wire-preview{
+  stroke-width:clamp(1.4px,var(--wire-min),12px);
+  stroke-dasharray:calc(6px * var(--r128-edit-scale,1)) calc(4px * var(--r128-edit-scale,1));opacity:.78;
+}
+.wb-canvas.r86-net-focus g[data-wire-net]{opacity:.4;transition:opacity .11s}
 .wb-canvas.r86-net-focus g[data-wire-net].r86-net-chosen{opacity:1}
-.wb-canvas.r86-net-focus g[data-wire-net].r86-net-chosen polyline:not(.r86-wire-hit){stroke-width:2.9px}
-.wb-canvas.r86-net-focus [data-net-label]{opacity:.16}
+.wb-canvas.r86-net-focus g[data-wire-net].r86-net-chosen polyline:not(.r86-wire-hit){stroke-width:clamp(2.9px,calc(2.75px * var(--r128-edit-scale,1)),20px)}
+.wb-canvas.r86-net-focus [data-net-label]{opacity:.5}
 .wb-canvas.r86-net-focus [data-net-label].r86-net-chosen{opacity:1}
-.wb-canvas.r86-net-focus .r82-wire-label{opacity:.14}
+.wb-canvas.r86-net-focus .r82-wire-label{opacity:.5}
 .wb-canvas.r86-net-focus .r82-wire-label.r86-net-chosen{opacity:1;box-shadow:0 0 0 2px #a4cee0}
 .r86-net-status{display:flex;align-items:center;gap:10px;padding:7px 11px;border-bottom:1px solid #d6e5eb;background:#f1f6f8;color:#254659;font:12px/1.45 "Segoe UI","Microsoft JhengHei",sans-serif}
 .r86-net-status[hidden]{display:none!important}

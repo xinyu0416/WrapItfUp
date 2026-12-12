@@ -65,12 +65,19 @@
   }
   function wiringReview(project,config,mode){
     const r=validate(project,config);assertValid(r);const p=r.project;
+    const byOwner=new Map();
+    for(const binding of arr(p.connections)){
+      let ports=byOwner.get(binding.instance);
+      if(!ports)byOwner.set(binding.instance,ports=new Map());
+      if(!ports.has(binding.port))ports.set(binding.port,binding);
+    }
+    const wireMap=new Map(arr(p.nets).map(n=>[n.name,n]));
     const bindings=arr(p.instances).flatMap(instance=>{
       const module=arr(p.modules).find(m=>m.name===instance.module);
       return arr(module&&module.ports).map(port=>{
-        const binding=arr(p.connections).find(c=>c.instance===instance.id&&c.port===port.name),expr=binding?str(binding.expr):null;
+        const binding=byOwner.get(instance.id)?.get(port.name),expr=binding?str(binding.expr):null;
         let kind=expr===null?'UNCONFIGURED':!expr.trim()?'OPEN':'CONNECTED';
-        if(expr&&port.direction==='input'&&C.expressionInfo(expr,p.nets||[],r.context).refs.length===0)kind='CONSTANT INPUT';
+        if(expr&&port.direction==='input'&&C.expressionInfo(expr,wireMap,r.context).refs.length===0)kind='CONSTANT INPUT';
         return {instance:instance.name,module:instance.module,port:port.name,direction:port.direction,expr,kind};
       });
     });

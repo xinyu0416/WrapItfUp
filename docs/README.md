@@ -1,5 +1,7 @@
 # WrapItfUp documentation
 
+- [Public r149 · Large project workflow and reverse signal checks](VERIFICATION-r149.md)
+- [Public r140 · Clock controls and inline editing](VERIFICATION-r140.md)
 - [Public r139 Clock state contrast](VERIFICATION-r139.md)
 - [Public r138 block editing and direct Clock controls](VERIFICATION-r138.md)
 - [Public r136 wire editing and delivery verification](VERIFICATION-r136.md)

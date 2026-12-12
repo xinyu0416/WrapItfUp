@@ -53,13 +53,17 @@ test('completed routing removes the notice while in-progress and paused work hav
 });
 
 test('the Top graph folds routine status into Project while leaving unsaved input or a failed draft visible',()=>{
- const p=example(),state={draftStatus:'saved'},ctx={project:p,window:{WIUProjectHost:{saveState:()=>state}},
+ const p=example(),state={draftStatus:'saved',draftAt:'12:30'},ctx={project:p,window:{},saveState:()=>state,
    tab:'graph',currentView:'assembly',activeModule:'top',railOpen:true,issues:()=>[],outputTarget:()=>({kind:'graph',name:p.top}),
-   sessionKind:'user',VERSION:'r134',esc:String,headerName:()=>p.top,saveStatusText:()=>'草稿狀態',recentDownload:null};
+   sessionKind:'user',VERSION:require('../src/release').label,headerName:()=>p.top,historyState:()=>({}),UI:require('../src/workspace-ui')};
+ vm.runInNewContext(fs.readFileSync(require.resolve('../src/assembly-workflow-ui'),'utf8'),ctx.window);
  vm.createContext(ctx);
- vm.runInContext(fragment('  function globalHeader(){','  // The net focus')+'this.header=globalHeader;',ctx);
- let header=ctx.header();assert.doesNotMatch(header,/r121-context-strip/);assert.match(header,/recent-download/);assert.match(header,/r118-save-status/);
+ vm.runInContext(fragment('  function saveStatusText(','  function refreshSaveStatus(')+fragment('  const workspaceDesign=','  // The net focus')+'this.header=globalHeader;',ctx);
+ let header=ctx.header();assert.doesNotMatch(header,/r121-context-strip/);assert.match(header,/recent-download/);assert.match(header,/r118-save-status[^>]*>草稿已暫存/);
+ assert.match(header,/role="status" hidden>/);assert.match(header,/data-action="rail-toggle"/);assert.match(header,/0 錯誤 · 0 待接 · 0 提醒/);
  state.draftStatus='failed';header=ctx.header();assert.match(header,/role="status" >草稿暫存失敗/);
  state.draftStatus='saved';state.pendingEdit={label:'Net'};assert.match(ctx.header(),/role="status" >欄位待套用/);
- ctx.tab='check';assert.match(ctx.header(),/r121-context-strip/);
+ ctx.tab='check';ctx.issues=()=>[{code:'UNCONFIGURED_PIN'},{severity:'warning'},{code:'MULTIPLE_DRIVERS'}];
+ header=ctx.header();assert.match(header,/data-action="stage-design"/);assert.doesNotMatch(header,/data-action="rail-toggle"/);
+ assert.match(header,/1 錯誤 · 1 待接 · 1 提醒/);assert.match(header,/role="status" >欄位待套用/);
 });

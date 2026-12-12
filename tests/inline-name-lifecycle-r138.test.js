@@ -15,7 +15,7 @@ function harness(){
   moveExcelSignalEditor(){throw Error('legacy navigation must not handle canvas drafts');},excelFieldInfo:()=>true,
  });
  const controller=section('function handleCanvasFieldKey(e){','function commitCanvasField');
- vm.runInContext(section('function closeCanvasEditor(','function canvasWidthPlan')+section('function applyCanvasEditor(){','// Capture draft input')+section('function inlineCanvasRef(','document.addEventListener(\'focusin\'')+controller,env);
+ vm.runInContext(section('function canvasEditScope()','function discardCanvasEditView')+section('function closeCanvasEditor(','function canvasWidthPlan')+section('function applyCanvasEditor(){','// Capture draft input')+section('function inlineCanvasRef(','document.addEventListener(\'focusin\'')+controller,env);
  // Execute the actual competing registrations in their source order. This catches
  // the original bug: legacy Escape blurs and commits before cancellation runs.
  const dedicated="window.addEventListener('keydown',handleCanvasFieldKey,true);";
@@ -34,6 +34,13 @@ test('Escape cancels a right-side name before blur and cannot commit on the next
 });
 test('Enter and Tab commit once before navigation; later blur cannot duplicate the rename',()=>{
  for(const key of ['Enter','Tab']){const h=harness();h.draft();h.key(key);h.input.blur();assert.deepEqual(h.calls.commits,[{id:'p',value:'right_port_visible'}]);assert.equal(h.calls.next.length,1);assert.equal(h.env.canvasEdit,null);}
+});
+test('switching modules cancels a stale name edit before commit or navigation',()=>{
+ const h=harness();h.draft();
+ h.env.window.WIUProjectHost={sheetIdentity:()=>({project:'p',module:'other'})};
+ h.key('Enter');h.input.blur();
+ assert.equal(h.input.value,'data');assert.equal(h.env.canvasEdit,null);
+ assert.equal(h.calls.commits.length,0);assert.equal(h.calls.next.length,0);
 });
 test('Enter follows the same field down rows while Tab follows the next column, with Shift reversing both',()=>{
  const cases=[
