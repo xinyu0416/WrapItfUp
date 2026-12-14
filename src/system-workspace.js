@@ -275,6 +275,17 @@ function create(host){
  const targetMenu=()=>picker(data.rows.map(r=>`<option value="${esc(r.id)}" ${r.id===state.id?'selected':''}>${esc(r.name)}</option>`).join(''),'target','選擇實例');
  const visible=()=>selected().edges.filter(l=>state.layers.includes(l.layer));
  function tree(){
+   const editable=host.editableHierarchy?.();
+   if(editable){
+     const H=root.WIUHierarchy,p=editable.project;
+     const render=(scope,path)=>'<ul>'+scope.instances.map(i=>{
+       const next=path.concat(i.id),m=H.definition(p,i),body=m&&H.body(p,m.id);
+       const text=esc(i.name)+' · '+esc(i.module);
+       if(!body)return '<li><code>'+text+'</code> <small>'+(m&&H.external(m)?'外部 RTL':'黑盒')+'</small></li>';
+       return '<li><details open><summary>'+text+'</summary><button data-action="h-path" data-path="'+esc(JSON.stringify(next))+'">進入內部</button>'+render(body,next)+'</details></li>';
+     }).join('')+'</ul>';
+     return '<div class="sy-tree"><h3>'+esc(data.project.top)+'</h3><p>目前工作簿中已建立的子圖。每一條路徑共用對應的模組定義。</p>'+render(data.project,editable.path)+'</div>';
+   }
    const scan=data.scan||=root.WIUSystemHierarchy.scan(data.project);
    const moduleLink=t=>{const m=data.project.modules.find(d=>d.name===t.module);return m?btn('module',m.id,t.module,false,'sy-code'):'<span>'+esc(t.module)+'</span>'};
    const leaf=(t,path)=>`<li data-rtl-node="${esc(path)}"><code>${esc(t.name)}</code> ${moduleLink(t)} ${t.status?`<small>${esc(t.status)}</small>`:''}</li>`;

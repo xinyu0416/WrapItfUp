@@ -397,7 +397,7 @@ function applyDiagram(project,id,raw,parsed){
 function stable(value){if(Array.isArray(value))return '['+value.map(stable).join(',')+']';if(value&&typeof value==='object')return '{'+Object.keys(value).sort().map(k=>JSON.stringify(k)+':'+stable(value[k])).join(',')+'}';return JSON.stringify(value);}
 function crc(text){let c=0xffffffff;for(const b of new TextEncoder().encode(text)){c^=b;for(let n=0;n<8;n++)c=(c>>>1)^((c&1)?0xedb88320:0);}return ((c^0xffffffff)>>>0).toString(16).padStart(8,'0');}
 function envelope(project,workspace={},kind='user'){
- const p=normalize(project),body={format:'WrapItfUp',schemaVersion:1,appVersion:String((root.WIURelease||(typeof require==='function'?require('./release'):null)).number),scope:'project',origin:kind==='practice'?'practice':'user',project:p,workspace:clone(workspace)};
+ const p=normalize(project),body={format:'WrapItfUp',schemaVersion:p.hierarchy?2:1,appVersion:String((root.WIURelease||(typeof require==='function'?require('./release'):null)).number),scope:'project',origin:kind==='practice'?'practice':'user',project:p,workspace:clone(workspace)};
  return {...body,savedAt:new Date().toISOString(),integrity:{algorithm:'crc32',value:crc(stable(body))}};
 }
 function recoverOrgLayout(p){
@@ -419,11 +419,13 @@ function recoverOrgLayout(p){
 function read(raw){
  if(!raw||typeof raw!=='object')throw Error('專案檔案格式錯誤。');
  if(raw.format==='WrapItfUp'&&raw.schemaVersion!==undefined){
-  if(raw.schemaVersion!==1||raw.scope!=='project')throw Error('不支援這個專案格式版本或保存範圍，請使用對應版本的 WrapItfUp。');
+  if(![1,2].includes(raw.schemaVersion)||raw.scope!=='project')throw Error('不支援這個專案格式版本或保存範圍，請使用對應版本的 WrapItfUp。');
   const body={};for(const k of ['format','schemaVersion','appVersion','scope','origin','project','workspace']){if(raw[k]===undefined)throw Error('專案缺少 '+k);body[k]=raw[k];}
   if(raw.integrity?.algorithm!=='crc32'||raw.integrity.value!==crc(stable(body)))throw Error('專案資料校驗失敗；請使用完整原始下載檔。');
   if(!['user','practice'].includes(raw.origin))throw Error('無效的專案來源。');
   const p=normalize(raw.project),warnings=[];recoverOrgLayout(p);
+  if(raw.schemaVersion===2&&!p.hierarchy)throw Error('缺少階層資料。');
+  if(p.hierarchy)(root.WIUHierarchy||require('./hierarchy')).assertTree(p);
   // r86 readability migration: old versions stored the dense curve default.
   // Explicit users can restore curve with the visible Top route toggle.
   if(Number(raw.appVersion)<86&&p.workbook.topStyle?.route==='curve'){
@@ -434,7 +436,9 @@ function read(raw){
  }
  if(raw.format==='WrapItfUp-assembly'){
   if(!Number.isInteger(raw.version)||raw.version<56||raw.version>63)throw Error('不支援這個舊專案版本。');
-  const p=normalize(raw.project),warnings=[];recoverOrgLayout(p);if(raw.diagram){p.workbook.recovered.push({id:uid(),label:'舊版獨立介面圖',diagram:clone(raw.diagram)});warnings.push('舊版介面圖已獨立保留，請核對後加入模組頁；不會覆蓋接線。');}
+  const p=normalize(raw.project),warnings=[];recoverOrgLayout(p);
+  if(raw.schemaVersion===2&&!p.hierarchy)throw Error('缺少階層資料。');
+  if(p.hierarchy)(root.WIUHierarchy||require('./hierarchy')).assertTree(p);if(raw.diagram){p.workbook.recovered.push({id:uid(),label:'舊版獨立介面圖',diagram:clone(raw.diagram)});warnings.push('舊版介面圖已獨立保留，請核對後加入模組頁；不會覆蓋接線。');}
   return {project:p,workspace:{activeModule:'top',tab:'modules',view:'assembly'},origin:p.learning||p.flow?.tutorial?'practice':'user',warnings};
  }
  throw Error('請載入 WrapItfUp 專案，或原始可還原圖檔。');

@@ -1,0 +1,49 @@
+/* Confine both scroll axes to the cells. Keep pin names and instance headers visible. */
+.fg-shell .a-panel.fg-panel:has(.pt-sheet){display:flex;flex-direction:column;height:100%;min-height:0;max-width:none;overflow:auto;padding-bottom:0}
+.fg-shell .r119-connections:has(.pt-sheet){flex:1 1 auto;display:flex;flex-direction:column;min-height:0;min-width:0}
+.fg-shell .pt-sheet{display:flex;flex-direction:column;flex:1 1 auto;min-height:295px;min-width:0;color:#173449;gap:7px;padding-top:8px}
+.pt-bar,.pt-line,.pt-actions,.pt-summary,.pt-pages{display:flex;align-items:center;flex-wrap:wrap;gap:7px}
+.fg-shell .pt-bar :is(input,select,button),.pt-summary input{width:auto;min-width:0;max-width:100%;height:33px;padding:4px 10px;border:1px solid #c3d1db;color:#173449;background:white;border-radius:6px;font-size:13px}
+.fg-shell .pt-bar select{max-width:min(220px,100%);font-family:Consolas,monospace;font-weight:600}
+.fg-shell .pt-bar .pt-search{flex:1 1 145px;max-width:340px}
+.pt-total,.pt-tip,.pt-pages{font-size:12px;color:#486277}
+.pt-total{margin-left:auto}
+.pt-tip{padding:2px 0 9px;line-height:1.55}
+.pt-line{background:#eef4f7;padding:3px 9px;min-height:36px;border-radius:6px}
+.pt-status{font:13px/1.4 Consolas,monospace;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;flex:1 1 180px}
+.fg-shell .pt-actions button{font-size:12px;height:28px;padding:2px 10px;color:#075c56;border:1px solid #afc6cf;background:white}
+.fg-shell .pt-actions button:hover,.fg-shell .pt-bar button:hover{border-color:#027366;background:#e3f8f1}
+.pt-actions b{text-decoration:underline;text-underline-offset:3px}
+.pt-grid{position:relative;overflow:auto;min-width:0;min-height:145px;flex:1 1 0;border:1px solid #bcced8;border-radius:7px;background:#f8fafb;outline:none;user-select:none;overscroll-behavior:contain}
+.pt-grid:focus-visible{outline:2px solid #65889c;outline-offset:1px}
+.pt-grid table,.pt-diff table{border-collapse:separate;border-spacing:0;min-width:100%;background:white;color:#153347;font:13px/1.36 Consolas,"Microsoft JhengHei",monospace;text-align:left}
+.pt-grid :is(th,td),.pt-diff :is(th,td){padding:5px 11px;border-bottom:1px solid #dce5ea;border-right:1px solid #dce5ea;vertical-align:middle}
+.pt-grid :is(th,td){white-space:nowrap;position:relative;cursor:cell}
+.pt-grid td{min-width:138px;height:40px}
+.pt-grid span,.pt-grid th b{display:block;overflow:hidden;max-width:320px;text-overflow:ellipsis}
+.pt-grid th b{max-width:225px}
+.pt-grid th small{display:block;color:#537085;font:11px/1.35 system-ui}
+.pt-grid th,.pt-diff th{background:#edf3f6;position:sticky;z-index:2;cursor:pointer;color:#17394c;text-align:left}
+.pt-grid thead th,.pt-diff thead th{top:0;background:#e1ebef;height:35px;border-bottom:1px solid #aec1cd}
+.pt-grid th:first-child{left:0;min-width:145px;border-right:1px solid #aec1cd}
+.pt-grid thead th:first-child{z-index:3}
+.pt-grid :is(td,th):hover{background:#edf9f6}
+.pt-grid td.pt-empty{color:#617589;font-style:italic}
+.pt-grid td.pt-range{background:#d8efe9;border-color:#a8cdc4}
+.pt-grid td.pt-anchor{box-shadow:inset 0 0 0 2px #03665e;background:#f6fffb;color:#104342}
+.fg-shell .pt-grid td input{position:absolute;inset:0;border-radius:0;border:2px solid #03665e;outline:none;background:white;font:inherit;width:100%;height:100%;padding:0 9px}
+.pt-summary{justify-content:space-between;margin-bottom:8px}
+.pt-diff{border:1px solid #c3d1db;border-radius:6px;max-height:51vh;overflow:auto}
+.pt-diff table{width:100%;overflow-wrap:anywhere}
+.pt-diff th{cursor:default}
+.pt-diff strong{color:#045f57}
+.pt-pages{position:sticky;bottom:0;justify-content:flex-end;background:#f4f8fa;padding:6px 10px}
+@media(max-width:700px){
+ .pt-grid th:first-child{min-width:92px;padding:4px 6px}
+ .pt-grid th :is(b,small){max-width:114px;white-space:normal;overflow-wrap:anywhere}
+ .pt-grid td{min-width:110px}
+ .pt-grid span{max-width:170px}
+ .pt-bar,.pt-line{gap:4px}
+ .pt-bar .pt-total{display:none}
+ .pt-grid table{font-size:12px}
+}
