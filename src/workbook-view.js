@@ -19,7 +19,7 @@ function rail(p,active,view,context={}){
      <button class="wb-module-remove" data-action="module-delete" data-id="${name}" aria-label="刪除模組定義 ${name}" title="移除定義與 ${uses.length} 顆實例，先檢視影響">×</button>
     </div>${uses.length?`<details class="wb-instance-list" data-module-instances="${esc(m.id)}" ${open('module:'+m.id,!!query)}>
      <summary>實例 · ${uses.length}</summary>
-     <div>${uses.map(i=>`<div class="r119-instance-row"><button data-action="graph-locate-instance" data-id="${esc(i.id)}" title="在 Top 定位 ${esc(i.name)}">${esc(i.name)}</button><button data-action="pair-view" data-id="${esc(i.id)}" title="以 ${esc(i.name)} 為一端" aria-label="只看兩端 ${esc(i.name)}">${icon('focus')}</button><button data-action="instance-delete" data-id="${esc(i.id)}" aria-label="從 Top 移除 ${esc(i.name)}" title="只移除此實例">×</button></div>`).join('')}</div>
+     <div>${uses.map(i=>`<div class="r119-instance-row"><button data-action="graph-locate-instance" data-id="${esc(i.id)}" title="在 Top 定位 ${esc(i.name)}">${esc(i.name)}</button><button data-action="h-in" data-id="${esc(i.id)}" title="進入 ${esc(i.name)} 內部" aria-label="進入 ${esc(i.name)} 內部">›</button><button data-action="pair-view" data-id="${esc(i.id)}" title="以 ${esc(i.name)} 為一端" aria-label="只看兩端 ${esc(i.name)}">${icon('focus')}</button><button data-action="instance-delete" data-id="${esc(i.id)}" aria-label="從 Top 移除 ${esc(i.name)}" title="只移除此實例">×</button></div>`).join('')}</div>
     </details>`:'<small class="wiu-unused">尚未加入 Top</small>'}
    </section>`;
  }).join('');
@@ -73,7 +73,7 @@ function home(p,context={}){
        <span class="wiu-start-cta">試接一條線 ${icon('M3 12h18m-7-7 7 7-7 7')}</span>
        <span class="wiu-start-help">練習連接兩端的 data 接腳，保留原本的草稿。</span>
      </button>
-     <div class="r149-samples"><button type="button" class="wiu-start-sample" data-action="nic-example" title="14 條平行路徑, 每路 6 級, 3,619 個接腳. 在獨立練習中開啟."><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.55" aria-hidden="true"><rect x="2" y="7" width="4" height="6" rx="1"/><rect x="14" y="2" width="4" height="5" rx="1"/><rect x="14" y="13" width="4" height="5" rx="1"/><path d="M6 10h4M14 4.5h-4v11h4"/></svg>大型範例 · 86 顆實例</button><button type="button" class="wiu-start-sample" data-action="rtl-example">四層 RTL 範例</button><button type="button" class="wiu-start-sample" data-action="demo">開啟完整範本 ${icon('M9 6l6 6-6 6')}</button></div>
+     <div class="r149-samples"><button type="button" class="wiu-start-sample" data-action="nic-example" title="14 條平行路徑, 每路 6 級, 3,619 個接腳. 在獨立練習中開啟."><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.55" aria-hidden="true"><rect x="2" y="7" width="4" height="6" rx="1"/><rect x="14" y="2" width="4" height="5" rx="1"/><rect x="14" y="13" width="4" height="5" rx="1"/><path d="M6 10h4M14 4.5h-4v11h4"/></svg>大型範例 · 86 顆實例</button><button type="button" class="wiu-start-sample" data-action="tree-example">四埠子圖練習</button><button type="button" class="wiu-start-sample" data-action="rtl-example">四層 RTL 範例</button><button type="button" class="wiu-start-sample" data-action="demo">開啟完整範本 ${icon('M9 6l6 6-6 6')}</button></div>
    </section>
  </main>`;
 }

@@ -1,0 +1,37 @@
+body .wiu-rail-content .r119-instance-row:has([data-action=h-in]){grid-template-columns:minmax(0,1fr) 23px 23px 23px}
+body .wiu-rail-content .r119-instance-row [data-action=h-in]{color:#036b60;font-size:19px}
+body .wiu-main .h-path,body .wiu-main .h-path>div{display:flex;align-items:center;gap:4px;white-space:nowrap;min-width:0}
+body .wiu-main .h-path{flex:1 1 420px}
+body .wiu-main .h-path>div{overflow:auto;padding:2px 6px;color:#577287;font-family:Consolas,monospace;font-size:14px}
+body .wiu-main .h-path strong{color:#0c3246;padding:0 4px}
+body .wiu-main .h-path button{flex:none;background:transparent;color:#075953;border:1px solid transparent;font-size:13px;padding:4px 7px}
+body .wiu-main .h-path button[data-action=h-to]{font-family:Consolas,monospace;font-size:14px}
+body .wiu-main .h-path button[data-action=h-up]{border-color:#c2d3dd;color:#19405a}
+body .wiu-main .h-path button[data-action=h-uses],body .h-enter{background:#e1f3ee!important;border-color:#acd1c9!important;color:#005b54!important;font-weight:600}
+body .wiu-main .h-path button:hover,body .h-rail button:hover,body .h-children button:hover{background:#e8f3f4}
+.h-children,.h-rows,.h-options,.h-files{display:flex;flex-direction:column;gap:4px}
+.h-children,.h-rows{border-bottom:1px solid #d8e3e9;padding:6px 0 12px}
+.h-children>strong,.h-rows>strong{font-size:12px;color:#48647a;padding:5px 8px}
+body .wiu-rail-content .h-children button,body .wiu-rail-content .h-rows button{width:100%;display:flex;justify-content:flex-start;gap:6px;min-width:0;text-align:left;color:#17384d;background:transparent;border:0;border-radius:5px;padding:5px 8px;font-size:13px}
+body .wiu-rail-content .h-rows button:hover,body .wiu-rail-content .h-children button:hover{background:#e0f0ed}
+.h-children button span{font-size:18px;color:#04685d;margin-left:auto}
+.h-children b,.h-inst b,.h-children small,.h-inst small{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.h-children small,.h-inst small,.h-files small{color:#526c7d;font-size:12px}
+.h-inst{display:grid;grid-template-columns:minmax(0,1fr) 55px;align-items:center}
+body .wiu-rail-content .h-inst button:first-child{flex-direction:column;align-items:flex-start;height:auto;gap:2px}
+body .wiu-rail-content .h-inst button[data-action=h-in],body .wiu-rail-content .h-rows button.h-wide{justify-content:center;border:1px solid #c2d8da;color:#03665d;background:#f2faf7}
+.h-uses{list-style:none;margin:8px 0 14px;padding:6px 12px;border-radius:6px;background:#f0f5f8;max-height:25vh;overflow:auto}
+.h-uses li{font:13px/1.9 Consolas,monospace;color:#1c455c;overflow-wrap:anywhere}
+.h-review table{border-collapse:collapse;width:100%;text-align:left;font:13px/1.6 Consolas,monospace}
+.h-review :is(th,td){padding:6px 9px;border:1px solid #d6e1e6;overflow-wrap:anywhere}
+.h-review th{background:#eef4f7}
+.h-review td:last-child{font-weight:bold;color:#056459}
+.h-files{font-family:Consolas,monospace;margin:12px 0}
+.h-files div{padding:6px 10px;background:#f3f7fa;display:flex;justify-content:space-between}
+.h-summary button.h-issue{display:block;text-align:left;height:auto;white-space:normal;overflow-wrap:anywhere;margin:5px 0;padding:8px}
+@media(max-width:760px){
+ body .wiu-main .h-path{flex:1 1 77%;flex-wrap:wrap}
+ body .wiu-main .h-path>div{flex:1 1 65%}
+ body .wiu-main .h-path button[data-action=h-uses]{max-width:100%;overflow:hidden}
+ body .h-head .r69-global-tools{display:flex;gap:5px;flex-wrap:wrap}
+}

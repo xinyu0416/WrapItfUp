@@ -1,12 +1,29 @@
 # WrapItfUp
 
-**Public r150** · [線上穩定版 / Live app](https://xinyu0416.github.io/WrapItfUp/) · [繁體中文](#繁體中文) · [English](#english) · [建置與離線版 / Build](#build) · [版本紀錄](RELEASE_NOTES.md) · [r150 驗證](docs/VERIFICATION-r150.md)
+**Public r152** · [線上穩定版 / Live app](https://xinyu0416.github.io/WrapItfUp/) · [繁體中文](#繁體中文) · [English](#english) · [建置與離線版 / Build](#build) · [版本紀錄](RELEASE_NOTES.md) · [r152 操作與驗證](docs/VERIFICATION-r152.md) · [多層設計規劃](docs/HIERARCHY-PLAN.md)
 
 WrapItfUp 讓你在瀏覽器定義模組介面, 組裝 Top, 追蹤 Driver / Load, 並匯出 RTL 和圖面. 可直接開啟網站或使用單一離線 HTML.
 
 Design Verilog interfaces, connect module instances, trace nets and export RTL or diagrams. The editor runs locally in your browser.
 
 ## 繁體中文
+
+### 逐層編輯 Block
+
+從首頁的 **四埠子圖練習** 開始. 點左側 **p2 → u_ctrl → u_slot**. 上方顯示實例路徑, 點任一層可返回. 在「接線表」修改 `u_select.a` 後按 Enter, 先確認四條共用路徑. 按「關閉」會放棄本次改線.
+
+- 自己的設計可從畫布選取實例, 按「進入內部」, 或在該方塊標題有焦點時按 Enter. 沒有子圖時可沿用接腳建立. 匯入 RTL 的結構副本只複製介面與參數, 不複製行為.
+- 在任一層儲存會下載整份工程. 單層維持 v1, 建立子圖後改存 v2, 請用 r152 或後續相容版本開啟.
+- 「匯出」會核對各條路徑, 結構錯誤可回到所在層. 完整 RTL ZIP 依相依順序附上 `files.f`. 黑盒只附介面骨架. 原有單層工程保留原匯出流程.
+
+### 多埠並排
+
+工程有同一模組的多個實例時, 在 **接線表 → 多埠並排** 切換. 點選模組和已定義的群組. 點列名選取一整列, 點左上角選取畫面中的所有接腳和實例. 接腳按介面順序排列, 實例按工程順序排列.
+
+- 從 Excel 貼上時先點左上角第一格. 空白保留原值, `NC` 代表刻意不接, `UNSET` 清除設定. 試算表不含標題列與接腳欄.
+- 拖曳或按 Shift 選取範圍. 「向右填滿」逐列複製最左欄. 「編號 +1」從最左欄依欄位順序遞增, 多段數字要先選哪一段. 支援單純線名. 切片和運算式可直接貼上.
+- 批次操作只列有改變的接腳, 核對原值和新值後再套用. 篩選預覽不會縮小套用範圍. 一次 Ctrl+Z 可復原整批. 雙擊或 F2 編輯單格, Enter 往右, Tab 往下, Esc 取消, Ctrl+F 搜尋.
+- 先確認最左欄和埠序. 同位寬訊號可以有多種合理接法, 編號填滿不判定設計意圖.
 
 ### 從系統追到位元
 
@@ -56,6 +73,10 @@ Design Verilog interfaces, connect module instances, trace nets and export RTL o
 
 ## English
 
+Choose **四埠子圖練習** to explore four shared port paths. Navigate p2 → u_ctrl → u_slot and edit the existing wiring sheet. Shared electrical changes list affected paths before approval. Save from any level to download the whole design. Single-level files stay at schema v1. Workbooks with structural bodies use v2. Export validates each reachable path and emits one file per generated definition, plus a compilation list. External behavioral RTL is never inferred from the port list.
+
+In the connection table, **多埠並排** places repeated instances in columns. Select a named group, click the corner to select visible cells, or use Shift for a rectangle. Paste tab-separated expressions without headers. Blank cells stay unchanged. Use NC for an intentional open and UNSET for unconfigured pins. Preview the proposed writes before applying a batch. Ctrl+Z undoes the whole batch. Numbering follows column order from the leftmost cell. Check the selected numeric field and the instance order first.
+
 ### Explore a system
 
 Open **探索 Atlas SoC** to explore five subsystems with 128 instances. Follow a group connection to an interface and channel. Search for `core0_awready` to trace the return path, or `burst_limit` to inspect the packed input. **四層 RTL 範例** is a separate working four-level Verilog design. Functional paths, clock labels, layout roles, APR tags and notes are workbook annotations. Protocol grouping uses naming heuristics. The structural scanner intentionally reports limits for unsupported constructs.
@@ -99,12 +120,12 @@ npm run release:check
 | `npm test` | Run the public regression suite / 回歸測試 |
 | `npm run build` | Build `dist/index.html` / 網站版本 |
 | `npm run audit:dist` | Check the generated page for external resources and restricted assets / 公開版檢查 |
-| `npm run build:offline` | Build `preview/WrapItfUp-r150-offline.html` / 單檔離線版 |
+| `npm run build:offline` | Build `preview/WrapItfUp-r152-offline.html` / 單檔離線版 |
 | `npm run preview` | Serve the built site / 預覽網站 |
 
-**離線使用** 直接開啟 `WrapItfUp-r150-offline.html`. GitHub 的 **Code → Download ZIP** 下載的是原始碼, 線上版本號請見頁面左上角.
+**離線使用** 直接開啟 `WrapItfUp-r152-offline.html`. GitHub 的 **Code → Download ZIP** 下載的是原始碼, 線上版本號請見頁面左上角.
 
-**Offline use** Open `WrapItfUp-r150-offline.html` directly. Both builds use the same bundler and work without a CDN.
+**Offline use** Open `WrapItfUp-r152-offline.html` directly. Both builds use the same bundler and work without a CDN.
 
 ## Repository / 專案結構
 

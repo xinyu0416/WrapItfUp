@@ -53,7 +53,7 @@ test('completed routing removes the notice while in-progress and paused work hav
 });
 
 test('the Top graph folds routine status into Project while leaving unsaved input or a failed draft visible',()=>{
- const p=example(),state={draftStatus:'saved',draftAt:'12:30'},ctx={project:p,window:{},saveState:()=>state,
+ const p=example(),state={draftStatus:'saved',draftAt:'12:30'},ctx={project:p,hRoot:null,window:{},saveState:()=>state,
    tab:'graph',currentView:'assembly',activeModule:'top',railOpen:true,issues:()=>[],outputTarget:()=>({kind:'graph',name:p.top}),
    sessionKind:'user',VERSION:require('../src/release').label,headerName:()=>p.top,historyState:()=>({}),UI:require('../src/workspace-ui')};
  vm.runInNewContext(fs.readFileSync(require.resolve('../src/assembly-workflow-ui'),'utf8'),ctx.window);
