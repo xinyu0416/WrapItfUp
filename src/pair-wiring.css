@@ -74,3 +74,7 @@
 .pw-item.is-good [data-pair-pin]{border:2px dashed var(--pw-green)}
 .pw-item.is-bad [data-pair-pin]{color:#68798a}
 @media(max-width:800px){.pw-toolbar,.pw-status,.pw-search{gap:5px;padding:5px}.r145-pair :is(button,summary,input,select){font-size:12px;padding:4px 7px}.pw-toolbar .pw-owner{flex-basis:32%}.pw-status [role=status]{white-space:normal;max-height:41px;font-size:12px;min-width:160px}.pw-item{align-items:stretch;flex-direction:column}}
+
+.pw-group-review .pw-point .pw-label{font-size:20px}
+.pw-group-review .pw-point .pw-heading,.pw-group-review .pw-block .pw-module{font-size:14px}
+.pw-group-review .pw-block .pw-instance{font-size:19px}

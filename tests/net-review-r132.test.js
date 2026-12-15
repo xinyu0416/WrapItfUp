@@ -22,9 +22,10 @@ test('review table retains edits and shows both complete endpoint paths in reque
    source.slice(source.indexOf('  function renderConnectionTable(rows){'),source.indexOf('  let rangeView;'));
  const ctx={project:p,graphTableOrigin:null,connectionScope:null,shell:{},$:()=>null,instanceFilter:'',onlyUnbound:false,filter:'',selected:new Set(),netReview:()=>N.index(p),window:{WIUNetReview:N,WIUPortTable:require('../src/port-table')},connectionScopeSummary:()=>'',esc:x=>String(x??''),badge:x=>x,pinRange:r=>r.port.range,pinStatus:()=>'<b>已設定</b>',HF:require('../src/history-flow-r118'),emptyStart:()=>''};vm.createContext(ctx);vm.runInContext(part+';this.renderTable=renderConnectionTable;',ctx);
  const rows=require('../src/assembly-actions').pinRows(p),html=ctx.renderTable(rows);
- assert.match(html,/data-action="ports-view"/);
+ const tabs=require('../src/workspace-ui').tabs;
+ assert.match(tabs('table',false,ctx.hasRepeatedModules()),/data-action="ports-view"/);
  ctx.graphTableOrigin={pinKey:'u0::in_p0'};
- assert.doesNotMatch(ctx.renderTable(rows),/data-action="ports-view"/);ctx.graphTableOrigin=null;
+ assert.doesNotMatch(tabs('table',false,ctx.hasRepeatedModules()),/data-action="ports-view"/);ctx.graphTableOrigin=null;
  assert.deepEqual([...html.matchAll(/<th>([^<]+)<\/th>/g)].map(m=>m[1]),['Instance / Group / Pin','方向','位寬','連到 Instance / Group / Pin','線名／運算式','狀態','操作']);
  assert.equal((html.match(/data-row-key=/g)||[]).length,8);assert.equal((html.match(/data-connection=/g)||[]).length,8);assert.equal((html.match(/data-binding-mode=/g)||[]).length,8);assert.match(html,/r132-destinations/);assert.match(html,/u_cell_p1/);assert.match(html,/in_p0/);
  ctx.filter='u_cell_p1';const filtered=ctx.renderTable(rows);assert.ok(filtered.includes('data-row-key="u0::out_p0"'),'search matches destination instance');

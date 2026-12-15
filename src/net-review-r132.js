@@ -27,24 +27,34 @@ function index(p){
 }
 // The scope limits *rows*. Peers continue to come from the full electrical
 // index so that a hidden driver is never misrepresented as an unbound pin.
+function matchesFilter(e,other,unbound,query){
+ if(unbound&&(e.top?other.length:e.expr!=null))return false;
+ const text=String(query).trim().toLowerCase();
+ if(!text)return true;
+ const matches=end=>[end.instanceName,end.group,end.pin,end.expr,end.label].some(s=>String(s||'').toLowerCase().includes(text));
+ return matches(e)||other.some(matches);
+}
 function tableProjection(review,rows,options={}){
  const {scope=null,instance='',pin='',unbound=false,query=''}=options;
  const owners=scope?new Set([scope.left,scope.right]):null;
- const text=String(query).trim().toLowerCase(),matches=e=>[e.instanceName,e.group,e.pin,e.expr,e.label].some(s=>String(s||'').toLowerCase().includes(text));
+ const retained=new Set();
  const top=owners?.has('@top')||instance==='@top'?review.ends.filter(e=>e.top):[];
  const all=top.concat(rows),visible=[],peers=new Map();
  for(const r of all){
   const id=r.top?'@top':r.instance;
   if((owners&&!owners.has(id))||(instance&&id!==instance)||(pin&&r.key!==pin)||(scope?.keys?.length&&!scope.keys.includes(r.key)))continue;
   const e=review.byKey.get(r.key);
-  if(!e||unbound&&!r.top&&r.expr!=null)continue;
+  if(!e)continue;
   const other=review.peers(r.key);
-  if(unbound&&r.top&&other.length)continue;
-  if(text&&!matches(e)&&!other.some(matches))continue;
+  if(!matchesFilter(e,other,unbound,query)){
+   // Editing can change the search term or pending status, never the scope.
+   if(!options.edited?.has(r.key))continue;
+   retained.add(r.key);
+  }
   visible.push(r);
   peers.set(r.key,other);
  }
- return {all,visible,peers};
+ return {all,visible,peers,retained};
 }
 function endpointHTML(e){return '<span class="r132-endpoint"><span class="r132-instance">'+esc(e.instanceName)+'</span><span class="r132-group">'+esc(e.group||'—')+'</span><strong>'+esc(e.pin)+'</strong></span>';}
 function destinationHTML(e,peers,scope=null){
@@ -62,5 +72,5 @@ function destinationHTML(e,peers,scope=null){
 }
 
 function viewAt(point,width,height,zoom){const z=Math.max(.85,Math.min(1.25,zoom||1));return {zoom:z,pan:{x:width/2-point.x*z,y:height/2-point.y*z}};}
-const api={index,refs,tableProjection,endpointHTML,destinationHTML,viewAt};root.WIUNetReview=api;if(typeof module==='object')module.exports=api;
+const api={index,refs,matchesFilter,tableProjection,endpointHTML,destinationHTML,viewAt};root.WIUNetReview=api;if(typeof module==='object')module.exports=api;
 })(globalThis);

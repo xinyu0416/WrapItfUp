@@ -314,6 +314,8 @@ function create(host){
    const card=(e)=>`<button type="button" data-sys="boundary" data-key="${esc(e.id)}" class="sy-pair" ${e===edge?'aria-pressed="true"':''}><b>${pairName(e)}</b><span>${[...e.types.keys()].map(k=>esc(layers[k]||k)).join(' / ')} · ${e.links.length} 組</span><span>${fmt(counts(e))} 筆路徑</span></button>`;
    const other=[...model.pairs.values()].filter(e=>!edges.includes(e));
    const links=edge?.links||center.internal;
+   const pair=root.WIUSystemTopology.singlePair(links);
+   const pairButton=pair?btn('focus-pair',pair.id,'只看兩端',false,'sy-focus-pair',byName(pair.a)+' ↔ '+byName(pair.b)):'';
    const arrow=l=>l.signals.some(s=>s.duplex)||l.signals.some(s=>s.from!==l.a)?'⇄':'→';
    const member=links.map(l=>`<button type="button" class="sy-item" data-sys="detail" data-key="${esc(l.id)}"><span><b>${esc(label(l))}</b><small>${esc(byName(l.a))} ${arrow(l)} ${esc(byName(l.b))}</small></span><em>${l.signals.length} ›</em></button>`).join('');
    const band=[...model.nodes.values()].filter(n=>n!==center&&n.internal.length).map(n=>btn('focus-group',n.id,n.name+' · '+n.internal.length));
@@ -325,7 +327,7 @@ function create(host){
    return {tools,helper:toggle+description+'<div class="sy-hint">點連線查看介面，點方塊切換中心。圖層可單選及加選，箭頭數字為端點路徑數。</div>',
      pic:main+outside+internal+aux,
      aside:`<div class="sy-info"><div class="sy-kicker">所選連線 ${btn('report','','判讀範圍')}</div><h3>${edge?pairName(edge):esc(center.name)}</h3><div class="sy-sub">${links.length} 組 · ${edge?fmt(counts(edge))+' 筆端點路徑':'群組內部'}</div>
-     <p>選擇一組介面，展開通道與實際訊號。</p>${member||'<p>這裡尚無連線，請調整篩選或切換中心。</p>'}</div>`};
+     ${pairButton}<p>選擇一組介面，展開通道與實際訊號。</p>${member||'<p>這裡尚無連線，請調整篩選或切換中心。</p>'}</div>`};
  }
 
 
@@ -421,6 +423,11 @@ function create(host){
        const [a,b]=JSON.parse(key);
        if(state.hub!==a&&state.hub!==b)state.hub=a==='t'?b:a;
        state.boundary=key;draw();break;
+     }
+     case 'focus-pair':{
+        const line=data.links.links.find(t=>t.id===key);
+        if(line)host.pair(line.a,line.b);
+        break;
      }
      case 'detail':{
         const line=data.links.links.find(t=>t.id===key);

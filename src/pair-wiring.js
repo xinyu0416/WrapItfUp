@@ -38,6 +38,12 @@
   }
   return {ends:index.ends,byKey:index.byKey,objects:objects(p),between};
  }
+ // Use an existing group filter only if it keeps every link between these two objects.
+ function commonGroup(pair,side){
+  const pins=pair[side].filter(e=>pair.stats(e).local.length);
+  const g=pins[0]?.group;
+  return g&&g!=='—'&&pins.every(e=>e.group===g)&&pair[side].some(e=>e.group!==g)?g:'';
+ }
  function rows(ends,filter={},start,limit=PAGE){
   const query=String(filter.query||'').trim().toLowerCase();
   const matches=ends.filter(e=>(!query||[e.pin,e.group,e.expr,e.range].some(s=>String(s||'').toLowerCase().includes(query)))&&(!filter.group||e.group===filter.group)&&(!filter.unbound||(e.top?true:e.expr==null))&&(!filter.compatible||!start||!G.compatibility(start,e)));
@@ -78,6 +84,11 @@
  function diagram(p,pair,selection,filters={}){
   const nodes=['left','right'].map(side=>block(p,selection[side],filters[side]||pair[side]));
   const outer=nodes.find(b=>b.top),children=nodes.filter(n=>!n.top),bars=nodes.filter(n=>n.bar),boxes=children.filter(n=>!n.bar);
+  // Make room for readable names in a focused two-group review. Pad sides,
+  // relative order, and the routing rules stay the same.
+  const groupReview=!outer&&!bars.length&&nodes.every((b,i)=>b.pins.length<=12&&
+    selection[i?'rightFilter':'leftFilter']?.group);
+  if(groupReview)for(const b of boxes)b.width=Math.ceil(b.width*1.5);
   const at=new Map();
   for(const n of nodes)for(const t of n.pins){
    // Zone 0/2 = left/right gutter; zone 1 = central aisle.
@@ -159,7 +170,7 @@
   const dense=edges.reduce((n,e)=>n+e.points.length,0)>300;
   const geo=dense?null:WG.analyze(edges,at,children);
   for(const [i,e] of edges.entries())e.path=geo?.renderPaths[i]||[e.points[0].slice(0,2),...e.points.map(s=>s.slice(2))];
-  return {width:right+18+(outer?.widths.right||0),height:bottom+16,nodes,at,edges,dense,summary:geo?.summary,marks:geo?.marks||[],outer};
+  return {groupReview:!!groupReview,width:right+18+(outer?.widths.right||0),height:bottom+16,nodes,at,edges,dense,summary:geo?.summary,marks:geo?.marks||[],outer};
  }
- const api={TOP,PAGE,owner,objects,selection,create,rows,diagram};root.WIUPairWiring=api;if(typeof module==='object')module.exports=api;
+ const api={TOP,PAGE,owner,objects,selection,create,commonGroup,rows,diagram};root.WIUPairWiring=api;if(typeof module==='object')module.exports=api;
 })(globalThis);

@@ -143,3 +143,6 @@ body[data-workspace=system] .sy-tools{padding:6px 0}
 .fg-shell .sy-bulk-list label.sy-tick,dialog .sy-form .sy-bulk-list label.sy-tick{margin:0!important;min-height:32px}
 .fg-shell .sy-bulk-list label.sy-tick small,dialog .sy-form .sy-bulk-list label.sy-tick small{color:#47647c}
 @media (max-width:650px){.fg-shell .wiu-start-practice .r149-samples{flex-wrap:wrap;justify-content:flex-start;gap:3px}}
+
+.fg-shell .wiu-system .sy-info .sy-focus-pair{background:#e8f7f3;color:#075f59;border-color:#9fcfc4;font-weight:650}
+.fg-shell .wiu-system .sy-info .sy-focus-pair:hover{background:#d1f0e9}

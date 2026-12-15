@@ -220,10 +220,13 @@
     return scene;
   }
   function graphWindow(scene,padding=180){
-    if(Object.keys(scene.points).length<400)return null;
+    const count=Object.keys(scene.points).length;
+    if(count<240)return null;
     const sc=$('.wb-canvas-scroll',shell),width=sc?.clientWidth||Math.max(400,window.innerWidth-270),height=sc?.clientHeight||Math.max(300,window.innerHeight-220);
     const camera=(graphReadablePending||graphViewportAuto)?window.WIUSceneViewport.fit(scene,width,height):{zoom:graphZoom,pan:graphPan};
-    return window.WIUSceneViewport.windowRect(scene,width,height,camera.zoom,camera.pan,padding);
+    const rect=window.WIUSceneViewport.windowRect(scene,width,height,camera.zoom,camera.pan,padding);
+    if(count<400&&camera.zoom>=.22)rect.overview=false;
+    return rect;
   }
   function scheduleGraphViewport(){
     if(viewportFrame)return;
@@ -299,12 +302,14 @@
       if(from&&to&&followMember({from,to,net:s.name},dest))return;
       resetFilters();filter=s.name;focusedPin='';connectionView='table';go('connections');
     },
+    pair:(left,right)=>{pairUI.focusBoundary(left,right);activeModule='top';go('pairGraph');},
     table:id=>openGraphTable({id}),
     openSheet:id=>openSheet(id),
     diagram:()=>go('graph')
   });
   function workspace(){return {...hWorkspace(),...(tab==='connections'&&connectionView==='multi'?{portTable:window.WIUPortTableUI.snapshot()}:{}),system:systems.snapshot(),tablePosition:tab==='connections'&&tableProjection?.node?.isConnected?{key:tableProjection.key,top:tableProjection.node.scrollTop,x:tableProjection.node.scrollLeft}:null,connectionScope:tab==='connections'?connectionScope:null,pairWiring:pairUI.snapshot(),groupCameraVersion:144,groupCamera:groupUI.getCamera(),hiddenGroups:groupViewState(),railDisclosures:{...railDisclosures},railScroll,railQuery,railUsage,graphArtwork,graphFocus,focusRail,graphPan:{...graphPan},graphZoom:graphReadablePending?null:graphZoom,lastDesignTab,lastDesignView,lastDesignModule,railOpen,activeModule,view:currentView,tab,priorWorkTab,connectionView,focusedPin,instanceFilter,filter,onlyUnbound,rtlOpen,selected:[...selected],scroll:$('.a-panel',shell)?.scrollTop||0,diagramUi:window.WIUBridge?.uiSnapshot()||null};}
   function restoreWorkspace(ws={}){
+    tableProjection?.edited.clear();
     hRestore(ws);
     window.WIUPortTableUI.restore(ws.portTable,project.workbook.projectId);
     scopeOwner=project.workbook.projectId;
@@ -325,6 +330,7 @@
       }
     }
     for(const b of $$('[data-tab]',rail))if(currentView==='assembly'&&b.dataset.tab===tab)b.setAttribute('aria-current','page');
+    if(hRoot&&['graph','groupGraph','pairGraph','connections'].includes(tab))rail.querySelector('[data-action=wb-graph]')?.setAttribute('aria-current','page');
     rail.scrollTop=railScroll;
   }
   rail.addEventListener('scroll',()=>{if(!rail.hidden)railScroll=rail.scrollTop;},{passive:true});
@@ -422,7 +428,7 @@
   const graphNetFocus=new Set(),graphDirectNetFocus=new Set(),graphGroupFocus=new Set(),graphPinSelection=new Set();
   let graphConnectMode=false,graphQuickConnect=false,graphPinHint='',graphObject=null,graphTableOrigin=null,graphPinOwner='';
   // One graph search session and one set of commands for GUI and keyboard.
-  let graphFindPanel=null,graphFindMode='find',graphFindIndex=0,graphFindPlan=null,graphFindOwner='',graphClipboard=null;
+  let graphFindPanel=null,graphFindMode='find',graphFindIndex=0,graphFindFresh=false,graphFindPlan=null,graphFindOwner='',graphClipboard=null;
   function graphFindVisible(){return !!graphFindPanel&&!graphFindPanel.hidden&&currentView==='assembly'&&tab==='graph';}
   function closeGraphFind(){if(graphFindPanel)graphFindPanel.hidden=true;for(const e of $$('.r111-found,.r111-current',shell))e.classList.remove('r111-found','r111-current');}
   function graphFindNodes(row){
@@ -444,7 +450,7 @@
   function refreshGraphFind(locate=false){
     if(!graphFindVisible())return;if(graphFindOwner!==project.workbook.projectId){closeGraphFind();return;}
     const query=$('#r111-query',graphFindPanel).value,replacement=$('#r111-replacement',graphFindPanel).value,kind=$('#r111-kind',graphFindPanel).value;
-    graphFindPlan=window.WIUGraphEdit.plan(project,{query,replacement,kind});
+    graphFindPlan=window.WIUGraphEdit.plan(project,{query,replacement,kind,findOnly:graphFindMode==='find'});
     graphFindIndex=Math.max(0,Math.min(graphFindIndex,graphFindPlan.matches.length-1));
     const {matches,changes,errors}=graphFindPlan,current=matches[graphFindIndex],locked=matches.filter(r=>r.readonly).length;
     for(const el of $$('.r111-found,.r111-current',shell))el.classList.remove('r111-found','r111-current');
@@ -453,19 +459,31 @@
     $('#r111-results',graphFindPanel).innerHTML=matches.map((r,i)=>{const c=changes.find(c=>c.key===r.key);return '<button type="button" data-find-index="'+i+'" aria-current="'+(i===graphFindIndex)+'"><strong>'+esc(r.label)+'</strong><span>'+esc(r.value)+'</span>'+(graphFindMode==='replace'?(r.readonly?'<small>'+esc(r.readonly)+'</small>':c?'<span>→ '+esc(c.after)+'</span>':''):'')+'</button>';}).join('');
     $('#r111-errors',graphFindPanel).textContent=graphFindMode==='replace'?errors.join('；'):'';
     for(const b of $$('[data-r111-apply]',graphFindPanel))b.disabled=!changes.length||!!errors.length||(b.dataset.r111Apply==='one'&&!changes.some(c=>c.key===current?.key));
-    if(locate)locateGraphFind();
+    if(locate){
+      locateGraphFind();
+      const list=$('#r111-results',graphFindPanel),hit=$('[aria-current=true]',list);
+      if(hit){const r=hit.getBoundingClientRect(),v=list.getBoundingClientRect();if(r.top<v.top)list.scrollTop+=r.top-v.top;else if(r.bottom>v.bottom)list.scrollTop+=r.bottom-v.bottom;}
+    }
   }
-  function nextGraphFind(delta){if(!graphFindVisible())return;refreshGraphFind();const n=graphFindPlan.matches.length;if(n){graphFindIndex=(graphFindIndex+delta+n)%n;refreshGraphFind(true);}}
+  function nextGraphFind(delta){if(!graphFindVisible())return;graphFindFresh=false;refreshGraphFind();const n=graphFindPlan.matches.length;if(n){graphFindIndex=(graphFindIndex+delta+n)%n;refreshGraphFind(true);}}
   function applyGraphFind(all){refreshGraphFind();const p=window.WIUGraphEdit.plan(project,{query:$('#r111-query',graphFindPanel).value,replacement:$('#r111-replacement',graphFindPanel).value,kind:$('#r111-kind',graphFindPanel).value,onlyKey:all?null:graphFindPlan.matches[graphFindIndex]?.key});if(p.errors.length||!p.changes.length)return;
     if(p.before!==JSON.stringify(project))throw Error('內容已變更，請重新搜尋。');commit(()=>{project=p.project;},'已取代 '+p.changes.length+' 個名稱；Ctrl+Z 可整筆復原。');refreshGraphFind(true);
   }
   function openGraphFind(mode='find'){
     window.WIUFindReplace?.close();if(!graphFindPanel){graphFindPanel=document.createElement('section');graphFindPanel.id='r111-find';graphFindPanel.setAttribute('role','dialog');graphFindPanel.setAttribute('aria-label','搜尋目前 Top 接線圖');document.body.append(graphFindPanel);
       graphFindPanel.innerHTML='<header><strong>搜尋目前 Top 圖</strong><button data-r111-mode="find">尋找</button><button data-r111-mode="replace">取代</button><button data-r111-close aria-label="關閉搜尋">×</button></header><label>尋找<input id="r111-query" spellcheck="false" placeholder="Instance、訊號、接腳…"></label><label data-r111-replace>取代為<input id="r111-replacement" spellcheck="false"></label><label>範圍<select id="r111-kind"><option value="all">圖上全部物件</option><option value="instance">Instance 名稱</option><option value="net">Top 接腳與內部線</option><option value="port">子模組接腳（共用介面）</option><option value="detail">參數、群組與註解（尋找）</option></select></label><p id="r111-count" role="status"></p><nav><button data-r111-next="-1">↑ 上一個</button><button data-r111-next="1">↓ 下一個</button></nav><div id="r111-results"></div><p id="r111-errors" role="alert"></p><footer data-r111-replace><p>先核對下方結果。子模組接腳改名會同步更新所有 Instance；唯讀欄位會略過。</p><button data-r111-apply="one">取代目前</button><button data-r111-apply="all">全部取代</button></footer>';
-      graphFindPanel.addEventListener('input',()=>{graphFindIndex=0;refreshGraphFind(true);});graphFindPanel.addEventListener('change',()=>{graphFindIndex=0;refreshGraphFind(true);});
-      graphFindPanel.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;safe(()=>{if(b.hasAttribute('data-r111-close'))closeGraphFind();else if(b.dataset.r111Mode)openGraphFind(b.dataset.r111Mode);else if(b.dataset.r111Next)nextGraphFind(Number(b.dataset.r111Next));else if(b.dataset.findIndex!==undefined){graphFindIndex=Number(b.dataset.findIndex);refreshGraphFind(true);}else if(b.dataset.r111Apply)applyGraphFind(b.dataset.r111Apply==='all');});});
-      graphFindPanel.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape'){e.preventDefault();closeGraphFind();$('.wb-canvas-scroll',shell)?.focus();}else if(e.key==='Enter'&&!e.isComposing){e.preventDefault();nextGraphFind(e.shiftKey?-1:1);}});
+      graphFindPanel.addEventListener('input',e=>{
+        if(e.target.id!=='r111-replacement'){graphFindIndex=0;graphFindFresh=true;}
+        refreshGraphFind(e.target.id!=='r111-replacement');
+      });
+      graphFindPanel.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;safe(()=>{if(b.hasAttribute('data-r111-close'))closeGraphFind();else if(b.dataset.r111Mode)openGraphFind(b.dataset.r111Mode);else if(b.dataset.r111Next)nextGraphFind(Number(b.dataset.r111Next));else if(b.dataset.findIndex!==undefined){graphFindFresh=false;graphFindIndex=Number(b.dataset.findIndex);refreshGraphFind(true);}else if(b.dataset.r111Apply)applyGraphFind(b.dataset.r111Apply==='all');});});
+      graphFindPanel.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape'){e.preventDefault();closeGraphFind();$('.wb-canvas-scroll',shell)?.focus();}else if(e.key==='Enter'&&!e.isComposing&&e.keyCode!==229&&e.target.tagName==='INPUT'){
+        e.preventDefault();
+        if(graphFindFresh&&!e.shiftKey){graphFindFresh=false;refreshGraphFind(true);}
+        else nextGraphFind(e.shiftKey?-1:1);
+      }});
     }
+    if(!graphFindVisible()){graphFindIndex=0;graphFindFresh=true;}
     graphFindMode=mode;graphFindOwner=project.workbook.projectId;graphFindPanel.hidden=false;for(const e of $$('[data-r111-replace]',graphFindPanel))e.hidden=mode!=='replace';refreshGraphFind(true);$('#r111-query',graphFindPanel).focus();return true;
   }
   function copyGraphInstance(){const i=graphObject?.kind==='instance'&&project.instances.find(i=>i.id===graphObject.id);if(!i)return false;const m=project.modules.find(m=>m.name===i.module);graphClipboard={instance:A.clone(i),module:W.interfaceKey(m),projectId:project.workbook.projectId,inputs:A.clone(project.connections.filter(c=>c.instance===i.id&&m.ports.some(p=>p.name===c.port&&p.direction==='input')))};return true;}
@@ -593,7 +611,8 @@
     go('graph');selectGraphInstance(id);
     const b=window.WIUTopScene.create(project).placed.find(x=>x.instance.id===id),sc=$('.wb-canvas-scroll',shell);
     if(b&&sc){
-      graphZoom=Math.max(.65,graphZoom||1);sc.scrollLeft=0;sc.scrollTop=0;
+      previousGraphView={zoom:graphZoom,pan:{...graphPan}};
+      graphZoom=Math.max(Math.min(1,(sc.clientWidth-64)/b.width),graphZoom||1);sc.scrollLeft=0;sc.scrollTop=0;
       graphViewportAuto=false;graphPan={x:sc.clientWidth/2-(b.x+b.width/2)*graphZoom,y:Math.min(80,sc.clientHeight/4)-b.y*graphZoom};applyGraphZoom();
       $$('[data-graph-drag]',shell).find(h=>h.dataset.graphDrag===id)?.focus({preventScroll:true});
     }
@@ -644,10 +663,13 @@
     resetFilters();connectionScope={left,right,keys:[from.key,to.key],net:m.net};scopeOwner=project.workbook.projectId;
     focusedPin='';connectionView='table';go('connections');return true;
   }
-  function openGraphTable(data={}){
-    if(tab==='connections')return;
-    if(!data.pin&&!data.id&&followSelectedNet('table'))return;
-    if(tab==='groupGraph'&&followMember(groupUI.member(),'table'))return;
+  function openGraphTable(data={},mode='table'){
+    if(tab==='connections'){
+      if(connectionView==='multi'&&mode==='table'&&$('.pt-grid',shell)?.finishPortEdit?.()!==false&&!hPending){connectionView='table';render();}
+      return;
+    }
+    if(mode==='table'&&!data.pin&&!data.id&&followSelectedNet('table'))return;
+    if(mode==='table'&&tab==='groupGraph'&&followMember(groupUI.member(),'table'))return;
     if(tab==='pairGraph'&&followMember(pairUI.member(),'table'))return;
     if(tab==='pairGraph'){
       resetFilters();connectionScope=pairUI.scope();scopeOwner=project.workbook.projectId;
@@ -656,14 +678,14 @@
     const sc=$('.wb-canvas-scroll',shell);
     if(sc)graphTableOrigin={projectId:project.workbook.projectId,scrollX:sc.scrollLeft,scrollY:sc.scrollTop,filter,instanceFilter,onlyUnbound,selected:[...selected],connectionView,focusedPin};
     const obj=tab==='graph'&&graphObject?.projectId===project.workbook.projectId?graphObject:null;
-    const pin=data.pin||(!data.id&&obj?.kind==='pin'?obj.id:'');
+    const pin=mode==='multi'?'':data.pin||(!data.id&&obj?.kind==='pin'?obj.id:'');
     const row=pin&&A.pinRows(project).find(r=>r.key===pin);
     const id=data.id||row?.instance||(obj?.kind==='instance'?obj.id:'');
     resetFilters();connectionView='table';
     if(project.instances.some(i=>i.id===id))instanceFilter=id;
     focusedPin=row?.key||'';
     if(row){filter=row.port.name;selected.add(row.key);if(graphTableOrigin)graphTableOrigin.pinKey=row.key;}
-    go('connections');
+    go('connections',mode);
   }
   function selectGraphGroup(key,append=false){
     graphPinSelection.clear();
@@ -818,7 +840,8 @@
     const rows=issueList.slice(0,150).map((issue,index)=>'<tr><td>'+(index+1)+'</td><td>'+esc(issue.reason||(issue.kind==='overlap'?'不同 net 共線':'跳線排版尚未完成'))+clearanceDetail(issue)+'</td><td><code>'+esc(issue.nets.join(' / '))+'</code></td><td>'+locate(issue)+'</td></tr>').join('');
     const gates=window.WIUTopScene.exportDiagnostics(project);
     const gatesMarkup='<p><b>VBS 下載：</b>'+(gates.canExport?'目前圖面可產生 VBS；電氣與幾何提醒都不阻擋下載。':'圖面產生失敗：'+esc(gates.blockers.map(x=>x.message).join('；')))+'</p>'+(gates.electricalIssues.length?'<p class="a-note a-warn"><b>電氣檢查：</b>'+esc(gates.electricalIssues.slice(0,10).map(x=>x.code+' '+x.message).join('；'))+'。圖面可下載不代表設計通過。</p>':'');
-    const body=gatesMarkup+'<p>這是圖面幾何檢查，不是 RTL 接線檢查。相同 net 的分岔才畫接點；不同 net 正交跨線由連續線路本體形成跳線。不同 net 共用同一條線段不能用半圓表示，需調整線路。<\/p>'+
+    const count=V.geometryCount(scene);
+    const body=gatesMarkup+'<p><b>圖面品質 · '+count.toLocaleString('en-US')+' 項幾何提醒</b> · 僅供排版參考，不影響 RTL 匯出。</p><p>相同 net 的分岔才畫接點；不同 net 正交跨線由連續線路本體形成跳線。不同 net 共用同一條線段不能用半圓表示，需調整線路。<\/p>'+
       '<p><b>本張圖：<\/b>'+summary.branches+' 條可繪製分支、'+summary.bridges+' 個正交／曲線交叉跳線、'+summary.junctions+' 個接點、'+summary.overlaps+' 處異源共線、'+(summary.sharedSourceLeads||0)+' 處同源短引出、'+summary.unresolved+' 處無法安全放置跳線；自動改道 '+summary.trackMoves+' 段。<\/p>'+
       '<p>相鄰線的外緣淨距：水平至少 2 pad（28 單位），垂直至少 1 pad（14 單位）。線距不足 '+spacing+' 項，pad 或 Block 安全距離不足 '+(quality?.finalInvalid||0)+' 條。</p>'+
       (scene.autoSize?.active?'<p><b>Top 自動排版／擴張：<\/b>寬度 +'+scene.autoSize.widthAdded+'，高度 +'+scene.autoSize.heightAdded+'，重排 '+scene.autoSize.changedInstances+' 個 Block。網站及 Visio 使用同一份座標。<\/p>':'')+
@@ -936,6 +959,12 @@
     const edit=e.target.closest('[data-branch-edit]');if(edit){e.preventDefault();e.stopImmediatePropagation();editBranch(edit.dataset.branchEdit,edit);return;}
     const hit=e.target.closest('[data-wire-hit]');if(hit){branchAt(hit,e);e.preventDefault();e.stopImmediatePropagation();selectGraphNet(hit.dataset.wireHit,e.ctrlKey||e.metaKey);return;}
     if((graphObject||graphNetFocus.size||graphGroupFocus.size||graphPinSelection.size)&&e.target.closest('.wb-canvas')&&!e.target.closest('button,input,[data-graph-drag],[data-top-drag]'))clearGraphNetFocus();
+  },true);
+  shell.addEventListener('dblclick',e=>{
+    const title=e.target.closest?.('[data-graph-drag]');
+    // Pins and wire labels keep their own double-click behavior.
+    if(!title||!graphActive()||graphSuppressClick||e.button!==0||e.ctrlKey||e.shiftKey||e.altKey||e.metaKey)return;
+    e.preventDefault();e.stopImmediatePropagation();safe(()=>hEnter(title.dataset.graphDrag));
   },true);
   shell.addEventListener('dblclick',e=>{const hit=e.target.closest?.('[data-wire-hit]');if(hit){e.preventDefault();e.stopImmediatePropagation();branchAt(hit,e);selectGraphNet(hit.dataset.wireHit);editBranch('label');return;}const handle=e.target.closest?.('[data-graph-drag]');if(handle){e.preventDefault();selectGraphInstance(handle.dataset.graphDrag);instanceForm(handle.dataset.graphDrag);return;}
     const label=e.target.closest?.('[data-wire-name]');
@@ -1203,9 +1232,16 @@ function practiceImport(){
   }
   function previewWorkbook(raw){const incoming=W.read(raw);
     const large=incoming.project.connections.length>=600&&incoming.project.instances.length>=4&&incoming.workspace.view!=='diagram'&&incoming.workspace.tab==='graph'&&(!incoming.workspace.graphZoom||incoming.workspace.graphZoom<.35);
-    const jump=large&&Number(raw.appVersion||0)<149;
-    const startChoice=large?'<label class="r149-arch-first"><input type="checkbox" id="r149-arch-first" '+(jump?'checked':'')+'> 先看系統架構</label><p class="a-hint">共 '+incoming.project.connections.length.toLocaleString('en-US')+' 筆接線. 可從實例追到個別訊號, 或取消勾選回到儲存的完整接線圖.</p>':'';
-    openDialog('開啟 '+esc(incoming.project.top),'<p>'+incoming.project.modules.length+' 個模組定義 · '+incoming.project.instances.length+' 顆實例 · '+(incoming.origin==='practice'?'練習專案：會在隔離環境開啟':'完整專案')+'<\/p>'+startChoice+incoming.warnings.map(x=>'<p class="a-note">'+esc(x)+'<\/p>').join(''),'開啟專案',()=>{dialog.close();if(incoming.origin==='practice'&&sessionKind==='user')beginPractice(incoming.project,incoming.workspace.tab||'graph');else commit(()=>{project=incoming.project;graphNeedsPrepare=true;draft=null;},null,{deferRender:true});restoreWorkspace(large&&$('#r149-arch-first',dialog)?.checked?{...incoming.workspace,tab:'system'}:incoming.workspace);saved=JSON.stringify(whole());renderWorkbook();if(sessionKind==='user')stash();});}
+    const jump=large&&Number(raw.appVersion||0)<154;
+    const startChoice=large?'<label class="r149-arch-first"><input type="checkbox" id="r149-arch-first" '+(jump?'checked':'')+'> 先看系統架構</label><p class="a-hint">共 '+incoming.project.connections.length.toLocaleString('en-US')+' 筆接線. 先看系統架構, 用群組圖核對介面, 再到接線圖查訊號. 取消勾選可回到已存的接線圖.</p>':'';
+    openDialog('開啟 '+esc(incoming.project.top),'<p>'+incoming.project.modules.length+' 個模組定義 · '+incoming.project.instances.length+' 顆實例 · '+(incoming.origin==='practice'?'練習專案：會在隔離環境開啟':'完整專案')+'<\/p>'+startChoice+incoming.warnings.map(x=>'<p class="a-note">'+esc(x)+'<\/p>').join(''),'開啟專案',()=>{dialog.close();if(incoming.origin==='practice'&&sessionKind==='user')beginPractice(incoming.project,incoming.workspace.tab||'graph');else commit(()=>{project=incoming.project;graphNeedsPrepare=true;draft=null;},null,{deferRender:true});const startSystem=large&&$('#r149-arch-first',dialog)?.checked;
+      restoreWorkspace(startSystem?{...incoming.workspace,tab:'system'}:incoming.workspace);
+      // On old projects the saved crop can miss every block. Keep it one Back away.
+      if(startSystem&&jump&&Number.isFinite(incoming.workspace.graphZoom)){
+        previousGraphView={zoom:graphZoom,pan:{...graphPan}};
+        graphReadablePending=graphViewportAuto=true;
+      }
+      saved=JSON.stringify(whole());renderWorkbook();if(sessionKind==='user')stash();});}
   function readLegacyDiagram(raw){if(raw.version!==undefined&&(!Number.isInteger(raw.version)||raw.version<1||raw.version>5))throw Error('不支援這個舊圖檔版本。');openDialog('匯入舊版介面圖','<p>保留圖面原文並加入目前專案的「舊版保留圖面」，不會取代 Top 接線。<\/p>','保留圖面',()=>{commit(()=>{project.workbook.recovered.push({id:uid(),label:(raw.state||raw).moduleName||'舊版圖面',diagram:A.clone(raw)});});dialog.close();go('modules');});}
   function recoveredSheet(id){const entry=project.workbook.recovered.find(x=>x.id===id);if(!entry)return;const raw=entry.diagram.state||entry.diagram;openDialog('核對舊圖面 '+esc(raw.moduleName),'<p>請為這份介面設定不重複的 module 名稱。舊版圖面將成為可放入 Top 的介面骨架；現有接線不變。<\/p><label>Module 名稱<input id="wb-recovered-name" value="'+esc(C.validName(raw.moduleName)?raw.moduleName:'recovered_module')+'"><\/label><button data-action="discard-recovered" data-id="'+esc(id)+'">捨棄這份保留圖面…</button>','加入模組頁',()=>{const made=W.createModule(project,$('#wb-recovered-name',dialog).value.trim()),d=A.clone(raw);d.moduleName=made.project.modules.find(m=>m.id===made.id).name;const parsed=window.WIUBridge?.parseSheet(d,project.defineConfig);if(!parsed)throw Error('介面圖解析器尚未就緒。');const result=W.applyDiagram(made.project,made.id,d,parsed);result.project.workbook.recovered=result.project.workbook.recovered.filter(x=>x.id!==id);commit(()=>{project=result.project;});dialog.close();openSheet(made.id);});}
   function fitGraphBounds(canvas,sc){
@@ -1217,8 +1253,12 @@ function practiceImport(){
     canvas.dataset.smallTitles=String(zoom<.68);
     if(zoom>=.68)return;
     const list=canvas.querySelectorAll('.r107-block-title[data-arch-width]');
+    const labels=[...list].map((b,i)=>window.WIUGroupDiagram.shortLabel(b.dataset.fullName||b.title,Number(b.dataset.archWidth)*zoom,i));
+    const used=new Set(),repeated=new Set();
+    for(const label of labels){if(used.has(label))repeated.add(label);used.add(label);}
     for(const [i,b] of [...list].entries()){
-      const t=b.querySelector('.wiu-instance-name'),next=window.WIUGroupDiagram.shortLabel(b.title,Number(b.dataset.archWidth)*zoom,i);
+      const t=b.querySelector('.wiu-instance-name');
+      const next=repeated.has(labels[i])?'#'+(i+1):labels[i];
       if(t&&t.textContent!==next)t.textContent=next;if(t){const width=Number(b.dataset.archWidth)*zoom,size=Math.max(10,Math.min(13,(width-3)/Math.max(1,next.length*.57)));t.style.fontSize=size/zoom+'px';t.style.letterSpacing=width<34?(-.4/zoom)+'px':'';}
     }
   }
@@ -1237,8 +1277,15 @@ function practiceImport(){
     if(mode==='back'){if(previousGraphView){const next={zoom:graphZoom,pan:{...graphPan}};graphZoom=previousGraphView.zoom;graphPan={...previousGraphView.pan};previousGraphView=next;applyGraphZoom();}return;}
     previousGraphView={zoom:graphZoom,pan:{...graphPan}};graphReadablePending=false;
     if(mode==='all'){fitGraphBounds(canvas,sc);}
-    else if(mode==='selection'){const scene=window.WIUTopScene.create(project),b=graphObject?.kind==='instance'?scene.placed.find(x=>x.instance.id===graphObject.id):null;if(!b){toast('請先選取要定位的 Block。');return;}graphZoom=Math.min(1.5,(sc.clientWidth-100)/b.width,(sc.clientHeight-100)/b.height);graphPan={x:sc.clientWidth/2-(b.x+b.width/2)*graphZoom,y:sc.clientHeight/2-(b.y+b.height/2)*graphZoom};}else if(mode==='read'){graphZoom=1;graphPan={x:24,y:24};}
-    else if(mode==='fit'){const raw=Math.min(1,(sc.clientWidth||1100)/Number(canvas.dataset.graphWidth||1400),(sc.clientHeight||600)/(parseFloat(canvas.style?.height)||600));graphZoom=Math.max(.30,raw);graphPan=raw<.30?{x:(sc.clientWidth||1100)/2-(Number(canvas.dataset.graphFocusX)||0)*graphZoom-120,y:(sc.clientHeight||600)/2-(Number(canvas.dataset.graphFocusY)||0)*graphZoom-120}:{x:0,y:0};if(raw<.30)toast('全圖太大，已切到可閱讀比例；使用 WASD／方向鍵平移。');}
+    else if(mode==='selection'){const scene=window.WIUTopScene.create(project),b=graphObject?.kind==='instance'?scene.placed.find(x=>x.instance.id===graphObject.id):null;if(!b){toast('請先選取要定位的 Block。');return;}graphZoom=Math.min(1.5,Math.max(1,sc.clientWidth-100)/b.width,Math.max(1,sc.clientHeight-100)/b.height);graphPan={x:sc.clientWidth/2-(b.x+b.width/2)*graphZoom,y:sc.clientHeight/2-(b.y+b.height/2)*graphZoom};}else if(mode==='read'){graphZoom=1;graphPan={x:24,y:24};}
+    else if(mode==='fit'){
+      const scene=window.WIUTopScene.peek(project),box=scene?.placed.find(b=>b.instance.id===graphObject?.id)||scene?.placed[0];
+      fitGraphBounds(canvas,sc);
+      if(box&&graphZoom<.85){
+        graphZoom=Math.min(1,Math.max(.85,(sc.clientWidth-80)/box.width));
+        graphPan={x:sc.clientWidth/2-(box.x+box.width/2)*graphZoom,y:Math.min(56,Math.max(32,(sc.clientHeight-box.height*graphZoom)/2))-box.y*graphZoom};
+      }
+    }
     else if(mode==='width'){graphZoom=Math.max(.08,Math.min(8,(sc.clientWidth||1100)/Number(canvas.dataset.graphWidth||1400)));graphPan={x:0,y:0};}
     else {const now=Number(canvas.style.zoom)||1,r=canvas.getBoundingClientRect(),v=sc.getBoundingClientRect(),point=anchor||{x:v.left+sc.clientWidth/2,y:v.top+sc.clientHeight/2};graphZoom=Math.max(Math.min(.08,window.WIUSceneViewport.fit(window.WIUTopScene.peek(project)||{width:1400,height:600},sc.clientWidth,sc.clientHeight).zoom),Math.min(8,typeof mode==='number'?mode:mode==='in'?now*1.2:mode==='out'?now/1.2:1));graphPan.x+=(point.x-r.left)*(1-graphZoom/now);graphPan.y+=(point.y-r.top)*(1-graphZoom/now);}
     applyGraphZoom();
@@ -1511,10 +1558,26 @@ function practiceImport(){
     const table=$('.r132-review-table',shell);
     if(!table)return;
     const review=netReview(),NR=window.WIUNetReview;
-    if(tableProjection)tableProjection.review=review;
+    if(tableProjection){
+      const m=tableProjection;
+      m.review=review;
+      // While typing, update the marker without replacing inputs or moving the caret.
+      const prior=m.retained.size;
+      for(const key of m.edited){
+        const end=review.byKey.get(key);
+        if(end&&!NR.matchesFilter(end,review.peers(key),onlyUnbound,filter))m.retained.add(key);
+        else m.retained.delete(key);
+      }
+      if(prior!==m.retained.size){
+        const summary=$('.r146-context',shell);
+        if(summary)summary.outerHTML=connectionScopeSummary(m.all,m.shown);
+        syncSelectAll($('#a-select-all',shell));
+      }
+    }
     for(const tr of $$('tbody tr',table)){
       const row=review.byKey.get(tr.dataset.rowKey||tr.dataset.topKey);
       if(!row)continue;
+      tr.toggleAttribute('data-retained',!!tableProjection?.retained.has(row.key));
       const links=review.peers(row.key);
       const dest=$('.r132-destinations',tr),status=$('[data-row-status]',tr);
       // Refresh the affected labels without replacing any live binding inputs.
@@ -1645,7 +1708,7 @@ function practiceImport(){
     }
   }
   const labels={system:'系統架構',pairGraph:'接線圖 · 雙端接線',groupGraph:'接線圖 · Group',graph:'Top 結構與接線',home:'首頁',start:'建立設計',setup:'建立設計',modules:'放入模組',lesson:'第一個 Top',bundle:'RTL 與外部工具工作包',connections:'接腳與連線',defines:'條件與位寬',ports:'Top 對外接腳',nets:'內部接線',assigns:'訊號運算',advanced:'進階 org',check:'檢查設計',export:'取得成果',sources:'來源檔案',help:'說明中心'};
-  function go(next){
+  function go(next,tableMode){
     if(whole().hierarchy&&['bundle','export','check'].includes(next)){hReview();return;}
     if(hRoot&&['home','setup','lesson','start','sources','defines','advanced'].includes(next)){
       toast('請先回到根層管理工程。');return;
@@ -1665,7 +1728,7 @@ function practiceImport(){
       graphTableOrigin=null;
       if(back){filter=back.filter;instanceFilter=back.instanceFilter;onlyUnbound=back.onlyUnbound;selected=new Set(back.selected);connectionView=back.connectionView;focusedPin=back.focusedPin;}
     }
-    window.WIUBridge?.finish();if(currentView==='diagram'){lastDesignView='diagram';lastDesignModule=activeModule;}else if(!['home','help','bundle','export','check','lesson'].includes(tab)){lastDesignView='assembly';lastDesignTab=tab;}if(dialog.open)focusTaskAfterClose=true;dialog.close();tab=next==='start'?'setup':next;if(!['home','help','bundle','export','check','lesson'].includes(tab))lastDesignTab=tab;if(tab!=='home'&&tab!=='help')priorWorkTab=tab;view('assembly');render();focusStep();
+    window.WIUBridge?.finish();if(currentView==='diagram'){lastDesignView='diagram';lastDesignModule=activeModule;}else if(!['home','help','bundle','export','check','lesson'].includes(tab)){lastDesignView='assembly';lastDesignTab=tab;}if(dialog.open)focusTaskAfterClose=true;dialog.close();if(next==='connections'&&tableMode)connectionView=tableMode;tab=next==='start'?'setup':next;if(!['home','help','bundle','export','check','lesson'].includes(tab))lastDesignTab=tab;if(tab!=='home'&&tab!=='help')priorWorkTab=tab;view('assembly');render();focusStep();
     if(back&&tab==='graph'){const sc=$('.wb-canvas-scroll',shell);if(sc){sc.scrollLeft=back.scrollX;sc.scrollTop=back.scrollY;}}
   }
   function stepFooter(){return '';}
@@ -1680,7 +1743,7 @@ function practiceImport(){
     if(tab!=='graph')pauseGraph('navigation');
     const priorCanvas=currentView==='assembly'&&tab==='graph'&&lastPanel==='graph'?$('.wb-canvas',shell):null;
     const anchor=priorCanvas?.getBoundingClientRect?.(),scrollNodes=[];
-    if(anchor){graphZoom=Number(priorCanvas.style.zoom)||graphZoom;for(let n=shell.parentElement;n;n=n.parentElement)scrollNodes.push([n,n.scrollLeft,n.scrollTop]);}
+    if(anchor){if(!graphReadablePending&&!graphViewportAuto)graphZoom=Number(priorCanvas.style.zoom)||graphZoom;for(let n=shell.parentElement;n;n=n.parentElement)scrollNodes.push([n,n.scrollLeft,n.scrollTop]);}
     renderWorkbook();
     if(tab==='start')tab='setup';
     rowIssues=issues();
@@ -1693,7 +1756,7 @@ function practiceImport(){
     if(tab!=='help')priorWorkTab=tab;
     const guided=tab==='lesson',location=guided?'入門導讀':tab==='help'?'使用說明':'Top 工作區 / '+(labels[tab]||tab);
     shell.innerHTML=recovery+'<main class="a-main fg-main"><section class="a-panel ux-panel fg-panel" aria-label="'+esc(labels[tab]||tab)+'">'+(project.flow?.tutorial?learningBanner():'')+renderPanel(rows,all)+'<\/section><\/main>'+rtlDock();
-    mountWindow();if(tab==='connections'&&connectionView==='multi')mountPorts();$('.a-panel',shell).scrollTop=oldScroll;exportSnapshot=JSON.stringify(project);lastPanel=tab;renderWorkbook();inlineTop();disabledReasons(shell);applyGraphZoom();applyGraphNetFocus();if(tab==='system')systems.mount($('.wiu-system',shell));if(tab==='groupGraph')groupUI.afterRender();if(tab==='pairGraph')pairUI.afterRender();
+    mountWindow();if(tab==='connections'&&connectionView==='multi')mountPorts();$('.a-panel',shell).scrollTop=oldScroll;exportSnapshot=JSON.stringify(project);lastPanel=tab;inlineTop();disabledReasons(shell);applyGraphZoom();applyGraphNetFocus();if(tab==='system')systems.mount($('.wiu-system',shell));if(tab==='groupGraph')groupUI.afterRender();if(tab==='pairGraph')pairUI.afterRender();
     refreshIssueQueue();
     // Preserve the explicit viewport transform. DOM auto-scroll must not accumulate into graphPan.
     if(anchor)for(const [n,x,y] of scrollNodes){n.scrollLeft=x;n.scrollTop=y;}
@@ -1727,7 +1790,7 @@ function practiceImport(){
     if(tab==='groupGraph')return renderGroupPanel();
     if(tab==='graph'){
       const scene=backgroundScene();
-      return V.graph(project,graphStart,{scene,routingStatus:backgroundStatus(scene),viewport:graphWindow(scene),artwork:graphArtwork,focus:graphFocus,groups:graphGroupPanel,connectMode:graphConnectMode});
+      return V.graph(project,graphStart,{scene,multi:hasRepeatedModules(),routingStatus:backgroundStatus(scene),viewport:graphWindow(scene),artwork:graphArtwork,focus:graphFocus,groups:graphGroupPanel,connectMode:graphConnectMode});
     }
     if(tab==='setup')return flowUI.start();
     if(tab==='modules')return renderModuleWorkspace();
@@ -1745,7 +1808,7 @@ function practiceImport(){
   }
   function emptyStart(){if(flowUI&&!project.modules.length)return flowUI.start();if(project.modules.length)return '<div class="a-empty"><span class="a-eyebrow">RTL 已匯入<\/span><h2>接著，把模組加入這個 Top。<\/h2><p>module 是介面定義；instance 是這個 Top 裡實際使用的一份模組。選一個加入後，就會看到它的接腳。<\/p>'+project.modules.map(m=>'<div class="a-card"><b>'+esc(m.name)+'<\/b> · '+m.ports.length+' ports <button data-action="instance-add" data-id="'+esc(m.name)+'">＋ 加入 instance<\/button><\/div>').join('')+'<\/div>';return '<div class="a-empty"><div class="a-eyebrow">WRAPITFUP · TOP 組裝<\/div><h2>先完成一個 Top，再處理大型設計。<\/h2><p>工具幫你宣告線名、展開接線並生成 .v 與 .org。第一次使用，可以用兩個小模組練習，不必先學 gen_top 語法。<\/p><div class="a-actions"><button class="a-primary" data-action="learning-start">開始 5 分鐘練習 →<\/button><button data-action="readme">先讀操作說明<\/button><\/div><div class="a-choice-grid a-start-options"><button data-action="import-rtl"><b>用我的子模組 RTL<\/b><span>匯入 .v／.sv，確認後直接建立 instances。<\/span><\/button><button data-action="load"><b>繼續上次的 WIU 專案<\/b><span>開啟 .wiu.json，恢復名稱、接線與設定。<\/span><\/button><button data-action="import-org"><b>從既有 org 開始<\/b><span>先備好子模組 RTL，再核對匯入結果。<\/span><\/button><\/div><p class="a-hint">選「介面圖」編輯接腳. 使用外部產生器前, 可在 Linux 工作包預覽 org 和設定檔.<\/p><\/div>';}
   function renderOrphans(){const keys=new Set(A.pinRows(project).map(r=>r.key));const lost=project.connections.filter(c=>!keys.has(c.instance+'::'+c.port));return lost.length?'<div class="a-note a-warn"><b>'+lost.length+' 個既有綁定找不到有效 pin<\/b><p>可能由 define 切換造成。先確認組態；也可以明確移除下面不再需要的綁定。<\/p>'+lost.map(c=>'<div class="a-include-row"><code>'+esc((project.instances.find(i=>i.id===c.instance)?.name||c.instance)+'.'+c.port+' → '+(c.expr||'刻意不接 NC'))+'<\/code><button data-action="orphan-remove" data-id="'+esc(c.id)+'">移除綁定…<\/button><\/div>').join('')+'<\/div>':'';}
-  function connectionScopeSummary(rows,shown){
+  function connectionScopeSummary(rows,shown,kept=tableProjection?.retained.size||0){
     const names=new Map(project.instances.map(i=>[i.id,i.name]));names.set('@top','Top');
     const valid=new Set(rows.filter(r=>!r.top).map(r=>r.key)),visible=new Set(shown.map(r=>r.key));
     const chosen=[...selected].filter(k=>valid.has(k)),count=chosen.length,hidden=chosen.filter(k=>!visible.has(k)).length;
@@ -1756,6 +1819,7 @@ function practiceImport(){
       pair?'<button class="r146-filter-chip" data-action="clear-connection-scope" title="移除兩端範圍">'+pair+' ×</button>':'',
       cell?'<button class="r146-filter-chip" data-action="clear-pin-scope" title="取消指定接腳">只看 '+esc(one?one.instanceName+'.'+one.port.name:cell)+' ×</button>':'',
       '<span class="r146-row-count">顯示 '+shown.length+' / '+rows.length+' 筆</span>',
+      kept?'<span class="wiu-kept" title="變更篩選後移除. 全選只勾選符合條件的列.">含 '+kept+' 筆已改動，暫留至下次篩選</span>':'',
       filtered&&!scope?'<button data-action="clear-filters">顯示全部</button>':''
     ];
     if(count){
@@ -1783,7 +1847,7 @@ function practiceImport(){
       if(box.checked!==checked)box.checked=checked;
       if(checked)n++;
     }
-    const matches=filteredKeys();n=matches.filter(k=>selected.has(k)).length;all.checked=n>0&&n===matches.length;all.indeterminate=n>0&&n<matches.length;
+    syncSelectAll(all);
     const rows=A.pinRows(project);
     if(connectionScope&&[connectionScope.left,connectionScope.right].includes('@top')||instanceFilter==='@top'){
       for(const net of project.nets)if(net.direction!=='wire')rows.push({top:true,key:'top::'+net.id});
@@ -1838,11 +1902,34 @@ function practiceImport(){
   // r149. One projection of the full review drives bulk actions and row rendering.
   // Keep inputs alive during scrolling. Physical table rows have variable height.
   let tableProjection=null,tableObserver=null,goToConnection='',lastTablePos=null;
-  function filteredKeys(){return (tableProjection?.shown||[]).filter(r=>!r.top).map(r=>r.key);}
+  function filteredKeys(){return (tableProjection?.shown||[]).filter(r=>!r.top&&!tableProjection.retained.has(r.key)).map(r=>r.key);}
+  function syncSelectAll(box){
+    if(!box)return;
+    const keys=filteredKeys(),count=keys.filter(k=>selected.has(k)).length;
+    box.checked=keys.length>0&&count===keys.length;
+    box.indeterminate=count>0&&count<keys.length;
+    box.disabled=!keys.length;
+    box.title='選取所有符合篩選的 '+keys.length+' 個實例接腳';
+    box.setAttribute('aria-label',box.title);
+  }
+  function projectionKey(){
+    return JSON.stringify([project.workbook?.projectId,instanceFilter,filter,onlyUnbound,connectionScope,graphTableOrigin?.pinKey]);
+  }
+  function rememberEdit(key){
+    const m=tableProjection;
+    if(m?.node?.isConnected&&(filter||onlyUnbound)&&m.key===projectionKey())m.edited.add(key);
+  }
+  function focusLocatedRow(row){
+    const field=row?.querySelector('input[data-connection]');
+    if(!field)return;
+    row.scrollIntoView({block:'center',inline:'nearest'});
+    field.focus({preventScroll:true});
+    field.scrollIntoView({block:'nearest',inline:'nearest'});
+  }
   function rangePlaceholder(size){return '<tr class="wiu-pad" aria-hidden="true"><td colspan="8" style="height:'+Math.max(0,size)+'px"></td></tr>';}
-  function startWindow(all,shown,review,line){
+  function startWindow(all,shown,review,line,edited,retained){
     const prev=tableProjection,box=$('.r146-table-box',shell);
-    const key=JSON.stringify([project.workbook?.projectId,instanceFilter,filter,onlyUnbound,connectionScope,graphTableOrigin?.pinKey]);
+    const key=projectionKey();
     const n=shown.length,estimate=58,rs=Array.from({length:n},()=>estimate);
     let scroll=0,x=0;
     if(box&&prev&&prev.key===key&&prev.node===box){
@@ -1854,7 +1941,7 @@ function practiceImport(){
     const idx=jump?shown.findIndex(r=>r.key===jump):-1;
     if(idx>=0)scroll=Math.max(0,rs.slice(0,idx).reduce((a,b)=>a+b,0)-150);
     const expanded=new Set();
-    const model=tableProjection={all,shown,key,review,rs,scroll,x,idx,expanded,active:n>90,line};
+    const model=tableProjection={all,shown,key,review,rs,scroll,x,idx,expanded,edited,retained,active:n>90,line};
     if(!model.active)return shown.map(line).join('');
     return rangePlaceholder(n*estimate);
   }
@@ -1864,14 +1951,8 @@ function practiceImport(){
     if(!box||!m){tableProjection=null;return;}
     m.node=box;
     const table=$('.r132-review-table',box),body=table.tBodies[0],n=m.shown.length;
-    const selectAll=$('#a-select-all',box),keys=filteredKeys();
-    if(selectAll){
-      const count=keys.filter(k=>selected.has(k)).length;
-      selectAll.indeterminate=count>0&&count<keys.length;
-      selectAll.title='選取所有符合篩選的 '+keys.length+' 個實例接腳';
-      selectAll.setAttribute('aria-label',selectAll.title);
-    }
-    if(!m.active){box.scrollTop=m.scroll;box.scrollLeft=m.x;return;}
+    syncSelectAll($('#a-select-all',box));
+    if(!m.active){box.scrollTop=m.scroll;box.scrollLeft=m.x;if(m.idx>=0)focusLocatedRow(body.rows[m.idx]);return;}
     table.setAttribute('aria-rowcount',n+1);
     const nodes=new Map(),offset=new Float64Array(n+1);
     const calc=()=>{for(let i=0;i<n;i++)offset[i+1]=offset[i]+m.rs[i];};
@@ -1926,11 +2007,13 @@ function practiceImport(){
     box.addEventListener('scroll',request,{passive:true});
     box.addEventListener('toggle',e=>{const tr=e.target.closest('tr[data-n]');if(tr){const key=m.shown[+tr.dataset.n].key;if(e.target.open)m.expanded.add(key);else m.expanded.delete(key);forceMeasure=true;request();}},true);
     box.scrollTop=m.scroll;box.scrollLeft=m.x;draw();
-    if(m.idx>=0)nodes.get(m.idx)?.scrollIntoView({block:'center'});
+    // Pointer actions may defer rendering until after the original click handler.
+    if(m.idx>=0)focusLocatedRow(nodes.get(m.idx));
     tableObserver=new ResizeObserver(()=>{forceMeasure=true;request();});tableObserver.observe(box);
   }
   // Only touch result nodes. A search keeps the input, composition, caret and toolbar alive.
   function filterTable(){
+    tableProjection?.edited.clear();
     const host=$('.r119-connections',shell),old=$('.r146-context',shell);
     if(!host||!old||fieldDrafts.size||connectionView==='cards'){render();return;}
     const partial=document.createElement('div');
@@ -1954,7 +2037,10 @@ function practiceImport(){
   function renderConnectionTable(rows){
     if(!project.instances.length)return emptyStart();
     const review=netReview(),NR=window.WIUNetReview,scope=typeof connectionScope==='undefined'?null:connectionScope;
-    const {all,visible:shown,peers}=NR.tableProjection(review,rows,{scope,instance:instanceFilter,pin:graphTableOrigin?.pinKey,unbound:onlyUnbound,query:filter});
+    // Retain edited rows only in the current live sheet. No project or saved filter changes.
+    const prev=tableProjection;
+    const edited=prev?.node?.isConnected&&prev.key===projectionKey()&&!goToConnection?prev.edited:new Set();
+    const {all,visible:shown,peers,retained}=NR.tableProjection(review,rows,{scope,instance:instanceFilter,pin:graphTableOrigin?.pinKey,unbound:onlyUnbound,query:filter,edited});
     const owners=[{id:'@top',name:'Top 對外接腳'},...project.instances].filter(i=>!scope||[scope.left,scope.right].includes(i.id));
     const tools=`<div class="a-toolbar r146-table-tools">
       <input type="search" id="a-filter" placeholder="搜尋實例、群組、接腳或線名" value="${esc(filter)}" aria-label="搜尋連線">
@@ -1962,7 +2048,6 @@ function practiceImport(){
       <label><input type="checkbox" id="a-unbound" ${onlyUnbound?'checked':''}> 只看未接</label>
       <button data-action="suggest" title="檢視同名建議，確認後才接線">同名建議</button>
       <button data-action="paste-connections">貼上接線表</button>
-      ${hasRepeatedModules()?'<button data-action="ports-view" title="同一模組的多個實例並排編輯">多埠並排</button>':''}
       <details class="r69-menu"><summary>更多接線工具</summary><div>
         <button data-action="ux-connection-view" data-kind="cards">逐一接線</button>
         <button data-action="group-match">群組配對</button>
@@ -1970,7 +2055,7 @@ function practiceImport(){
         <button data-tab="assigns">訊號運算 · assign</button><button data-tab="defines">Defines</button>
       </div></details>
     </div>`;
-    const inputs=shown.filter(r=>!r.top),allSelected=inputs.length&&inputs.every(r=>selected.has(r.key));
+    const inputs=shown.filter(r=>!r.top&&!retained.has(r.key)),allSelected=inputs.length&&inputs.every(r=>selected.has(r.key));
     const selectAll='<input type="checkbox" id="a-select-all" aria-label="選取目前顯示的實例接腳" '+(allSelected?'checked':'')+(inputs.length?'':' disabled')+'>';
     function line(r){
       const live=tableProjection?.review||review,e=live.byKey.get(r.key),links=live===review?peers.get(r.key):live.peers(r.key),key=esc(r.key),label=esc(e.label);r=e;
@@ -1984,7 +2069,7 @@ function practiceImport(){
         <td data-row-status>${topPeerStatus(links)}</td><td><button data-action="wb-open" data-id="top">Top 介面</button></td></tr>`;
       const options=[['unset','未設定'],['net','接線'],...(e.direction==='output'?[]:[['constant','常數']]),['open','空接 NC']];
       const mode=HF.bindingKind(r.expr);
-      return `<tr data-row-key="${key}">
+      return `<tr data-row-key="${key}"${retained.has(r.key)?' data-retained="true"':''}>
         <td><input type="checkbox" data-pin-select="${key}" ${selected.has(r.key)?'checked':''} aria-label="選取 ${label}"></td>${start}
         <td><div class="r119-binding">
           <select class="r118-binding-mode" data-binding-mode="${key}" aria-label="${label} 綁定狀態">${options.map(([v,t])=>'<option value="'+v+'" '+(mode===v?'selected':'')+'>'+t+'</option>').join('')}</select>
@@ -1994,9 +2079,9 @@ function practiceImport(){
         <td data-row-status>${pinStatus(r)}</td><td><button data-action="pin-connect" data-id="${key}" aria-label="設定接線 ${label}">設定</button></td>
       </tr>`;
     }
-    return tools+connectionScopeSummary(all,shown)+`<div class="a-tablebox r146-table-box"><table class="a-table r132-review-table" aria-label="接線對照表">
+    return tools+connectionScopeSummary(all,shown,retained.size)+`<div class="a-tablebox r146-table-box"><table class="a-table r132-review-table" aria-label="接線對照表">
       <thead><tr><th>${selectAll}</th><th>Instance / Group / Pin</th><th>方向</th><th>位寬</th><th>連到 Instance / Group / Pin</th><th>線名／運算式</th><th>狀態</th><th>操作</th></tr></thead>
-      <tbody>${startWindow(all,shown,review,line)}</tbody></table></div>`+
+      <tbody>${startWindow(all,shown,review,line,edited,retained)}</tbody></table></div>`+
       (!shown.length?'<div class="a-note">'+(all.length?'沒有符合篩選條件的接腳。':'目前沒有可用的接腳。')+' <button data-action="clear-filters">顯示全部</button></div>':'')+
       '<datalist id="a-net-list">'+project.nets.map(n=>'<option value="'+esc(n.name)+'">'+esc(n.direction+' '+n.range)+'</option>').join('')+'</datalist>'+
       '<p class="a-hint">清空接線會回到未設定。明確選擇「空接 NC」才會產生 .pin()。Top 對外接腳請從 Top 介面編輯。</p>';
@@ -2281,8 +2366,21 @@ function arrImportChanges(changes){return changes?.length?'<ul>'+changes.map(c=>
     openDialog('批次分配 bus 切片','<div class="r119-grid3"><label>Bus 名稱<input id="a-slice-name" value="data_bus"></label><label>起始 bit<input id="a-slice-start" type="number" min="0" value="0"></label><label>分配方向<select id="r119-slice-direction"><option value="up">由低位往高位</option><option value="down">由高位往低位</option></select></label></div><p>可調整接腳順序。依有效位寬連續分配，下一步核對每筆切片與宣告範圍。</p><div id="r119-slice-order"></div>','預覽切片',()=>{const plan=R119.slices(project,order,{name:$('#a-slice-name',dialog).value.trim(),start:Number($('#a-slice-start',dialog).value),direction:$('#r119-slice-direction',dialog).value});changePlan('核對切片順序與範圍',plan.changes,plan.nets);});
     function draw(){const host=$('#r119-slice-order',dialog);host.innerHTML=order.map((key,n)=>{const row=rows.find(r=>r.key===key);return '<div class="r119-preview-order"><code>'+esc(row.instanceName+'.'+row.port.name)+'</code><span>'+esc(pinRange(row))+'</span><button type="button" data-r119-up="'+n+'" '+(!n?'disabled':'')+' aria-label="上移 '+esc(row.port.name)+'">↑</button><button type="button" data-r119-down="'+n+'" '+(n===order.length-1?'disabled':'')+' aria-label="下移 '+esc(row.port.name)+'">↓</button></div>';}).join('');host.querySelectorAll('button').forEach(b=>b.onclick=()=>{const n=Number(b.dataset.r119Up??b.dataset.r119Down),to=n+(b.dataset.r119Up!==undefined?-1:1);[order[n],order[to]]=[order[to],order[n]];draw();});}draw();
   }
-  function saveProject(){if($('.pt-grid',shell)?.finishPortEdit?.()===false||hPending)return false;if(branchEditor&&!branchEditor.finish())return false;if(dialog.open){const message='尚未送出專案下載：請先套用或關閉目前視窗，再按 Ctrl+S。';const error=$('#a-dialog-error',dialog);if(error){error.textContent=message;error.hidden=false;}else toast(message);return false;}document.activeElement?.blur();saveState();if(pendingField&&!pendingField.element.isConnected){tab=pendingField.tab;view(pendingField.currentView);render();}if(pendingField?.element?.id==='r124-name'){toast('名稱尚未套用；請修正紅色欄位，或 Esc 取消，再儲存專案。');pendingField.element.focus({preventScroll:true});return false;}if(pendingField?.element?.dataset.wireName){toast('線名尚未套用；請修正後按 Enter，或 Esc 取消，再儲存專案。');pendingField.element.focus({preventScroll:true});return false;}if(pendingField){toast('尚未儲存：請先修正紅色欄位，或按 Esc 取消。');pendingField.element?.focus({preventScroll:true});return false;}if(window.WIUBridge?.prepareSave?.()===false||hPending)return false;const data=workbookSnapshot(),name=(sessionKind==='practice'?'practice-':'')+(hRoot?hRoot.top:filename())+'.wiu.json';download(name,asciiJson(data),'application/json');saved=JSON.stringify(whole());downloadState.project=saved;Object.assign(saveRecord(),{downloadAt:new Date().toISOString(),downloadName:name});render();notifySaveState();toast('專案下載已送出：'+name+'。請在裝置下載列表確認；本機草稿與下載檔分開保存。');return true;}
-  function topViewTabs(active){return UI.tabs(active,!!connectionScope);}
+  function saveProject(){if($('.pt-grid',shell)?.finishPortEdit?.()===false||hPending)return false;if(branchEditor&&!branchEditor.finish())return false;if(dialog.open){const message='尚未送出專案下載：請先套用或關閉目前視窗，再按 Ctrl+S。';const error=$('#a-dialog-error',dialog);if(error){error.textContent=message;error.hidden=false;}else toast(message);return false;}
+    const field=$('.r132-review-table input[data-connection]:focus',shell);
+    const caret=field&&{key:field.dataset.connection,start:field.selectionStart,end:field.selectionEnd};
+    document.activeElement?.blur();saveState();if(pendingField&&!pendingField.element.isConnected){tab=pendingField.tab;view(pendingField.currentView);render();}if(pendingField?.element?.id==='r124-name'){toast('名稱尚未套用；請修正紅色欄位，或 Esc 取消，再儲存專案。');pendingField.element.focus({preventScroll:true});return false;}if(pendingField?.element?.dataset.wireName){toast('線名尚未套用；請修正後按 Enter，或 Esc 取消，再儲存專案。');pendingField.element.focus({preventScroll:true});return false;}if(pendingField){toast('尚未儲存：請先修正紅色欄位，或按 Esc 取消。');pendingField.element?.focus({preventScroll:true});return false;}if(window.WIUBridge?.prepareSave?.()===false||hPending)return false;const data=workbookSnapshot(),name=(sessionKind==='practice'?'practice-':'')+(hRoot?hRoot.top:filename())+'.wiu.json';download(name,asciiJson(data),'application/json');saved=JSON.stringify(whole());downloadState.project=saved;Object.assign(saveRecord(),{downloadAt:new Date().toISOString(),downloadName:name});render();
+    if(caret){
+      const next=$('input[data-connection="'+CSS.escape(caret.key)+'"]',shell);
+      next?.focus({preventScroll:true});
+      next?.setSelectionRange(caret.start,caret.end);
+    }
+    notifySaveState();toast('專案下載已送出：'+name+'。請在裝置下載列表確認；本機草稿與下載檔分開保存。');return true;}
+  function topViewTabs(active){
+    const multi=active!=='pairGraph'&&hasRepeatedModules();
+    const selected=multi&&active==='table'&&connectionView==='multi'?'multi':active;
+    return UI.tabs(selected,!!connectionScope,multi);
+  }
 
   function reconcileHistorySelection(){const valid=new Set(A.pinRows(project).map(r=>r.key));selected=new Set([...selected].filter(k=>valid.has(k)));if(!valid.has(focusedPin))focusedPin='';}
   function showHistoryEffect(entry,a){
@@ -2380,7 +2478,11 @@ function arrImportChanges(changes){return changes?.length?'<ul>'+changes.map(c=>
     'net-nav-step':b=>stepLoad(Number(b.dataset.delta)),
     'net-nav-back':returnNetView,
     'net-nav-assign':()=>{dialog.close();go('assigns');},
-    'ports-view':()=>{connectionView=connectionView==='multi'?'table':'multi';render();},
+    'ports-view':()=>{
+      if(!hasRepeatedModules())return;
+      if(tab!=='connections')return openGraphTable({},'multi');
+      if(connectionView!=='multi'){connectionView='multi';render();}
+    },
     'paste-connections':()=>pasteConnections(), 'group-match':groupMatchForm,'source-preview':b=>sourcePreview(b.dataset.id),'clear-hidden-selection':()=>{const visible=new Set(filteredKeys());selected=new Set([...selected].filter(k=>visible.has(k)));updateConnectionSelection();},
     'check-scope':b=>{checkScope=b.dataset.id;go('check');},'layout-scope':scopedLayoutForm,'layout-lock':toggleLayoutLock,'config-profiles':configProfiles,'recent-download':showRecentDownload,
     'net-candidates':b=>candidateForm(b.dataset.id),
@@ -2534,7 +2636,7 @@ function arrImportChanges(changes){return changes?.length?'<ul>'+changes.map(c=>
     'download-raw':()=>confirmAction('匯出含進階原文的 org','<p>此檔案可能包含 WIU 未解析的 empty、C code、條件或其他語法，無法保證與直接 Verilog 相同。請在Linux 環境檢查 gen_top 日誌與產出的 RTL。<\/p>','下載未驗證候選檔',()=>download(filename()+'.candidate.v.org',K.org(project,{allowRaw:true}))),
     'copy-output':async()=>{const t=exportPreview(exportTab);try{await navigator.clipboard.writeText(t);toast('已複製預覽。');}catch{const range=document.createRange();range.selectNodeContents($('.a-code',shell));const s=window.getSelection();s.removeAllRanges();s.addRange(range);toast('已選取預覽，請按 Ctrl+C 複製。');}},
     'original-org':()=>download(filename()+'.original.v.org',project.originalOrg),
-    'issue-locate':b=>{connectionScope=null;if(graphTableOrigin)delete graphTableOrigin.pinKey;if(b.dataset.issueKey)issueQueueKey=b.dataset.issueKey;issueQueueOpen=true;const ref=JSON.parse(b.dataset.ref);let selector='';if(ref.type==='defines'){tab='defines';}else if(ref.type==='net'){const n=project.nets.find(n=>n.id===ref.id);tab=n?.direction==='wire'?'nets':'ports';selector='[data-net="'+CSS.escape(ref.id)+'"]'+(ref.field?'[data-field="'+CSS.escape(ref.field)+'"]':'');}else if(ref.type==='connection'){connectionView='table';const c=project.connections.find(c=>c.id===ref.id);tab='connections';filter='';onlyUnbound=false;instanceFilter=c?.instance||'';goToConnection=c?c.instance+'::'+c.port:'';selector=c?'[data-connection="'+CSS.escape(c.instance+'::'+c.port)+'"]':'';}else if(ref.type==='instance'){connectionView='table';tab='connections';filter='';onlyUnbound=false;instanceFilter=ref.id;const row=A.pinRows(project).find(r=>r.instance===ref.id&&(ref.port?r.port.name===ref.port:r.expr==null));if(row)goToConnection=row.key;if(row)selector='[data-connection="'+CSS.escape(row.key)+'"]';}else if(ref.type==='assign'){tab='assigns';selector='[data-assign="'+CSS.escape(ref.id)+'"]';}else if(ref.type==='top'){actions['project-name']();return;}else if(ref.type==='module'){const m=project.modules.find(m=>m.name===ref.id||m.id===ref.id);if(m){actions['module-view']({dataset:{id:m.name}});refreshIssueQueue();return;}}else{tab='advanced';selector=ref.type==='prelude'?'#a-prelude':'#a-advanced';}dialog.close();view('assembly');render();toggleIssueQueue(false);const el=selector?$(selector,selector==='#a-top-name'?switchbar:shell):$('.a-panel',shell);if(el){el.classList.add('r68-located');el.setAttribute('aria-invalid','true');el.scrollIntoView({block:'center'});el.focus();}}
+    'issue-locate':b=>{connectionScope=null;if(graphTableOrigin)delete graphTableOrigin.pinKey;if(b.dataset.issueKey)issueQueueKey=b.dataset.issueKey;issueQueueOpen=true;const ref=JSON.parse(b.dataset.ref);let selector='';if(ref.type==='defines'){tab='defines';}else if(ref.type==='net'){const n=project.nets.find(n=>n.id===ref.id);tab=n?.direction==='wire'?'nets':'ports';selector='[data-net="'+CSS.escape(ref.id)+'"]'+(ref.field?'[data-field="'+CSS.escape(ref.field)+'"]':'');}else if(ref.type==='connection'){connectionView='table';const c=project.connections.find(c=>c.id===ref.id);tab='connections';filter='';onlyUnbound=false;instanceFilter=c?.instance||'';goToConnection=c?c.instance+'::'+c.port:'';selector=c?'[data-connection="'+CSS.escape(c.instance+'::'+c.port)+'"]':'';}else if(ref.type==='instance'){connectionView='table';tab='connections';filter='';onlyUnbound=false;instanceFilter=ref.id;const row=A.pinRows(project).find(r=>r.instance===ref.id&&(ref.port?r.port.name===ref.port:r.expr==null));if(row)goToConnection=row.key;if(row)selector='[data-connection="'+CSS.escape(row.key)+'"]';}else if(ref.type==='assign'){tab='assigns';selector='[data-assign="'+CSS.escape(ref.id)+'"]';}else if(ref.type==='top'){actions['project-name']();return;}else if(ref.type==='module'){const m=project.modules.find(m=>m.name===ref.id||m.id===ref.id);if(m){actions['module-view']({dataset:{id:m.name}});refreshIssueQueue();return;}}else{tab='advanced';selector=ref.type==='prelude'?'#a-prelude':'#a-advanced';}dialog.close();view('assembly');render();toggleIssueQueue(false);if(ref.type==='connection'||ref.type==='instance'&&selector)return;const el=selector?$(selector,selector==='#a-top-name'?switchbar:shell):$('.a-panel',shell);if(el){el.classList.add('r68-located');el.setAttribute('aria-invalid','true');el.scrollIntoView({block:'center'});el.focus();}}
   };
   defineUI=window.WIUDefinePanel({showFiles:(...args)=>flowUI.showFiles(...args),getProject:()=>project,setProject:p=>{project=p;selected.clear();tab='defines';},commit,openDialog,download,esc,toast,dialog,pick,show:()=>{dialog.close();view('assembly');tab='defines';render();}});
   flowUI=window.WIUWorkflowPanel?.({getActiveChild:()=>activeModule,getSiteIssues:()=>issues(),isPractice:()=>sessionKind==="practice",locateInstance:locateGraphInstance,startPractice:beginPractice,getProject:()=>project,setProject:(p,next)=>{project=p;selected.clear();resetFilters();tab=tab==='graph'&&next==='connections'?'graph':next||'connections';view('assembly');},commit,openDialog,download,esc,toast,dialog,pick,show:next=>{dialog.close();view('assembly');tab=next;render();}});
@@ -2801,7 +2903,7 @@ function arrImportChanges(changes){return changes?.length?'<ul>'+changes.map(c=>
   window.addEventListener('keydown',e=>{
     if(e.key==='Escape'&&topPortDrag){e.preventDefault();e.stopImmediatePropagation();finishTopDrag(true);return;}if(e.key==='Escape'&&graphDrag){e.preventDefault();e.stopImmediatePropagation();finishGraphDrag(true);return;}
     const h=e.target.closest?.('[data-graph-drag]');
-    if(h&&e.key==='Enter'&&graphActive()&&!e.isComposing&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&!e.shiftKey&&
+    if(h&&e.key==='Enter'&&!e.repeat&&graphActive()&&!e.isComposing&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&!e.shiftKey&&
        !e.target.matches('input,textarea,select,[contenteditable=true]')){
       e.preventDefault();e.stopImmediatePropagation();safe(()=>hEnter(h.dataset.graphDrag));return;
     }
@@ -2884,8 +2986,8 @@ function arrImportChanges(changes){return changes?.length?'<ul>'+changes.map(c=>
     else if(el.id==='a-unbound'){onlyUnbound=el.checked;filterTable();}
     else if(el.id==='a-select-all'){const keys=filteredKeys();keys.forEach(k=>el.checked?selected.add(k):selected.delete(k));updateConnectionSelection();}
     else if(el.dataset.pinSelect){el.checked?selected.add(el.dataset.pinSelect):selected.delete(el.dataset.pinSelect);if(el.checked)focusedPin=el.dataset.pinSelect;updateConnectionSelection();}
-    else if(el.dataset.connection){if(el.value===el.defaultValue){clearPendingField(el);return;}const r=A.pinRows(project).find(r=>r.key===el.dataset.connection);if(!r)return;const expr=el.value.trim()||null;clearPendingField(el);if(r.expr!==expr)commit(()=>{A.applyConnections(project,[{instance:r.instance,port:r.port.name,expr}]);project.orgEdited=true;},null,{label:'修改 '+r.instanceName+'.'+r.port.name+' 綁定'});el.defaultValue=el.value;window.WIUTextEditing?.reset(el);const note=el.closest('td')?.querySelector('[data-r118-edit-status]');if(note)note.textContent=expr===null?'未設定（不是刻意不接）':'已套用';const mode=el.closest('td')?.querySelector('[data-binding-mode]');if(mode)mode.value=HF.bindingKind(expr);}
-    else if(el.dataset.bindingMode){const r=A.pinRows(project).find(r=>r.key===el.dataset.bindingMode);if(!r)return;const mode=el.value;el.value=HF.bindingKind(r.expr);if(mode==='net'){$('[data-connection="'+CSS.escape(r.key)+'"]',shell)?.focus();toast('輸入 net 或運算式；Enter／Tab 套用，Esc 取消。');return;}if(mode==='constant'){constantForm(new Set([r.key]),HF.bindingKind(r.expr)==='constant'?r.expr:"1'b0");return;}const expr=mode==='open'?'':null;if(expr===r.expr)return;if(mode==='open'&&r.port.direction==='input'){changePlan('確認刻意浮接輸入',[{instance:r.instance,port:r.port.name,expr}]);return;}commit(()=>{A.applyConnections(project,[{instance:r.instance,port:r.port.name,expr}]);project.orgEdited=true;},mode==='open'?'已設為刻意不接；可復原。':'已取消設定；此 pin 仍待處理。',{label:(mode==='open'?'刻意不接 ':'取消設定 ')+r.instanceName+'.'+r.port.name});}
+    else if(el.dataset.connection){if(el.value===el.defaultValue){clearPendingField(el);return;}const r=A.pinRows(project).find(r=>r.key===el.dataset.connection);if(!r)return;const expr=el.value.trim()||null;clearPendingField(el);if(r.expr!==expr){rememberEdit(r.key);commit(()=>{A.applyConnections(project,[{instance:r.instance,port:r.port.name,expr}]);project.orgEdited=true;},null,{label:'修改 '+r.instanceName+'.'+r.port.name+' 綁定'});}el.defaultValue=el.value;window.WIUTextEditing?.reset(el);const note=el.closest('td')?.querySelector('[data-r118-edit-status]');if(note)note.textContent=expr===null?'未設定（不是刻意不接）':'已套用';const mode=el.closest('td')?.querySelector('[data-binding-mode]');if(mode)mode.value=HF.bindingKind(expr);}
+    else if(el.dataset.bindingMode){const r=A.pinRows(project).find(r=>r.key===el.dataset.bindingMode);if(!r)return;const mode=el.value;el.value=HF.bindingKind(r.expr);if(mode==='net'){$('[data-connection="'+CSS.escape(r.key)+'"]',shell)?.focus();toast('輸入 net 或運算式；Enter／Tab 套用，Esc 取消。');return;}if(mode==='constant'){constantForm(new Set([r.key]),HF.bindingKind(r.expr)==='constant'?r.expr:"1'b0");return;}const expr=mode==='open'?'':null;if(expr===r.expr)return;rememberEdit(r.key);if(mode==='open'&&r.port.direction==='input'){changePlan('確認刻意浮接輸入',[{instance:r.instance,port:r.port.name,expr}]);return;}commit(()=>{A.applyConnections(project,[{instance:r.instance,port:r.port.name,expr}]);project.orgEdited=true;},mode==='open'?'已設為刻意不接；可復原。':'已取消設定；此 pin 仍待處理。',{label:(mode==='open'?'刻意不接 ':'取消設定 ')+r.instanceName+'.'+r.port.name});}
     else if(el.dataset.net){if(el.type!=='checkbox'&&el.value===el.defaultValue){clearPendingField(el);return;}const n=project.nets.find(n=>n.id===el.dataset.net);try{commit(()=>{if(el.dataset.field==='name')A.renameNet(project,n.id,el.value.trim());else n[el.dataset.field]=el.type==='checkbox'?el.checked:el.value.trim();project.orgEdited=true;});el.defaultValue=el.value;el.removeAttribute('aria-invalid');clearPendingField(el);window.WIUTextEditing?.reset(el);}catch(err){el.setAttribute('aria-invalid','true');setPendingField(el);throw err;}}
     else if(el.dataset.assign){if(el.value===el.defaultValue){clearPendingField(el);return;}commit(()=>{project.assigns.find(a=>a.id===el.dataset.assign)[el.dataset.field]=el.value.trim();project.orgEdited=true;});el.defaultValue=el.value;clearPendingField(el);window.WIUTextEditing?.reset(el);}
     else if(el.dataset.format)commit(()=>{project.formats=el.checked?[...new Set(project.formats.concat(el.dataset.format))]:project.formats.filter(f=>f!==el.dataset.format);project.orgEdited=true;});
