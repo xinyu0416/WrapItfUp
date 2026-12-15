@@ -17,10 +17,18 @@ function rows(p){
  }
  return out;
 }
+// Rank for display only. Replacement still uses every original hit and key.
+function rankMatches(matches,query){
+ const lower=query.toLowerCase();
+ const rank=r=>r.value===query?0:r.value.toLowerCase()===lower?1:2;
+ return matches.sort((a,b)=>rank(a)-rank(b));
+}
 function plan(p,options){
  const C=dep('WIUCore','assembly-core.js'),F=dep('WIUFindReplaceCore','find-replace.js'),W=dep('WIUWorkbook','workbook.js'),A=dep('WIUActions','assembly-actions.js');
  const query=String(options.query||''),replacement=String(options.replacement||''),matches=[],changes=[],errors=[];
- for(const r of rows(p)){if(options.kind&&options.kind!=='all'&&r.kind!==options.kind)continue;const hits=F.occurrences(r.value,query,{caseSensitive:!!options.caseSensitive});if(!hits.length)continue;matches.push(r);if(r.readonly||options.onlyKey&&r.key!==options.onlyKey)continue;let at=0,after='';for(const h of hits){after+=r.value.slice(at,h.start)+replacement;at=h.end;}after+=r.value.slice(at);if(after!==r.value)changes.push({...r,after});}
+ for(const r of rows(p)){if(options.kind&&options.kind!=='all'&&r.kind!==options.kind)continue;const hits=F.occurrences(r.value,query,{caseSensitive:!!options.caseSensitive});if(!hits.length)continue;matches.push(r);if(options.findOnly||r.readonly||options.onlyKey&&r.key!==options.onlyKey)continue;let at=0,after='';for(const h of hits){after+=r.value.slice(at,h.start)+replacement;at=h.end;}after+=r.value.slice(at);if(after!==r.value)changes.push({...r,after});}
+ rankMatches(matches,query);
+ if(options.findOnly)return {matches,changes,errors};
  const candidate=copy(p);
  try{
   for(const c of changes)if(!C.validName(c.after))throw Error('「'+c.after+'」不是合法名稱。');

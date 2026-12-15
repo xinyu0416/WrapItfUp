@@ -4,3 +4,11 @@
 .fg-shell .r149-samples .wiu-start-sample:first-child{color:#006960;font-weight:600;gap:7px}
 .fg-shell .r149-samples button:disabled{opacity:.6}
 @media(max-width:480px){.fg-shell .r149-samples .wiu-start-sample{font-size:12px;min-height:40px}}
+
+.fg-shell .r149-samples .sample-list{font-size:14px;color:#28526a;position:relative}
+.fg-shell .sample-list summary{cursor:pointer;padding:8px 10px;border-radius:6px}
+.fg-shell .sample-list[open] summary,.fg-shell .sample-list summary:hover{background:#e7f3f1;color:#005d55}
+.fg-shell .sample-list[open]>div{position:absolute;right:0;z-index:8;display:grid;min-width:200px;padding:6px;background:white;border:1px solid #cddce2;border-radius:8px;box-shadow:0 6px 22px #193b501a}
+.fg-shell .r149-samples .sample-list .wiu-start-sample{margin:0;padding:10px 12px;justify-content:flex-start;text-align:left;color:#193b50;font-size:14px;font-weight:500}
+.fg-shell .r149-samples .sample-list .wiu-start-sample:hover{background:#eff6f7}
+@media(max-width:480px){.fg-shell .wiu-start-practice .r149-samples:has(.sample-list){justify-content:space-between}}

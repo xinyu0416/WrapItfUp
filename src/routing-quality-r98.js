@@ -46,6 +46,11 @@ function contextFor(scene){
  return {blocks,moats:blocks.map(o=>inflate(o,MOAT)),pads,topPads:pads.filter(p=>!p.instance),top:{left:scene.topBoundary.left,right:scene.topBoundary.right,top:scene.topBoundary.headerBottom??66,bottom:scene.topBoundary.bottom??scene.canvasBounds.height-18}};
 }
 const expired=()=>Number.isFinite(root.WIURoutingDeadline)&&Date.now()>=root.WIURoutingDeadline;
+// A vertical segment in a reserved Top lane must be on its own track.
+function allowedTrack(x,top,lanes,src,dst,edge){
+ if(!lanes||!(x<top.left+64+lanes.left*lanes.pitch||x>top.right-64-lanes.right*lanes.pitch))return true;
+ return [src.trackX,dst.trackX,src.splitNetId&&src.splitNetId===edge.routeKey?.split('|').at(-1)?src.x+(src.side==='right'?28:-28):null].some(v=>Number.isFinite(v)&&eq(v,x));
+}
 function valid(pts,edge,scene,ctx){
  const {blocks,moats,top}=ctx,pads=ctx.topPads||ctx.pads;const src=scene.points[edge.source],dst=scene.points[edge.target];
  if(!pts||pts.length<2||!src||!dst||!same(pts[0],src)||!same(pts.at(-1),dst))return false;
@@ -60,7 +65,7 @@ function valid(pts,edge,scene,ctx){
  // its owner Block's 28px moat; no wire may touch any foreign pad glyph.
  for(let i=0;i<pts.length-1;i++){
   const a=pts[i],b=pts[i+1],lanes=scene.topBoundary.lanes;
-  if(lanes&&eq(a.x,b.x)&&(a.x<top.left+64+lanes.left*lanes.pitch||a.x>top.right-64-lanes.right*lanes.pitch)&&![src.trackX,dst.trackX,src.splitNetId&&src.splitNetId===edge.routeKey?.split('|').at(-1)?src.x+(src.side==='right'?28:-28):null].some(x=>Number.isFinite(x)&&eq(x,a.x)))return false;
+  if(eq(a.x,b.x)&&!allowedTrack(a.x,top,lanes,src,dst,edge))return false;
   // Keep ALL geometry outside the top title cap + two-pad-width corridor.
   if(Math.min(a.y,b.y)<top.top+MOAT-EPS)return false;
   if(Math.max(a.y,b.y)>top.bottom-MOAT+EPS||Math.min(a.x,b.x)<top.left-EPS||Math.max(a.x,b.x)>top.right+EPS)return false;
@@ -119,7 +124,9 @@ function resolve(edge,scene,ctx,used){
  if(sx<0||sy<0||tx<0||ty<0||xs.length*ys.length>17000)return null;
  const blocked=p=>moats.some(r=>includes(r,p));
  const clear=(a,b)=>!moats.some(r=>rectHits(a,b,r));
- const termPads=ctx.pads.filter(p=>!p.instance&&p.id!==edge.source&&p.id!==edge.target);
+ // Top terminals outside the search grid cannot intersect a grid edge.
+ const termPads=(ctx.topPads||ctx.pads).filter(p=>!p.instance&&p.id!==edge.source&&p.id!==edge.target&&
+  p.x+9>=xs[0]&&p.x-9<=xs.at(-1)&&p.y+9>=ys[0]&&p.y-9<=ys.at(-1));
  const free=(a,b)=>!termPads.some(p=>rectHits(a,b,{x:p.x-9,y:p.y-9,w:18,h:18}));
  const badTurns=new Set();
  for(const track of used){if(track.net===edge.net)continue;for(const p of [track.a,track.b]){
@@ -153,10 +160,10 @@ function resolve(edge,scene,ctx,used){
  const pts=clean([...rootPart,...core.slice(1),point(dst.x,dst.y)]);
  return valid(pts,edge,scene,ctx)&&!segs(pts).some(s=>SP.collides(s,edge,usedIndex,scene))?pts:null;
 }
-function validLead(a,b,edge,scene,ctx,owner){
+function validLead(a,b,edge,scene,ctx,owner,pads=ctx.topPads||ctx.pads){
  if(!ortho(a,b))return false;
  for(const block of ctx.blocks){if(block.id===owner)continue;if(rectHits(a,b,inflate(block,MOAT)))return false;}
- for(const p of ctx.pads){if(p.id===edge.source||p.id===edge.target||p.instance)continue;if(rectHits(a,b,{x:p.x-9,y:p.y-9,w:18,h:18}))return false;}
+ for(const p of pads){if(p.id===edge.source||p.id===edge.target||p.instance)continue;if(rectHits(a,b,{x:p.x-9,y:p.y-9,w:18,h:18}))return false;}
  return true;
 }
 function improve(scene,{limit=Infinity}={}){
@@ -272,7 +279,10 @@ function alternateChannels(old,edge,scene,ctx,foreign,idx){
  for(const r of ctx.moats){xCandidates.push(r.x-2,r.x+r.w+2);yCandidates.push(r.y-2,r.y+r.h+2);}
  const {top}=ctx,xs=priorities(xCandidates,src.x,dst.x,top.left+MOAT,top.right-MOAT),ys=priorities(yCandidates,src.y,dst.y,top.top+MOAT,top.bottom-MOAT);
  const validRun=(a,b)=>usable(a,b)&&!ctx.moats.some(m=>rectHits(a,b,m));
- const ends=p=>xs.filter(x=>(x-p.x)*sideVector(p.side)>=MOAT-EPS&&validLead(p,point(x,p.y),edge,scene,ctx,p.instance)&&usable(p,point(x,p.y)));
+ const ends=p=>{
+  const pads=(ctx.topPads||ctx.pads).filter(t=>Math.abs(t.y-p.y)<=10);
+  return xs.filter(x=>(x-p.x)*sideVector(p.side)>=MOAT-EPS&&validLead(p,point(x,p.y),edge,scene,ctx,p.instance,pads)&&usable(p,point(x,p.y)));
+ };
  let a=ends(src),b=ends(dst);
  if(edge.sharedFanout&&Number.isFinite(edge.sharedTrunkX)&&src.outerSide==='left')a=a.filter(x=>eq(x,edge.sharedTrunkX));
  if(!a.length||!b.length)return null;
@@ -280,8 +290,14 @@ function alternateChannels(old,edge,scene,ctx,foreign,idx){
  const both=new Set(b);
  for(const x of a){if(!both.has(x))continue;const q=commit([src,point(x,src.y),point(x,dst.y),dst]);if(q)return q;}
  a=a.slice(0,40);b=b.slice(0,40);
+ // Filter after the original slice to keep candidate priority unchanged.
+ // A zero-length leg can disappear in clean(), so retain those candidates.
+ const allowed=x=>allowedTrack(x,top,scene.topBoundary.lanes,src,dst,edge);
+ const left=eq(src.y,dst.y)?a:a.filter(allowed),right=eq(src.y,dst.y)?b:b.filter(allowed);
  for(const y of ys.slice(0,180)){if(expired())break;
-  const av=a.filter(x=>validRun(point(x,src.y),point(x,y))),bv=b.filter(x=>validRun(point(x,dst.y),point(x,y)));
+  const from=eq(y,src.y)?a:left,to=eq(y,dst.y)?b:right;
+  if(!from.length||!to.length)continue;
+  const av=from.filter(x=>validRun(point(x,src.y),point(x,y))),bv=to.filter(x=>validRun(point(x,dst.y),point(x,y)));
   for(const ax of av)for(const bx of bv){
    if(!validRun(point(ax,y),point(bx,y)))continue;
    const q=commit([src,point(ax,src.y),point(ax,y),point(bx,y),point(bx,dst.y),dst]);if(q)return q;

@@ -5,6 +5,13 @@
 'use strict';
 const esc=root.WIUSystemMap?.esc||(typeof require==='function'&&require('./system-map').esc);
 const topKey='t';
+// A group boundary can aggregate multiple physical pairs. Never pick one by guess.
+function singlePair(links){
+ const first=links[0];
+ if(!first||first.a===first.b)return null;
+ const {a,b}=first;
+ return links.every(l=>(l.a===a&&l.b===b)||(l.a===b&&l.b===a))?first:null;
+}
 function summarize(data,layers){
   const nodes=new Map(),owner=new Map(),pairs=new Map(),selected=new Set(layers);
   const add=(k,name,r)=>{
@@ -102,5 +109,5 @@ function picture({model,center,width,selected,labels}){
   }));
   return `<svg class="sys-art" xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" text-anchor="middle" font-family="system-ui, Microsoft JhengHei, sans-serif">${box(1,1,w-2,h-2,'#fff','#d5e0e9',8)}${s}</svg>`;
 }
-const api={summarize,picture};root.WIUSystemTopology=api;if(typeof module==='object')module.exports=api;
+const api={summarize,picture,singlePair};root.WIUSystemTopology=api;if(typeof module==='object')module.exports=api;
 })(globalThis);

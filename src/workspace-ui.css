@@ -138,3 +138,50 @@ body .wiu-create-module button[type=submit]:hover{background:#045750}
 body .wiu-status .r86-net-status:not(:has(.r134-net-name)) .r118-object-tools{flex:1 1 0}
 body .wiu-status .r86-net-status .r118-object-tools{justify-content:flex-start}
 body .wiu-status .r86-net-status .r118-object-tools button{margin-inline:0}
+
+/* Keep the same view switches in the same place across sheets. */
+body[data-workspace="connections"] .fg-shell .a-panel.fg-panel:has(.r119-connections){
+ display:flex;flex-direction:column;padding:0 12px 8px!important;min-width:0
+}
+body[data-workspace="connections"] .fg-shell .a-panel.fg-panel>.r119-connections{min-height:0;flex:1 1 auto}
+body[data-workspace="connections"] .r119-connections>.wiu-top-tabs{padding:6px 0;min-height:48px;margin-bottom:5px}
+body[data-workspace="connections"] .r119-connections .r132-review-table tr:is([data-row-key],[data-top-key]) td{padding:2px 6px!important}
+body[data-workspace="connections"] .r132-review-table .r132-endpoint{padding:0;gap:0 5px}
+body[data-workspace="connections"] .r132-review-table .r132-endpoint strong{line-height:1.35}
+body[data-workspace="connections"] .r119-connections .r146-context{height:37px;min-height:37px}
+body .wiu-top-tabs .wiu-segment{flex-wrap:wrap}
+body .wiu-graph-tools #r107-graph-layout>div{max-height:min(64vh,520px);overflow-y:auto}
+body .wiu-graph-tools .r134-route-progress{flex:1 1 180px;min-width:170px;flex-wrap:nowrap;overflow:hidden}
+body .wiu-graph-tools .r134-route-progress strong,body .wiu-graph-tools .r134-route-progress button{flex:none;white-space:nowrap}
+body .wiu-graph-tools .r134-route-progress [data-graph-background-message]{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;min-width:0}
+body .wb-canvas.r82-scene text[data-fit-pin]{font-size:clamp(12px,calc(11px * var(--r128-edit-scale,1)),var(--pin-cap,16px))!important}
+@media (max-width:1450px){
+ body .wiu-top-tabs .wiu-segment button{padding-inline:8px}
+ body .wb-canvas-head.r82-toolbar.wiu-graph-tools{gap:4px}
+}
+@media(max-width:760px){
+ body .wiu-top-tabs .wiu-segment button{padding-inline:6px;font-size:12px}
+ body .wiu-graph-tools .r134-route-progress{flex-basis:100%}
+ body .wiu-main.h-head .r69-global-tools{width:auto;flex:1 1 auto;justify-content:flex-end}
+ body .wiu-main.h-head .h-path>div{scrollbar-width:thin}
+ body .r81-canvas-footer.wiu-status .r77-zoom-bar{max-width:none;overflow:visible;gap:2px}
+ body .r81-canvas-footer.wiu-status .r77-zoom-bar :is(button,summary){padding-inline:5px!important}
+ body .r81-canvas-footer.wiu-status .wb-connect-bar.r82-status{min-width:0}
+}
+@media(max-width:590px){
+ body .r81-canvas-footer.wiu-status{flex-wrap:wrap;justify-content:flex-end;align-content:center}
+ body .r81-canvas-footer.wiu-status .wb-connect-bar.r82-status{flex-basis:100%!important;max-height:20px!important}
+ body .wiu-status .r87-canvas-tip{font-size:11px;white-space:nowrap}
+ body .r81-canvas-footer.wiu-status:has(.r86-net-status:not([hidden])) .wb-connect-bar.r82-status{max-height:34vh!important;position:absolute!important;bottom:45px;left:4px;right:4px}
+ body .r81-canvas-footer.wiu-status:has(.wiu-geometry) .wb-connect-bar.r82-status:has(.r86-net-status[hidden]) .r87-canvas-tip{display:none}
+ body .r81-canvas-footer.wiu-status:has(.wiu-geometry) .wb-connect-bar.r82-status:has(.r86-net-status[hidden]):not(:has(button[data-action])){display:none}
+ body .r81-canvas-footer.wiu-status>button{padding:2px 6px;min-height:22px!important;font-size:11px}
+}
+
+/* A located pin keeps the same highlight while the user starts editing it. */
+body .r132-review-table tbody tr[data-retained]>td{background:#f0f7fb!important}
+body .r132-review-table tbody tr[data-retained]>td:first-child{box-shadow:inset 3px 0 #5181aa}
+body .r146-context .wiu-kept{font-size:12px;color:#2c5675}
+body .r132-review-table tbody tr[data-row-key]:has(.a-expr:focus)>td{background:#dff6ef!important}
+body .r132-review-table tbody tr[data-row-key]:has(.a-expr:focus)>td:first-child{box-shadow:inset 4px 0 #087767}
+body .r132-review-table .a-expr:focus{outline:2px solid #087767!important;outline-offset:1px}

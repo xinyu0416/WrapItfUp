@@ -36,7 +36,7 @@ function bounds(items){
  }
  return items.length?{x:left-24,y:top-24,width:right-left+48,height:bottom-top+48}:{x:0,y:0,width:0,height:0};
 }
-function svg(scene){
+function svg(scene,pinCaps){
  const b=scene.bounds;return `<svg id="diagramSvg" width="${scene.width}" height="${scene.height}" viewBox="0 0 ${scene.width} ${scene.height}" xmlns="http://www.w3.org/2000/svg"><rect x="${b.x}" y="${b.y}" width="${b.width}" height="${b.height}" fill="white"/>`+scene.items.map((s,i)=>{
   const annotation=s.labelId?' data-branch-label="'+esc(s.labelId)+'"':'';
   const owner=annotation+(s.ownerInstance?' data-owner-instance="'+esc(s.ownerInstance)+'"':'');
@@ -58,7 +58,8 @@ function svg(scene){
   }
   const x=s.align==='end'?s.x+s.width:s.align==='middle'?s.x+s.width/2:s.x;
   const pinSelection=s.key&&['port-name','top-port-name'].includes(s.role)?' data-graph-copy-pin="'+esc(s.key)+'" role="button" tabindex="0" aria-label="選取訊號 '+esc(s.text)+'；Ctrl 加選"':'';
-  const textShape=`<text${owner}${pinSelection} ${s.net?'data-net-label="'+esc(s.net)+'"':''} data-scene-text="${i}"${s.text?.length<=15?' data-ink-size="'+s.size+'"':''} x="${x}" y="${s.y+s.height/2}" text-anchor="${s.align||'start'}" dominant-baseline="central" class="${s.className||''}" style="text-anchor:${s.align||'start'};font-family:${font};font-size:${s.size}px;font-weight:${s.bold?700:400};fill:${s.color};white-space:pre">${s.runs?.length?s.runs.map(r=>`<tspan style="font-weight:${r.style&1?700:s.bold?700:400};font-style:${r.style&2?'italic':'normal'};text-decoration:${r.style&4?'underline':'none'}">${esc(r.text)}<\/tspan>`).join(''):esc(s.text)}<\/text>`;
+  const cap=pinSelection&&pinCaps?.get?.(s.key);
+  const textShape=`<text${owner}${pinSelection}${cap?' data-fit-pin=""':''} ${s.net?'data-net-label="'+esc(s.net)+'"':''} data-scene-text="${i}"${s.text?.length<=15?' data-ink-size="'+s.size+'"':''} x="${x}" y="${s.y+s.height/2}" text-anchor="${s.align||'start'}" dominant-baseline="central" class="${s.className||''}" style="${cap?'--pin-cap:'+Number(cap)+'px;':''}text-anchor:${s.align||'start'};font-family:${font};font-size:${s.size}px;font-weight:${s.bold?700:400};fill:${s.color};white-space:pre">${s.runs?.length?s.runs.map(r=>`<tspan style="font-weight:${r.style&1?700:s.bold?700:400};font-style:${r.style&2?'italic':'normal'};text-decoration:${r.style&4?'underline':'none'}">${esc(r.text)}<\/tspan>`).join(''):esc(s.text)}<\/text>`;
   if(s.role==='group-name'&&s.group){
     const hitX=s.x-12,hitY=s.y-9,hitW=Math.max(120,s.width+24),hitH=Math.max(32,s.height+17);
     return `<g${groupClick} class="r103-graph-group-target"><rect x="${hitX}" y="${hitY}" width="${hitW}" height="${hitH}" fill="transparent" stroke="none" pointer-events="all"/>${textShape}<\/g>`;

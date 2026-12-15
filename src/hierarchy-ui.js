@@ -36,12 +36,11 @@
       </div>`).join('')}
       </div>
       <div class="h-rows"><strong>本層設計</strong>
-      <button data-tab="graph">接線圖</button>
-      <button data-action="graph-table">接線表</button>
+      <button data-action="wb-graph" title="返回本層接線圖">本層接線</button>
       <button data-tab="ports">邊界接腳 · ${local.nets.filter(n=>n.direction!=='wire').length}</button>
       <button data-tab="nets">內部接線 · ${local.nets.filter(n=>n.direction==='wire').length}</button>
       <button data-tab="assigns">訊號運算 · ${local.assigns.length}</button></div>
-      <div class="h-rows"><strong>模組定義</strong><button data-action="h-add">＋ 放入實例</button><button data-action="wb-add">＋ 新增子模組</button>
+      <div class="h-rows"><strong>模組定義</strong><button data-action="h-add">＋ 加入實例</button><button data-action="wb-add">＋ 新增子模組</button>
       ${local.modules.filter(m=>used.has(m.name)).map(m=>`<button data-action="wb-open" data-id="${esc(m.id)}">${esc(m.name)} <small>介面</small></button>`).join('')}</div></div>`;
   }
   const pathList=paths=>'<ul class="h-uses">'+paths.map(x=>'<li>'+x.names.map(esc).join('　›　')+'</li>').join('')+'</ul>';

@@ -54,6 +54,8 @@ test('runtime files outside the documented release change set retain their revie
    'interaction-r124.js','workspace-r119.js','release-review-r122.js']) changed.add(name);
  // r150 adds the system tab and opts into instance-level interface placement.
  for(const name of ['workspace-ui.js','pair-wiring.js']) changed.add(name);
+ // r154 ranks exact graph names first and skips replacement planning for search only.
+ changed.add('graph-edit-r111.js');
  for(const file of baseline.files){if(changed.has(path.basename(file.path)))continue;const hash=crypto.createHash('sha256').update(fs.readFileSync(path.join(root,file.path))).digest('hex');assert.equal(hash,file.sha256,file.path);}
 });
 test('offline bundle includes every source exactly once, in source order, with startup barrier',async()=>{

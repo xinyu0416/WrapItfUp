@@ -68,6 +68,7 @@
    const {e,x,y,clock,bits,heading,labelWidth}=t,bar=t.zone<0,left=bar||t.toward<0,dir=left?1:-1,align=left?'start':'end';
    const state=scene.compactLesson&&t.zone===1?(e.expr==null?'未接':e.expr===''?'NC':''):status(e),unbound=!e.top&&e.expr==null;
    const title=e.label+' · '+role(e)+' · '+size(e)+' · '+(e.top?e.net.name:e.expr??'未接')+(state?' · '+state:'');
+   const hitWidth=scene.groupReview?Math.floor(labelWidth*1.5):labelWidth;
    const shift=bar?(t.side==='top'?39:-42):0,base=bar?-labelWidth/2:19;
    const titleX=(base+(clock?23:0))*dir;
    const a=e.role==='source'?1:-1,angle=bar?(t.side==='top'?-90:90)+(a<0?180:0):t.toward*a<0?180:0;
@@ -75,7 +76,7 @@
    const label=scene.compactLesson?e.pin+(bits?' '+bits:''):truncate(e.pin,maxName)+(bits?'　'+bits:'');
    const clockIcon=clock?`<g transform="translate(${(base+10)*dir-12} ${shift-12})">${D.clockIconSvg(true).replace('<svg ','<svg width="24" height="24" ')}</g>`:'';
    return `<g class="pw-point${unbound?' pw-pending':''}${clock?' pw-clock':''}" data-pair-point="${esc(e.key)}" transform="translate(${x} ${y})">
-   <g ${svgBtn('inspect',e.key,'查看 '+e.label)}><title>${esc(title)}</title><rect x="${bar?base:left?17:17-labelWidth}" y="${shift-16}" width="${bar?labelWidth:labelWidth-34}" height="39" class="pw-hit"/>
+   <g ${svgBtn('inspect',e.key,'查看 '+e.label)}><title>${esc(title)}</title><rect x="${bar?base:left?17:17-hitWidth}" y="${shift-16}" width="${bar?hitWidth:hitWidth-34}" height="39" class="pw-hit"/>
    ${heading?text(dir*base,shift-15,truncate(heading,Math.floor((labelWidth-27)/12)),'pw-heading',align):''}
    ${clockIcon}${text(titleX,shift+5,label,'pw-label',align)}
    ${state?text(dir*base,shift+21,state,'pw-caption',align):''}</g>
@@ -85,7 +86,7 @@
    const blocks=scene.nodes.slice().sort((a,b)=>Number(b.top)-Number(a.top)).map(n=>{
     const {x,y,width,height}=n,ty=n.bar?y+height/2-24:y;
     const title=(n.top?'Top  /  ':'')+n.name;
-    const cap=scene.compactLesson?9:Math.floor((width-35)/10);
+    const cap=scene.compactLesson?9:Math.floor((width-35)/(scene.groupReview?12:10));
     return `<g class="pw-block ${n.top?'pw-frame':''}" data-pair-block="${esc(n.id)}"><rect x="${x}" y="${y}" width="${width}" height="${height}" rx="6"/>
     <g ${n.top||!options.instance?'':svgBtn('instance',n.id,'實例設定 '+n.name)}><title>${esc(title+' · '+n.description)}</title><rect class="pw-head" x="${x+1}" y="${ty+1}" width="${width-2}" height="47" rx="5"/>
     ${text(x+16,ty+21,truncate(title,cap),'pw-instance')}
@@ -108,7 +109,7 @@
     return `<g ${svgBtn('edge',i,'追蹤 '+desc)}><title>${esc(desc)}</title>${hitBox}<path d="${d}" class="pw-wire-hit"/><path d="${d}" stroke-width="${edge.weight}" class="pw-wire" marker-end="url(#pw-arrow)" ${link.duplex?'marker-start="url(#pw-arrow)"':''}/></g>`;
    }).join('');
    const marks=scene.marks.filter(m=>m.kind==='junction').map(m=>`<circle cx="${m.x}" cy="${m.y}" r="3.6" fill="#127a72"/>`).join('');
-   return `<div class="pw-view" data-pair-view tabindex="0" aria-label="雙端接線圖"><svg class="pw-scene${scene.compactLesson?" pw-small":""}" role="group" aria-label="雙端方塊與接腳" viewBox="0 0 ${scene.width} ${scene.height}" width="${scene.width}" height="${scene.height}" xmlns="http://www.w3.org/2000/svg"><defs><marker id="pw-arrow" viewBox="0 0 10 10" refX="17" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto-start-reverse" overflow="visible"><path d="M0 0L10 5L0 10Z" fill="#137b75"/></marker></defs>
+   return `<div class="pw-view" data-pair-view tabindex="0" aria-label="雙端接線圖"><svg class="pw-scene${scene.compactLesson?" pw-small":scene.groupReview?" pw-group-review":""}" role="group" aria-label="雙端方塊與接腳" viewBox="0 0 ${scene.width} ${scene.height}" width="${scene.width}" height="${scene.height}" xmlns="http://www.w3.org/2000/svg"><defs><marker id="pw-arrow" viewBox="0 0 10 10" refX="17" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto-start-reverse" overflow="visible"><path d="M0 0L10 5L0 10Z" fill="#137b75"/></marker></defs>
     ${blocks}${wires}${marks}${labels.join('')}${[...scene.at.values()].map(showPin).join('')}</svg></div>`;
   }
 
@@ -209,7 +210,8 @@ function lessonToolbar(){
    const v=q('[data-pair-view]'),svg=q('.pw-scene');if(!v||!scene||!svg)return;
    const auto=scene.compactLesson?Math.min(1.4,(v.clientWidth-4)/scene.width):Math.max(.72,Math.min(1.28,(v.clientWidth-24)/scene.width,(v.clientHeight-24)/Math.min(scene.height,650)));
    const fit=Math.min((v.clientWidth-18)/scene.width,(v.clientHeight-18)/scene.height,1.6);
-   const z=k==='fit'?Math.max(.05,fit):k?Math.max(.05,Math.min(3,Number(k)||1)):auto;
+   const z=k==='fit'?Math.max(.05,fit):k?Math.max(.05,Math.min(3,Number(k)||1)):
+    scene.groupReview&&fit>=.52?Math.min(auto,fit):auto;
    const rect=svg.getBoundingClientRect(),anchor=v.getBoundingClientRect(),cx=point?.clientX??anchor.x+v.clientWidth/2,cy=point?.clientY??anchor.y+v.clientHeight/2;
    const x=(cx-rect.x)/rect.width,y=(cy-rect.y)/rect.height;
    svg.style.width=scene.width*z+'px';svg.style.height=scene.height*z+'px';
@@ -388,6 +390,15 @@ function lessonToolbar(){
     const choices=pair.links.filter(e=>e.net===wire);
     return choices.find(e=>trackedKeys.includes(e.from.key)&&trackedKeys.includes(e.to.key))||choices[0];
   }
+  function focusBoundary(left,right){
+   focusInstance(left,right);
+   sync();
+   for(const side of sides){
+    const group=M.commonGroup(pair,side);
+    if(group)saved[side+'Filter']={group};
+   }
+   saved.searchOpen=filtered();
+  }
   function focusInstance(id,second){
    sync();
    const normalize=x=>x==='top'?M.TOP:x;
@@ -401,7 +412,7 @@ function lessonToolbar(){
   }
   return {render,afterRender,snapshot:state,restore(value={}){
    owner=options.getProject().workbook.projectId;saved=value&&typeof value==='object'&&!Array.isArray(value)?JSON.parse(JSON.stringify(value)):{};clear();index=null;
-  },fail(error){message=error.message||String(error);update();},trace,member,focusInstance,clear,scope,find,locate,fit:()=>setZoom('fit')};
+  },fail(error){message=error.message||String(error);update();},trace,member,focusBoundary,focusInstance,clear,scope,find,locate,fit:()=>setZoom('fit')};
  }
  root.WIUPairWiringUI={create};if(typeof module==='object')module.exports={create};
 })(globalThis);

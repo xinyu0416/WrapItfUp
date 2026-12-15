@@ -73,14 +73,14 @@ function home(p,context={}){
        <span class="wiu-start-cta">試接一條線 ${icon('M3 12h18m-7-7 7 7-7 7')}</span>
        <span class="wiu-start-help">練習連接兩端的 data 接腳，保留原本的草稿。</span>
      </button>
-     <div class="r149-samples"><button type="button" class="wiu-start-sample" data-action="nic-example" title="14 條平行路徑, 每路 6 級, 3,619 個接腳. 在獨立練習中開啟."><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.55" aria-hidden="true"><rect x="2" y="7" width="4" height="6" rx="1"/><rect x="14" y="2" width="4" height="5" rx="1"/><rect x="14" y="13" width="4" height="5" rx="1"/><path d="M6 10h4M14 4.5h-4v11h4"/></svg>大型範例 · 86 顆實例</button><button type="button" class="wiu-start-sample" data-action="tree-example">四埠子圖練習</button><button type="button" class="wiu-start-sample" data-action="rtl-example">四層 RTL 範例</button><button type="button" class="wiu-start-sample" data-action="demo">開啟完整範本 ${icon('M9 6l6 6-6 6')}</button></div>
+     <div class="r149-samples"><button type="button" class="wiu-start-sample" data-action="demo">開啟完整範本 ${icon('M9 6l6 6-6 6')}</button><details class="r69-menu sample-list"><summary>更多範例</summary><div><button type="button" class="wiu-start-sample" data-action="tree-example">四埠子圖練習</button><button type="button" class="wiu-start-sample" data-action="rtl-example">四層 RTL 範例</button><button type="button" class="wiu-start-sample" data-action="nic-example" title="14 條平行路徑, 每路 6 級, 3,619 個接腳. 在獨立練習中開啟."><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.55" aria-hidden="true"><rect x="2" y="7" width="4" height="6" rx="1"/><rect x="14" y="2" width="4" height="5" rx="1"/><rect x="14" y="13" width="4" height="5" rx="1"/><path d="M6 10h4M14 4.5h-4v11h4"/></svg>大型範例 · 86 顆實例</button></div></details></div>
    </section>
  </main>`;
 }
 function connectionStatus(ends,start,connectMode=false,pendingRouting=false,hint='',instances=0){if(!hint&&instances&&!connectMode&&!start){const n=ends.reduce((count,e)=>count+Number(!e.top&&e.expr==null),0);if(n)hint=instances+' 顆實例 · '+n+' 個待接　點兩個圓點接線, 或從同名建議核對來源';}
  const chosen=ends.find(e=>e.key===start);
  const tools=chosen?(chosen.top?'<button data-action="net-inspect" data-id="'+esc(chosen.net.id)+'">查看接線</button>':'<button data-action="pin-connect" data-id="'+esc(chosen.key)+'">常數／留空／接線設定</button>'+(chosen.expr!=null?'<button data-action="graph-disconnect" data-id="'+esc(chosen.key)+'">移除接線</button>':'')):'';
- const tip=chosen?'<b>'+esc(chosen.label)+'</b>　點終點接線 · 再點起點或按 Esc 取消':connectMode?'點兩個 pad 連續接線 · 點線追蹤，F2 改 net 名稱 · 雙擊線段加標籤':'點 pad 接線 · 點訊號名稱選取，Ctrl 加選、Ctrl+C 複製 · 點線追蹤，F2 改名';
+ const tip=chosen?'<b>'+esc(chosen.label)+'</b>　點終點接線 · 再點起點或按 Esc 取消':connectMode?'點兩個 pad 連續接線 · 點線追蹤，F2 改 net 名稱 · 雙擊線段加標籤':'雙擊方塊標題進入內部 · 點 pad 接線 · 點線追蹤，F2 改名';
  return '<span class="r87-canvas-tip">'+(!chosen&&!connectMode&&hint?esc(hint):tip)+'</span>'+tools+(chosen?'<button data-action="wb-pin-cancel">取消</button>':'')+'<div class="r86-net-status" data-net-focus-status hidden></div>'+(pendingRouting?'<span class="r108-routing-status">接線變更待整理 <button type="button" data-action="graph-repair-jumps">整理接線</button></span>':'');
 }
 function drawing(p,start,options={}){
@@ -92,7 +92,7 @@ function drawing(p,start,options={}){
  const box=(x,y,w,h)=>'style="left:'+x+'px;top:'+y+'px;width:'+w+'px;height:'+h+'px"';
  const blocksById=new Map(scene.placed.map(b=>[b.instance.id,b]));
  const endClass=e=>e.key===start?' is-selected':chosen?(G.compatibility(chosen,e)?' is-incompatible':' is-compatible'):'';
- for(const b of scene.placed)overlay.push('<article class="wb-block r82-block-hit" data-instance="'+esc(b.instance.id)+'" '+box(b.x,b.y,b.width,b.height)+'><header><button type="button" class="r107-block-title" data-action="graph-select-instance" data-graph-drag="'+esc(b.instance.id)+'" data-id="'+esc(b.instance.id)+'" aria-pressed="false" title="'+esc(b.instance.name)+'" data-arch-width="'+b.width+'" aria-label="選取 '+esc(b.instance.name)+'；拖曳移動，Alt＋方向鍵微調"><span class="wiu-instance-name"></span></button><\/header><\/article>');
+ for(const b of scene.placed)overlay.push('<article class="wb-block r82-block-hit" data-instance="'+esc(b.instance.id)+'" '+box(b.x,b.y,b.width,b.height)+'><header><button type="button" class="r107-block-title" data-action="graph-select-instance" data-graph-drag="'+esc(b.instance.id)+'" data-id="'+esc(b.instance.id)+'" aria-pressed="false" title="'+esc(b.instance.name)+' · 雙擊或 Enter 進入內部" data-full-name="'+esc(b.instance.name)+'" data-arch-width="'+b.width+'" aria-label="選取 '+esc(b.instance.name)+'，雙擊或 Enter 進入內部，拖曳移動，Alt＋方向鍵微調"><span class="wiu-instance-name"></span></button><\/header><\/article>');
  for(const side of detail?['left','right']:[]){
   const frame=scene.viewFrame||{x:0,width:scene.width};
   const x=side==='left'?frame.x:scene.topBoundary.right-10,w=side==='left'?scene.topBoundary.left+10-x:frame.x+frame.width-x;
@@ -117,7 +117,28 @@ function drawing(p,start,options={}){
  for(const e of detail&&!scene.previewOnly&&style.editWireRoutes?scene.edges:[]){const h=e.handle;if(!visible(h.x-8,h.y-8,16,16))continue;
   overlay.push('<button class="r85-bend-handle" data-wire-route="'+esc(e.routeKey)+'" aria-label="拖曳 '+esc(e.net)+' 的接線轉折點；方向鍵可微調" title="拖曳這裡修改線的走向；若穿過 block 則保留自動路由" '+box(h.x-8,h.y-8,16,16)+'>◇<\/button>');
  }
- return root.WIUTopScene.svg(scene,{viewport})+overlay.join('');
+
+ // Enlarge short pin names only within a free column. This CSS hint is
+ // restricted to the screen overlay and never changes saved geometry.
+ const limits=new Map();
+ if(detail&&ends.length<=80){
+  for(const b of scene.placed){
+   if(b.shape==='bar'||!b.columns)continue;
+   for(const side of ['left','right'])for(const row of b.columns[side]||[]){
+    if(!row?.port||row.comment?.length)continue;
+    const name=row.port.name;
+    if(!/^[A-Za-z0-9_]{1,12}$/.test(name))continue;
+    const cap=Math.floor((b.width/2-44)/name.length);
+    if(cap>16)limits.set(b.instance.id+'::'+name,Math.min(28,cap));
+   }
+  }
+  for(const e of ends)if(e.top&&!e.net.comment&&/^[A-Za-z0-9_]{1,8}$/.test(e.net.name))limits.set(e.key,26);
+ }
+ return root.WIUTopScene.svg(scene,{viewport,pinCaps:limits})+overlay.join('');
+}
+function geometryCount(scene){
+ return (scene.crossingSummary?.overlaps||0)+(scene.crossingSummary?.unresolved||0)+
+   (scene.routeQualityR98?.summary?.parallelSpacing?.count||0)+(scene.routeQualityR98?.summary?.finalInvalid||0);
 }
 function graph(p,start,options={}){
  const S=root.WIUDiagramStyle,source=options.scene||root.WIUTopScene.create(p);
@@ -132,30 +153,28 @@ function graph(p,start,options={}){
  const styleSelect='<label>群組樣式 <select data-top-style="group" aria-label="Top 群組樣式">'+S.styles.map(([id,name])=>'<option value="'+id+'" '+(style.group===id?'selected':'')+'>'+id+' · '+name+'</option>').join('')+'</select></label>';
  const connect=(ends.some(e=>!e.top&&e.expr==null)&&!root.WIUFirstWire?.hint(p)?'<button type="button" data-action="suggest" title="核對同名接腳與時脈域">同名建議</button>':'')+btn('graph-connect-mode',{pressed:!!options.connectMode,label:options.connectMode?'連續接線：開':'連續接線',title:'開啟後可依序點起點與終點；Esc 取消目前接線'});
  const instanceSelect=`<label class="r95-picker">選擇實例 <select id="r95-instance-select">${p.instances.map(i=>`<option value="${esc(i.id)}">${esc(i.name)}</option>`).join('')}</select></label>`;
- const appearance=menu('圖面外觀',styleSelect+btn('graph-groups',{pressed:!!options.groups})+
+ const appearance='<strong>圖面外觀</strong>'+styleSelect+btn('graph-groups',{pressed:!!options.groups})+
    btn('graph-labels',{pressed:style.showWireNames,label:style.showWireNames?'線名：顯示':'線名：隱藏'})+
    btn('graph-route',{pressed:style.route==='curve',label:style.route==='curve'?'⌁ 曲線':'⌐ 智慧直角'})+
-   btn('graph-monochrome',{pressed:style.monochrome}));
- const layout=menu('排列與走線','<button data-action="layout-scope">整理指定 Block…</button><button data-action="layout-lock">鎖定／解鎖選取 Block</button>'+'<strong class="r118-menu-section">檢查與手動調整</strong>'+btn('graph-crossing-review')+btn('graph-wire-edit',{pressed:style.editWireRoutes,label:style.editWireRoutes?'完成手動走線':'調整走線'})+'<strong class="r118-menu-section">自動整理 · 可復原</strong>'+btn('graph-arrange',{title:'重新排列 Block 與 Top ports；不改 RTL 接線'})+btn('graph-repair-jumps',{title:'保留手動線與鎖定 Block，需要時擴大走線空間'})+'<button data-action="graph-repair-fine">精細局部修復（較慢）</button>'+btn('graph-optimize',{title:'重新計算整張圖的走線；手動路徑將被取代'}), 'r107-graph-layout');
- const geometryCount=(scene.crossingSummary?.overlaps||0)+(scene.crossingSummary?.unresolved||0)+
-   (scene.routeQualityR98?.summary?.parallelSpacing?.count||0)+(scene.routeQualityR98?.summary?.finalInvalid||0);
+   btn('graph-monochrome',{pressed:style.monochrome});
+ const layout=menu('圖面設定','<strong>排列與走線</strong>'+'<button data-action="layout-scope">整理指定 Block…</button><button data-action="layout-lock">鎖定／解鎖選取 Block</button>'+'<strong class="r118-menu-section">檢查與手動調整</strong>'+btn('graph-crossing-review')+btn('graph-wire-edit',{pressed:style.editWireRoutes,label:style.editWireRoutes?'完成手動走線':'調整走線'})+'<strong class="r118-menu-section">自動整理 · 可復原</strong>'+btn('graph-arrange',{title:'重新排列 Block 與 Top ports；不改 RTL 接線'})+btn('graph-repair-jumps',{title:'保留手動線與鎖定 Block，需要時擴大走線空間'})+'<button data-action="graph-repair-fine">精細局部修復（較慢）</button>'+btn('graph-optimize',{title:'重新計算整張圖的走線；手動路徑將被取代'})+appearance, 'r107-graph-layout');
  const U=root.WIUWorkspaceView||(typeof require==='function'?require('./workspace-ui'):null);
- const toolbar=U.graphToolbar({add:btn('graph-add',{label:'＋ 加入實例'}),connect,groupOptions,appearance,layout,instanceSelect,routingStatus:options.routingStatus});
+ const toolbar=U.graphToolbar({add:btn('graph-add',{label:'＋ 加入實例'}),connect,groupOptions,layout,multi:options.multi,instanceSelect,routingStatus:options.routingStatus});
  const status=connectionStatus(ends,start,!!options.connectMode,scene.pendingRouting,root.WIUFirstWire?.hint(p),p.instances.length);
  return toolbar+
  '<div class="r81-canvas-stage"><div class="wb-canvas-scroll" tabindex="0" aria-label="Top 接線畫布"><div class="wb-canvas r82-scene'+(scene.previewOnly?' is-routing':'')+(style.editWireRoutes?' r85-route-editing':'')+(options.connectMode?' r89-connect-mode':'')+'" data-render-window="'+esc(JSON.stringify(options.viewport||null))+'" data-graph-width="'+scene.width+'" data-graph-focus-x="'+(scene.placed[0]?.x||scene.width/2)+'" data-graph-focus-y="'+(scene.placed[0]?.y||scene.height/2)+'" '+box(0,0,scene.width,scene.height)+'>'+drawing(p,start,{...options,scene})+'<\/div><\/div>'+groupPanel+'<\/div>'+
  `<footer class="r81-canvas-footer wiu-status">
    <div class="wb-connect-bar r82-status" role="status">${status}</div>
-   ${geometryCount&&!scene.previewOnly?`<button type="button" class="wiu-geometry" data-action="graph-crossing-review" title="線距、避障與跳線檢查">圖面待整理 ${geometryCount}</button><button type="button" data-action="graph-repair-jumps">修復預覽</button>`:''}
+   ${geometryCount(scene)&&!scene.previewOnly?`<button type="button" class="wiu-geometry" data-action="graph-crossing-review" title="檢視線距、避障與跳線，不影響 RTL 匯出">圖面品質</button><button type="button" data-action="graph-repair-jumps">修復預覽</button>`:''}
    <div class="r77-zoom-bar">
     <button data-action="graph-fullscreen" data-fullscreen-exit ${root.document?.fullscreenElement||options.focus?'':'hidden'}>離開全螢幕</button>
     <button data-action="graph-zoom" data-zoom="out" aria-label="縮小接線圖">−</button>
     <button data-action="graph-zoom" data-zoom="1" title="原始大小"><span data-graph-zoom-label></span></button>
     <button data-action="graph-zoom" data-zoom="in" aria-label="放大接線圖">＋</button>
-    <button data-action="graph-zoom" data-zoom="all">完整圖</button>
+    <button data-action="graph-zoom" data-zoom="all" title="顯示所有方塊與接腳">完整圖</button>
     <details class="r69-menu"><summary>縮放</summary><div><button data-action="graph-zoom" data-zoom="selection" data-r121-locate="graph">定位選取</button><button data-action="graph-zoom" data-zoom="width">符合寬度</button><button data-action="graph-zoom" data-zoom="fit">適合閱讀</button><button data-action="graph-zoom" data-zoom="back">上一個視野</button><p>滾輪縮放, 空白鍵拖移, F5 展示</p><p>${p.instances.length} 個實例 · ${scene.routingMode==='manual'?'手動排版':scene.autoSize?.active?'已自動調整圖面':'自動排版'}</p></div></details>
    </div></footer>`;
 }
 
-root.WIUWorkbookView={rail,home,graph,drawing,connectionStatus};
+root.WIUWorkbookView={rail,home,graph,geometryCount,drawing,connectionStatus};
 })(typeof globalThis!=='undefined'?globalThis:this);

@@ -30,7 +30,7 @@
       list=P.rows(project,mod);
       groups=[...new Set(list.map(r=>r.group))];
       if(!groups.includes(s.group))s.group=null;
-      host.innerHTML=`<div class="pt-bar"><button data-action="ports-view">← 一般接線表</button>
+      host.innerHTML=`<div class="pt-bar">
         <select id="pt-module" class="pt-module" aria-label="並排模組">${mods.map(m=>`<option value="${esc(m.name)}" ${s.name===m.name?'selected':''}>${esc(m.name)} × ${m.instances.length}</option>`).join('')}</select>
         <select id="pt-group" class="pt-group" aria-label="接腳群組"><option value="-1">全部群組</option>${groups.map((g,i)=>`<option value="${i}" ${s.group===g?'selected':''}>${esc(g||'未分組')}</option>`).join('')}</select>
         <input type="search" id="pt-search" class="pt-search" placeholder="搜尋接腳或線名" aria-label="搜尋並排接腳或線名" value="${esc(s.query)}">

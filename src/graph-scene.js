@@ -901,7 +901,7 @@ function layoutThumbnail(scene){
  });
  return {...scene,items,bridgePlan:[],crossingIssues:[],routeQualityR98:{summary:scene.routeQualityR98?.summary}};
 }
-function svg(project,{viewport=null}={}){
+function svg(project,{viewport=null,pinCaps}={}){
  const full=project?.items?project:create(project);
  // At overview scale the pad glyphs are culled. Extend only the displayed
  // tips to the frame and keep the same bends and crossing arcs in the middle.
@@ -919,7 +919,7 @@ function svg(project,{viewport=null}={}){
   return Viewport.visibleItem(shape,viewport)?[shape]:[];
  }):full.items;
  const scene={...full,items},b=viewport||scene.bounds;
- return D.svg(scene).replace('id="diagramSvg"','id="topSceneSvg"'+(viewport?' style="left:'+b.x+'px;top:'+b.y+'px;overflow:hidden"':''))
+ return D.svg(scene,pinCaps).replace('id="diagramSvg"','id="topSceneSvg"'+(viewport?' style="left:'+b.x+'px;top:'+b.y+'px;overflow:hidden"':''))
  .replace(/width="[^"]+" height="[^"]+" viewBox="[^"]+"/,'width="'+b.width+'" height="'+b.height+'" viewBox="'+[b.x,b.y,b.width,b.height].join(' ')+'"');}
 function metadata(project,workspace){const env=W.envelope(project,workspace||{view:'assembly',tab:'graph'},'user'),json=JSON.stringify(env),encoded=typeof Buffer!=='undefined'?Buffer.from(json,'utf8').toString('base64'):btoa(unescape(encodeURIComponent(json))),chunks=encoded.match(/.{1,180}/g)||[];return ["' WRAPPINUP_STATE_BEGIN",...chunks.map(s=>"' WRAPPINUP_STATE_CHUNK:"+s),"' WRAPPINUP_STATE_END"].join('\r\n');}
 function exportDiagnostics(project,mode='native-routed'){

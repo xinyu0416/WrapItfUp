@@ -19,11 +19,11 @@ const menu=(name,body,cls='')=>`<details class="r69-menu ${cls}"><summary>${name
 const tab=(id,name)=>`<button data-tab="${id}">${name}</button>`;
 const selected=active=>active?' aria-current="page"':'';
 const logo=`<svg class="wiu-logo" aria-hidden="true" viewBox="0 0 32 32"><rect x="1" y="1" width="30" height="30" rx="8" fill="#006e66"/><path d="M7 10h6v12h6V10h6" fill="none" stroke="#fff" stroke-width="2.5"/><circle cx="7" cy="10" r="2.3" fill="white"/><circle cx="25" cy="10" r="2.3" fill="white"/></svg>`;
-function tabs(active,scoped=false){
+function tabs(active,scoped=false,multi=false){
  const tablePair=active==='table'&&scoped,pair=active==='pairGraph'||tablePair;
  const rangeAction=tablePair?'clear-filters':pair?'wb-graph':'pair-view';
  const rangeHelp=tablePair?'移除範圍與篩選，顯示完整接線表':pair?'回到完整 Top 接線圖':'選兩個實例，或 Top 外框與一個實例';
- return `<nav class="wiu-top-tabs" aria-label="Top 檢視"><div class="wiu-segment">${command('system-view','系統架構','','',selected(active==='system'))}${command(pair?'pair-view':'wb-graph','接線圖','','',selected(active==='graph'||active==='pairGraph'))}${command('graph-table','接線表','','',selected(active==='table'))}${command('group-view','群組圖','','',selected(active==='groupGraph')+' title="Group 簡報圖"')}</div>${command(rangeAction,pair?'顯示全部':'只看兩端','focus','wiu-range','title="'+rangeHelp+'"')}</nav>`;
+ return `<nav class="wiu-top-tabs" aria-label="Top 檢視"><div class="wiu-segment">${command('system-view','系統架構','','',selected(active==='system')+' title="查看系統與模組關係"')}${command('group-view','群組圖','','',selected(active==='groupGraph')+' title="按介面群組檢視連線"')}${command(pair?'pair-view':'wb-graph','接線圖','','',selected(active==='graph'||active==='pairGraph')+' title="查看接腳與實際接線"')}${command('graph-table','接線表','','',selected(active==='table'))}${multi?command('ports-view','多埠並排','','','title="並排編輯同一模組的實例"'+selected(active==='multi')):''}</div>${command(rangeAction,pair?'顯示全部':'只看兩端','focus','wiu-range','title="'+rangeHelp+'"')}</nav>`;
 }
 function header(o){
  const {working,diagram,history,save,practice,railOpen,design,errorCount,target,config,version,bodyName}=o;
@@ -48,11 +48,11 @@ function header(o){
  const saveBtn=command(practice?'wb-practice-save':'save',practice?'另存專案':'儲存','save','wiu-save',`aria-label="${practice?'另存為我的專案':'儲存專案'}" title="${escape(o.saveText)} · 下載完整專案 .wiu.json · Ctrl+S"`);
  return `<div class="r118-header-main wiu-main">${returns}${brand}<div class="r118-breadcrumb">${bodyName}</div><div class="r118-history" data-universal-history>${historyBtn('undo','復原')+historyBtn('redo','重做')}</div>${practice?command('wb-practice-exit','退出練習','','wiu-practice','title="練習不寫入你的草稿，按此回到原專案"'):''}<strong class="r134-save-alert" role="status" ${alert?'':'hidden'}>${escape(alert)}</strong><div class="r69-global-tools">${check+saveBtn}<div class="wiu-files">${vbs}</div><button class="wiu-export" data-tab="bundle" title="匯出 RTL、org、Empty 或 Linux 工作包">匯出${icon('go')}</button>${projectMenu+help}</div></div>`;
 }
-function graphToolbar({add,connect,groupOptions,appearance,layout,instanceSelect,routingStatus}){
+function graphToolbar({add,connect,groupOptions,multi,layout,instanceSelect,routingStatus}){
  const options='<strong>編輯</strong>'+command('graph-replace','尋找與取代　Ctrl+H')+
  ['cut','copy','paste','duplicate','delete'].map((a,i)=>command('graph-tool',['剪下','複製','貼上','建立副本','刪除'][i],'','',`data-command="${a}" data-r116-edit="${a}" data-r116-graph="true"`)).join('')+
  '<strong>追蹤</strong>'+groupOptions+command('group-match','群組接腳配對')+instanceSelect+command('graph-instance-params','名稱與參數覆寫')+command('workspace-focus','專注編輯');
- return `<div class="wb-canvas-head r82-toolbar wiu-graph-tools" data-r120="1">${tabs('graph')}${add}${command('graph-find','找訊號','search','wiu-search','title="搜尋目前的圖 Ctrl+F"')}${connect}${layout}${appearance}${command('rtl-preview-toggle','RTL 預覽')}${menu('工具',options)}${command('workspace-present','','fit','wiu-symbol','title="展示目前畫面 F5" aria-label="全螢幕展示"')}${routingStatus||''}</div>`;
+ return `<div class="wb-canvas-head r82-toolbar wiu-graph-tools" data-r120="1">${tabs('graph',false,multi)}${add}${command('graph-find','找訊號','search','wiu-search','title="搜尋目前的圖 Ctrl+F"')}${connect}${layout}${command('rtl-preview-toggle','RTL 預覽')}${menu('工具',options)}${command('workspace-present','','fit','wiu-symbol','title="展示目前畫面 F5" aria-label="全螢幕展示"')}${routingStatus||''}</div>`;
 }
 root.WIUWorkspaceView={header,tabs,graphToolbar,command,icon};
 if(typeof module==='object')module.exports=root.WIUWorkspaceView;
