@@ -25,8 +25,9 @@
 | 離線 Chrome | 四埠範例逐層進入, 共用修改取消與套用, 復原, 另存重開及空白子圖重建均通過. 另以 86 和 128 個實例的範例比對接線及 RTL. |
 | Icarus Verilog | 原始, 修改, 復原和重建四種版本各執行 256 組輸入 × 4 埠, 共 4,096 項比對通過. 用原始預期值檢查修改版會如預期失敗. |
 | 建置與測試 | Windows 直接用 Node 執行測試, 建置及離線稽核. 212/214 項通過, 包含本版 5 項新增測試. |
+| GitHub Actions · Ubuntu | [214 項全部通過, 無跳過項目](https://github.com/xinyu0416/WrapItfUp/actions/runs/49468259383). 通過公開版稽核, 網站及離線檔的 SHA-256 與本機相同. |
 
-兩項未通過的測試分別依賴可用的 python3 指令及 Linux 路徑和 Bash. 另以 Windows Python 驗證執行器與接收器, 18 個檔案均符合預期內容及雜湊. 未執行原生 Linux Bash 測試, 外部 gen_top, Visio 或實體時序驗證.
+Windows 上未通過的兩項測試依賴 python3 指令及 Linux 路徑和 Bash. 這兩項在 Ubuntu 均已通過, 含 18 個檔案透過 Bash 接收器傳輸及雜湊比對. 外部 gen_top, Visio 及實體時序未驗證.
 
 ## 重現檢查
 
