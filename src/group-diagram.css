@@ -14,6 +14,7 @@
 .r141-choices [hidden]{display:none!important}.r141-filter small{color:#53666c;font-size:13px}
 .r141-selection{display:flex;align-items:center;flex-wrap:wrap;gap:8px;min-height:48px;padding:6px 4px;box-sizing:border-box;color:#52656c;border-bottom:1px solid #e0e7e9}
 .r141-selection strong{font-weight:600;color:#203d43;max-width:35%;overflow-wrap:anywhere}.r141-selection>button:last-child{margin-left:auto}
+.r141-details [data-arch-interface]{display:block;max-width:100%;width:100%;margin-bottom:8px;padding:5px;font-size:14px}
 .r141-selection label{display:flex;align-items:center;gap:4px}.r141-selection input[type=number]{width:78px;min-height:30px;padding:4px}
 .r141-segments{display:inline-flex;gap:0}.r141-segments button{border-radius:0}.r141-segments button:first-child{border-radius:4px 0 0 4px}.r141-segments button:last-child{border-radius:0 4px 4px 0}
 .r141-segments button[aria-pressed=true]{background:#dcefe9;color:#075d56;border-color:#76ada4}

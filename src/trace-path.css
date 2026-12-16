@@ -1,0 +1,24 @@
+/* Scoped additions for the hierarchy inspector. */
+.tr155,.atlas155{color:#23384c;font:14px/1.5 system-ui,"Microsoft JhengHei",sans-serif}
+.tr155 p,.atlas155 p{margin:0 0 12px}
+.tr155 section{margin:0 0 8px;padding:10px 13px 12px;border-left:3px solid #198678;background:#f3f8fa;border-radius:3px}
+.tr155 .tn-crumb,.atlas155 li{font:600 12px/1.7 Consolas,monospace;overflow-wrap:anywhere}
+.tr155 .tn-crumb span{color:#648198}.tr155 .tn-crumb b{font:12px system-ui;color:#08766a}
+.tr155 .tn-wires{display:flex;gap:5px;flex-wrap:wrap;margin:6px 0 1px}
+.tr155 .tn-wire,.r145-pair .pw-toolbar .r155-pins,.r155-trace,.h-summary button.r155-atlas{background:#eaf7f3;color:#01645b;border:1px solid #9ccfc6;border-radius:5px;padding:5px 10px;font-weight:600;cursor:pointer}
+.tr155 button.tn-end{display:flex;width:100%;align-items:center;text-align:left;gap:10px;background:white;border:1px solid #dae4eb;padding:8px 10px;border-radius:5px;margin-top:6px;height:auto;white-space:normal}
+.tr155 button.tn-end span{color:#536b82;flex:none}.tr155 button.tn-end code{overflow-wrap:anywhere;min-width:0;font-size:13px}
+.tr155 button.tn-end strong{margin-left:auto;color:#067268}
+.tr155 button:hover,.tr155 button:focus-visible{background:#e1f6f1;border-color:#048276}
+.tr155 details{color:#7c4108;padding:8px 0;overflow-wrap:anywhere}
+.tr155 small,.atlas155 small{color:#495e73}.atlas155 ol{list-style:none;margin:12px 0;padding:0;max-height:39vh;overflow:auto}
+.atlas155 li{display:flex;gap:10px;border-top:1px solid #d8e4ed;padding:6px 4px}
+.atlas155 li b{color:#087469;flex:none;font-weight:600}.atlas155 .at-path{min-width:0}
+.wiu-system .sy-net .sy-actions{display:flex;gap:6px;flex-wrap:wrap}
+@media(max-width:820px){.h-head .r155-atlas{display:none}}
+/* Without inset, older embedded browsers shrink the workspace to the
+   resized SVG, retriggering auto-zoom on every layout. */
+@supports not (inset:0) {
+ .a-shell.fg-shell{right:0}
+ .a-switch{left:0;right:0;top:0}
+}

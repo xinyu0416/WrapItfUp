@@ -1,7 +1,7 @@
 
 /* Two-owner workspace shares the full graph's position in the shell. */
-.a-shell .a-panel.fg-panel:has(> .r145-pair){display:flex;flex-direction:column;min-height:0;padding:0!important;overflow:hidden}
-.a-panel:has(> .r145-pair) > :not(.r145-pair){flex-shrink:0}
+.a-shell .a-panel.fg-panel.r155-pair-panel{display:flex;flex-direction:column;min-height:0;padding:0!important;overflow:hidden}
+.a-panel.r155-pair-panel > :not(.r145-pair){flex-shrink:0}
 .r145-pair{--pw-line:#d9e1e9;--pw-green:#006e66;--pw-ink:#253b50;--pw-mono:ui-monospace,Consolas,monospace;display:flex;flex:1 1 0;flex-direction:column;min-width:0;min-height:200px;background:#fff;color:var(--pw-ink);font:14px/1.45 system-ui,"Microsoft JhengHei",sans-serif;position:relative}
 .r145-pair [hidden]{display:none!important}
 .r145-pair :is(button,select,input,summary){color:var(--pw-ink);font:500 13px/1.4 system-ui,"Microsoft JhengHei",sans-serif;min-height:32px;box-sizing:border-box;border:1px solid #cad7e2;background:#fff;border-radius:6px;min-width:0;padding:5px 10px;white-space:nowrap;cursor:pointer}

@@ -38,6 +38,14 @@
   }
   return {ends:index.ends,byKey:index.byKey,objects:objects(p),between};
  }
+ // Never hide every pin on a new connection.
+ function localPins(pair){
+  if(!pair.links.length)return {left:pair.left,right:pair.right,hidden:0};
+  const keys=new Set();
+  for(const {from,to} of pair.links){keys.add(from.key);keys.add(to.key);}
+  const left=pair.left.filter(e=>keys.has(e.key)),right=pair.right.filter(e=>keys.has(e.key));
+  return {left,right,hidden:pair.left.length+pair.right.length-left.length-right.length};
+ }
  // Use an existing group filter only if it keeps every link between these two objects.
  function commonGroup(pair,side){
   const pins=pair[side].filter(e=>pair.stats(e).local.length);
@@ -172,5 +180,5 @@
   for(const [i,e] of edges.entries())e.path=geo?.renderPaths[i]||[e.points[0].slice(0,2),...e.points.map(s=>s.slice(2))];
   return {groupReview:!!groupReview,width:right+18+(outer?.widths.right||0),height:bottom+16,nodes,at,edges,dense,summary:geo?.summary,marks:geo?.marks||[],outer};
  }
- const api={TOP,PAGE,owner,objects,selection,create,commonGroup,rows,diagram};root.WIUPairWiring=api;if(typeof module==='object')module.exports=api;
+ const api={TOP,PAGE,owner,objects,selection,create,commonGroup,localPins,rows,diagram};root.WIUPairWiring=api;if(typeof module==='object')module.exports=api;
 })(globalThis);

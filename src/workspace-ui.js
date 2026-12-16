@@ -23,7 +23,7 @@ function tabs(active,scoped=false,multi=false){
  const tablePair=active==='table'&&scoped,pair=active==='pairGraph'||tablePair;
  const rangeAction=tablePair?'clear-filters':pair?'wb-graph':'pair-view';
  const rangeHelp=tablePair?'移除範圍與篩選，顯示完整接線表':pair?'回到完整 Top 接線圖':'選兩個實例，或 Top 外框與一個實例';
- return `<nav class="wiu-top-tabs" aria-label="Top 檢視"><div class="wiu-segment">${command('system-view','系統架構','','',selected(active==='system')+' title="查看系統與模組關係"')}${command('group-view','群組圖','','',selected(active==='groupGraph')+' title="按介面群組檢視連線"')}${command(pair?'pair-view':'wb-graph','接線圖','','',selected(active==='graph'||active==='pairGraph')+' title="查看接腳與實際接線"')}${command('graph-table','接線表','','',selected(active==='table'))}${multi?command('ports-view','多埠並排','','','title="並排編輯同一模組的實例"'+selected(active==='multi')):''}</div>${command(rangeAction,pair?'顯示全部':'只看兩端','focus','wiu-range','title="'+rangeHelp+'"')}</nav>`;
+ return `<nav class="wiu-top-tabs" aria-label="Top 檢視"><div class="wiu-segment">${command('group-view','架構圖','','',selected(active==='groupGraph'||active==='system')+' title="排列模組、查看介面與階層"')}${command(pair?'pair-view':'wb-graph','接線圖','','',selected(active==='graph'||active==='pairGraph')+' title="查看接腳與實際接線"')}${command('graph-table','接線表','','',selected(active==='table'))}${multi?command('ports-view','多埠並排','','','title="並排編輯同一模組的實例"'+selected(active==='multi')):''}</div>${command(rangeAction,pair?'顯示全部':'只看兩端','focus','wiu-range','title="'+rangeHelp+'"')}</nav>`;
 }
 function header(o){
  const {working,diagram,history,save,practice,railOpen,design,errorCount,target,config,version,bodyName}=o;
@@ -34,13 +34,13 @@ function header(o){
  const returns=design?command('rail-toggle','','panel','wiu-symbol',`aria-label="模組列表" title="顯示或隱藏模組列表" aria-expanded="${railOpen}"`):command('stage-design','回設計','back','wiu-return');
  const projectMenu=menu('專案',
   command('load','開啟專案或圖檔　Ctrl+O')+command('ux-new','建立新專案')+command('project-name','修改 Top 名稱')+
-  command('recent-download','最近匯出與重試')+command('history-open','操作紀錄')+`<p class="r118-save-status r118-menu-note">${escape(o.saveText)}</p>`+
+  command('recent-download','最近匯出與重試')+command('history-open','操作紀錄')+command('ai-panel','AI 接線助手 · MCP')+`<p class="r118-save-status r118-menu-note">${escape(o.saveText)}</p>`+
   '<strong>組態與檔案</strong>'+tab('defines','Defines　'+escape(config))+command('config-profiles','具名組態')+tab('sources','來源檔案')+
   '<strong>學習與說明</strong>'+command('first-wire','試接一條線')+command('demo','完整範本')+
   (practice?command('wb-practice-save','另存為我的專案')+command('wb-practice-exit','退出練習')+command('canvas-vbs',target.kind==='diagram'?'下載介面 VBS':'下載 Top VBS','','wiu-narrow-picture'):'')+command('tool-directory','搜尋所有功能')+command('help-menu','說明與練習'),'wiu-project');
  const isSheet=target.kind==='diagram';
  const pictures=isSheet?['png','svg','pdf'].map(x=>command('canvas-format',x.toUpperCase()+' 圖檔','','','data-format="'+x+'"')).join('')+(o.child?command('wb-child-rtl','完整子模組 RTL'):''):
- command('graph-visio','固定圖形')+command('graph-visio-routed-legacy','分段走線')+command('graph-visio-native','直連比較');
+ (o.hasBodies?command('atlas-vbs','多頁 Visio · 全部階層'):'')+command('graph-visio','固定圖形')+command('graph-visio-routed-legacy','分段走線')+command('graph-visio-native','直連比較');
  const vbs=command('canvas-vbs',(isSheet?'介面':'Top')+' VBS','download','r116-vbs',`title="下載 ${escape(target.name)} ${isSheet?'介面':'完整 Top'} VBS"`)+
  menu('<span aria-hidden="true">⌄</span><span class="wiu-sr">其他圖檔與 VBS 選項</span>',`<strong>${escape(target.name)} · ${isSheet?'介面圖':'完整 Top'}</strong>${pictures}`,'r116-output wiu-picture');
  const alert=save.draftStatus==='failed'?'草稿暫存失敗':save.pendingEdit?'欄位待套用':'';

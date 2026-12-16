@@ -1,0 +1,15 @@
+{
+  "path": [
+    "p2",
+    "u_ctrl",
+    "u_slot"
+  ],
+  "commands": [
+    {
+      "op": "connect",
+      "instance": "u_select",
+      "port": "a",
+      "expr": "alternate"
+    }
+  ]
+}

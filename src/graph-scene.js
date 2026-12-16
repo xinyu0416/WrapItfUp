@@ -6,7 +6,7 @@ const dep=(key,file)=>root[key]||(typeof require==='function'?require('./'+file)
 const D=dep('WIUDiagramScene','diagram-scene'),W=dep('WIUWorkbook','workbook'),A=dep('WIUActions','assembly-actions'),G=dep('WIUGraphWiring','graph-wiring');
 if(!root.WIUWorkbook)root.WIUWorkbook=W;
 const L=dep('WIUGraphLayout','graph-layout'),Auto=dep('WIUTopAutoSizeR98','top-autosize-r98'),WG=dep('WIUWireGeometry','wire-geometry'),C=dep('WIUCore','assembly-core'),E=dep('WIUElectricalAudit','graph-electrical-audit'),RQ=dep('WIURoutingQualityR98','routing-quality-r98'),NR=dep('WIUNativeRoutingR92','native-routing-r92'),Corner=dep('WIUCornerUntangleR100','corner-untangle-r100');
-const IL=dep('WIUInstanceLayout','instance-layout');
+const IL=dep('WIUInstanceLayout','instance-layout'),Tracks=dep('WIUTrackAllocator','route-tracks');
 const Track=dep('WIUTrackSpaceR106','track-space-r106'),FastRoute=dep('WIUFastRouting','routing-fast-r130'),Viewport=dep('WIUSceneViewport','graph-viewport-r130');
 const color=c=>/^#[0-9a-f]{6}$/i.test(c||'')?c:'#3e7662';
 const identifier=s=>/^[A-Za-z_$][\w$]*$/.test(s||'');
@@ -427,6 +427,14 @@ function create(project,{fast=false,full=false,layoutOnly=false}={}){
    for(const b of placed)delete b._shift149;
    if(dx){autoSize.expansion.widthAdded=(autoSize.expansion.widthAdded||0)+dx;autoSize.expansion.changedInstances=placed.length;}
  }
+ if(!frozen&&topLanes&&project.connections.length>100&&placed.length<=12&&!Object.keys(project.workbook?.wireRoutes||{}).length){
+   // Keep enough room for jump envelopes in the boundary lanes.
+   topLanes.pitch=22;
+   if(project.connections.length>400&&!placed.some(b=>b.shape==='bar')){
+     const dy=Math.max(0,headerBottom+200-Math.min(...placed.map(b=>b.y)));
+     for(const b of placed)b.y+=dy;
+   }
+ }
  const compactSide=!frozen&&topLanes&&placed.length<=5&&project.connections.length<=40
    &&!Object.keys(project.workbook.wireRoutes||{}).length&&!trackSpace;
  const gutter=frozen?.autoSize?.rightReserve??(compactSide?184:580);
@@ -437,7 +445,7 @@ function create(project,{fast=false,full=false,layoutOnly=false}={}){
  if(!frozen)autoSize.expansion.heightAdded=Math.max(0,height-rawHeight);
  autoSize.expansion.active=!frozen&&(autoSize.expansion.changedInstances>0||autoSize.expansion.widthAdded>0||autoSize.expansion.heightAdded>0);
  const obstacles=placed.map(b=>({x:b.x,y:b.y,width:b.width,height:b.height}));
- const denseRouting=!!root.WIUInteractiveRouting&&project.connections.length>200;
+ const denseRouting=!!root.WIUInteractiveRouting&&project.connections.length>140;
  const quickRouter=(denseRouting||topLanes)?FastRoute.router(obstacles,{trunkOrder,channelX,minX:leftX+30,maxX:rightX-30,minY:headerBottom+30,maxY:height-48,leftLaneEnd:topLanes?leftX+64+topLanes.left*topLanes.pitch:null,rightLaneStart:topLanes?rightX-64-topLanes.right*topLanes.pitch:null}):null;
  const ink=style.monochrome?'#222222':'#392849',muted=style.monochrome?'#555555':'#615a67';
  const note=(label,value,kind='expression')=>notes.push({label,value:String(value),kind});
@@ -673,6 +681,12 @@ function create(project,{fast=false,full=false,layoutOnly=false}={}){
  let trackMoves=routingResult?.summary.changed||0;
  if(routingResult&&automatic){
   const context=RQ.contextFor(routingScene);
+  // Dense mode skips the global repair pass. Retry only the connections
+  // that missed their escape or intersected a keepout before allocating tracks.
+  if(denseRouting&&!frozen){
+    const unsafe=edges.filter(e=>!e.manual&&!RQ.valid(RQ.ptsOf(e),e,routingScene,context));
+    if(unsafe.length)RQ.improve({...routingScene,edges:unsafe},{limit:32});
+  }
   const separation={routes:[]}; // r98: r96 nudges don't enforce foreign-net 14px spacing
   for(const routed of separation.routes){
    const original=edges.find(e=>e.routeKey===routed.routeKey);
@@ -693,6 +707,10 @@ function create(project,{fast=false,full=false,layoutOnly=false}={}){
   const corner=denseRouting?{fixed:0}:Corner.repairs(routingScene,bounded?{maxFixes:8}:{});
   routingResult.summary.cornerRepairs=corner.fixed;
   trackMoves+=corner.fixed;
+  if((!frozen||settling&&!Object.keys(frozen.routes).length)&&edges.length>1&&edges.length<=1800){
+    routingResult.summary.redistributed=Tracks.distribute(routingScene,RQ);
+    trackMoves+=routingResult.summary.redistributed;
+  }
   // Strict final validation includes parallel spacing; conflicts are never counted as success.
   routingResult.summary.parallelSpacing= (root.WIURoutingSpacingR98||(typeof require==='function'?require('./routing-spacing-r98'):null)).scan(routingScene,{limit:500});
   routingResult.summary.finalBends=edges.reduce((n,e)=>n+RQ.countBends(RQ.ptsOf(e)),0);
@@ -870,18 +888,21 @@ function create(project,{fast=false,full=false,layoutOnly=false}={}){
  // unsafe, expand the Top and retry ONCE. A failed retry remains a diagnostic,
  // never a falsely certified success. No retry on frozen/manual diagrams.
  const score=layoutScore;
+ const better=(candidate,prior)=>score(candidate)<score(prior)
+   &&candidate.routeQualityR98.summary.finalInvalid<=prior.routeQualityR98.summary.finalInvalid
+   &&candidate.crossingSummary.overlaps<=prior.crossingSummary.overlaps;
  const pass=Number(project.workbook?.routingCorridorPass)||0;
  let selected=completed;
  if(!fast&&!bounded&&!frozen&&style.route==='orthogonal'&&score(completed)>0){
    const rebuilt=spreadAutomatic(project,completed);
    if(rebuilt){
-     if(score(rebuilt)<score(selected))selected={...rebuilt,routingMode:'auto',autoSize:{...rebuilt.autoSize,manual:false,active:true}};
+     if(better(rebuilt,selected))selected={...rebuilt,routingMode:'auto',autoSize:{...rebuilt.autoSize,manual:false,active:true}};
    }
  }
  if(!fast&&!bounded&&!frozen&&pass<1&&style.route==='orthogonal'&&score(selected)>0){
    const retry=JSON.parse(JSON.stringify(project));retry.workbook=retry.workbook||{};retry.workbook.routingCorridorPass=pass+1;retry.workbook.routingSpace=Auto.demand(completed);
    const expanded=create(retry);
-   if(score(expanded)<score(selected))selected={...expanded,autoSize:{...expanded.autoSize,geometryRetry:pass+1}};
+   if(better(expanded,selected))selected={...expanded,autoSize:{...expanded.autoSize,geometryRetry:pass+1}};
  }
  if(selected!==completed){
    sceneCache.set(cacheKey,selected);while(sceneCache.size>3)sceneCache.delete(sceneCache.keys().next().value);return selected;
@@ -973,5 +994,5 @@ function exportDrawing(project,options={}){
  return {vbs:text,actualMode,diagnostics:check,fallbackError,preparedSnapshot};
 }
 function vbs(project,options={}){return exportDrawing(project,options).vbs;}
-const api={create,layoutThumbnail,sceneKey,peek,prime,snapshotScene,withDrawingSnapshot,spreadAutomatic,expandSpace,svg,vbs,exportDrawing,prepare,wireMarks,capture,topologySignature,routeIdentity,layoutIdentity,deferConnections,validFreeze,frozenPath,exportDiagnostics};root.WIUTopScene=api;if(typeof module==='object')module.exports=api;
+const api={create,metadata,layoutThumbnail,sceneKey,peek,prime,snapshotScene,withDrawingSnapshot,spreadAutomatic,expandSpace,svg,vbs,exportDrawing,prepare,wireMarks,capture,topologySignature,routeIdentity,layoutIdentity,deferConnections,validFreeze,frozenPath,exportDiagnostics};root.WIUTopScene=api;if(typeof module==='object')module.exports=api;
 })(globalThis);

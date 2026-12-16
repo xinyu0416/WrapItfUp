@@ -200,7 +200,10 @@ function removeInstanceWithLayout(project,id){
  if(w.groupDiagram){
   const architecture=w.groupDiagram;
   const ownsArchitecture=key=>{try{const parts=JSON.parse(key);return Array.isArray(parts)&&parts[0]==='instance'&&parts[1]===id;}catch{return false;}};
-  for(const field of ['nodes','ports','compactNodes'])for(const key of Object.keys(architecture[field]||{}))if(ownsArchitecture(key))delete architecture[field][key];
+  for(const field of ['nodes','ports','compactNodes','architecture'])for(const key of Object.keys(architecture[field]||{}))if(ownsArchitecture(key))delete architecture[field][key];
+  for(const key of Object.keys(architecture.bundleLayouts||{})){
+    try{if(JSON.parse(key).slice(1).some(ownsArchitecture))delete architecture.bundleLayouts[key];}catch{}
+  }
   if(Array.isArray(architecture.hiddenGroups))architecture.hiddenGroups=architecture.hiddenGroups.filter(key=>!ownsArchitecture(key));
   for(const key of Object.keys(architecture.labels||{})){
    try{const groups=JSON.parse(key);if(Array.isArray(groups)&&groups.some(ownsArchitecture))delete architecture.labels[key];}catch{}

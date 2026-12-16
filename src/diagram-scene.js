@@ -67,8 +67,10 @@ function svg(scene,pinCaps){
   return textShape;
  }).join('')+'<\/svg>';
 }
-function vbs(scene,{metadata='',name='wrapper',nativeConnectors=false}={}){
+function vbs(scene,{pageOnly=false,metadata='',name='wrapper',nativeConnectors=false}={}){
  const v=[metadata,"' WrapItfUp r76 — same scene as browser artwork preview","Option Explicit",'Dim app, doc, page, fso, outPath, shp, chars, phase, sel, grp, owner, trace, tracePath, edgeCount, gluedCount, px, py, failNo, failDesc','phase = "Start Visio"','On Error Resume Next','Set app = CreateObject("Visio.Application")','CheckError phase','app.Visible = True','Set doc = app.Documents.Add("")','CheckError "Create document"','Set page = doc.Pages.Item(1)','Set fso = CreateObject("Scripting.FileSystemObject")','outPath = fso.BuildPath(fso.GetParentFolderName(WScript.ScriptFullName), '+q(name+'.vsdx')+')'];
+ // The hierarchy book supplies its own document and activates each page.
+ if(pageOnly)v.length=0;
  const b=scene.bounds,X=x=>(x-b.x)/unit,Y=y=>(b.y+b.height-y)/unit,num=x=>Number(x.toFixed(6)),cell=(key,formula)=>v.push('shp.CellsU('+q(key)+').FormulaU = '+q(formula));
  v.push('page.PageSheet.CellsU("PageWidth").FormulaU = '+q(num(b.width/unit)+' in'),'page.PageSheet.CellsU("PageHeight").FormulaU = '+q(num(b.height/unit)+' in'));
  const rgb=c=>{const h=(/^#[0-9a-f]{6}$/i.test(c)?c:'#222222').slice(1);return 'RGB('+[0,2,4].map(i=>parseInt(h.slice(i,i+2),16)).join(',')+')';};
@@ -151,6 +153,7 @@ function vbs(scene,{metadata='',name='wrapper',nativeConnectors=false}={}){
   }
   if(s.groupObject){if(!netShapes.has(s.groupObject))netShapes.set(s.groupObject,[]);netShapes.get(s.groupObject).push('WIU_'+i);}
  }
+ if(pageOnly)return v;
  if(nativeConnectors){
   // The whole visible module becomes a movable group. Port attachment uses
   // the group's REAL Visio bounding box, not an assumed browser rectangle.
