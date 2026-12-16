@@ -8,6 +8,8 @@ WrapItfUp 讓你在瀏覽器定義模組介面, 組裝 Top, 追蹤 Driver / Load
 
 Design Verilog interfaces, connect module instances, trace nets and export RTL or diagrams. The editor runs locally in your browser.
 
+[Ubuntu · 240/240 測試通過 / All checks passed](https://github.com/xinyu0416/WrapItfUp/actions/runs/49721195936) · [離線版 SHA-256 / Offline checksum](#offline)
+
 ## 繁體中文
 
 ### 架構圖與走線

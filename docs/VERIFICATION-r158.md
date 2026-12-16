@@ -1,6 +1,16 @@
 # WrapItfUp r158 驗證紀錄
 
-2026-12-16 · Windows · Node.js 24.22.3 · Chrome 離線模式
+2026-12-16 · Ubuntu 與 Windows
+
+## GitHub Actions
+
+[Ubuntu release:check](https://github.com/xinyu0416/WrapItfUp/actions/runs/49721195936) · [受測版本 ae5ef18](https://github.com/xinyu0416/WrapItfUp/commit/ae5ef18305e6f054b35f47da8213a61ee83502fa)
+
+Node.js 22.16.0 執行 240 項測試, 全部通過, 0 失敗, 0 跳過. Linux 接收器與 Python 測試替身均通過. 產物稽核通過. 網站與單檔離線版的 SHA-256 相同, 也與 Windows 本機建置相符.
+
+```text
+6ea85acdde31afd44c91b456ae9e378353a64a19482587203dae48eb7dcb3340
+```
 
 ## 可重現的操作
 
@@ -9,7 +19,7 @@
 - `tests/architecture-r158.test.js` 用通用設計測試一般方塊、單一及兩個水平長條的正交走線, 並在重開工程後再次檢查. 這些測例的完整重排結果沒有異網重疊、間距不足、避障錯誤或未完成的跳線. 密集工程的實際結果仍取決於接腳位置和可用空間.
 - `tests/mcp-r156.test.js` 涵蓋 stdio、HTTP 與架構排版預覽、套用、匯出及復原. 在本機用 `node --test tests/architecture-r158.test.js tests/mcp-r156.test.js` 重跑這兩組測試.
 
-## 自動檢查
+## Windows 本機檢查 · Node.js 24.22.3 · Chrome 離線模式
 
 - 使用 Node 直接執行套件腳本對應的測試、網站建置、靜態檔案稽核和離線建置. 此機沒有 npm.
 - `node --test tests/*.test.js` 通過 238 / 240. r156 在相同環境為 233 / 235. 未通過的兩項仍為 delivery-r136 的 POSIX Python 測試替身與 workflow-r126 的 Linux Bash 接收器. 此機的 python3 別名無法啟動, Windows 目錄也不符合接收器要求. Linux 完整檢查使用有 Bash 和 Python 3 的環境執行 `npm run release:check`.
@@ -24,4 +34,4 @@
 
 ## English
 
-The Windows test run passed 238 of 240 checks. Two Linux-specific tests also failed on Windows in the previous release. The standalone and site HTML matched. The public routing fixtures check clearance, spacing and crossings after reloading the workbook. A full reroute can increase the drawing size. External generators, actual simulation, equivalence checking and native Visio execution are outside this verification.
+[GitHub Actions on Ubuntu](https://github.com/xinyu0416/WrapItfUp/actions/runs/49721195936) passed all 240 tests, including the two POSIX checks, with zero skips. The Windows test run passed 238 of 240 checks. Two Linux-specific tests also failed on Windows in the previous release. The standalone and site HTML matched. The public routing fixtures check clearance, spacing and crossings after reloading the workbook. A full reroute can increase the drawing size. External generators, actual simulation, equivalence checking and native Visio execution are outside this verification.
