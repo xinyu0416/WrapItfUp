@@ -90,13 +90,36 @@
       download(p.top+'-rtl.zip',window.WIUBundle.zip(files),'application/zip');dialog.close();
     });
   }
+  function showTrace(name){
+    if(!name||hPending||pendingField)return;
+    const T=window.WIUTracePath,base=whole();
+    try{
+      const ui=T.panel(T.trace(base,hPath,name),hPath);
+      openDialog('跨層追線 · '+esc(name),ui.html);
+      for(const button of dialog.querySelectorAll('button[data-tn]')){
+        const d=ui.buttons[Number(button.dataset.tn)];
+        button.onclick=()=>safe(()=>{
+          if(base!==whole()){dialog.close();toast('工程已更新, 請重新追線.');return;}
+          dialog.close();
+          hMove(d.path,d.instance?'connections':'graph');
+          if(hKey(hPath)!==hKey(d.path))return;
+          if(d.instance){
+            resetFilters();connectionView='table';instanceFilter=d.instance;filter=d.pin;
+            goToConnection=d.instance+'::'+d.pin;render();
+          }else{
+            selectGraphNet(d.net);applyGraphNetFocus();
+          }
+        });
+      }
+    }catch(error){openDialog('無法完成追線','<p>'+esc(error.message)+'</p>');}
+  }
   function hLocation(b){
     const path=JSON.parse(b.dataset.path),ref=JSON.parse(b.dataset.ref);
     const target=ref.type==='connection'||ref.type==='instance'?'connections':ref.type==='assign'?'assigns':ref.type==='net'?'nets':'graph';
     dialog.close();hMove(path,target);
     if(target==='connections'){
       const c=project.connections.find(c=>c.id===ref.id);
-      resetFilters();instanceFilter=c?.instance||ref.id;filter=c?.port||ref.port||'';connectionView='table';render();
+      resetFilters();instanceFilter=c?.instance||ref.id;filter=c?.port||ref.port||'';connectionView='table';goToConnection=filter?instanceFilter+'::'+filter:'';render();
     }else if(target==='nets'&&project.nets.find(n=>n.id===ref.id)?.direction!=='wire')go('ports');
   }
   function hApplyHistory(next){
@@ -254,7 +277,7 @@
     drawingBusy=true;pauseGraph();const started=Date.now();let failure=null;
     openDialog('背景處理圖面','<p data-drawing-progress>正在計算，可以取消後繼續編輯。</p><button type="button" data-action="graph-drawing-cancel">取消計算</button>');
     const close=()=>drawingRunner.cancel('已取消圖面工作');dialog.addEventListener('close',close,{once:true});
-    try{return await drawingRunner.run({kind,project:window.WIUTopScene.withDrawingSnapshot(project),options},v=>{const el=$('[data-drawing-progress]',dialog);if(el)el.textContent=v.phase+(v.total?' · '+v.done+' / '+v.total:v.done?' · '+v.done+' 條':'')+' · '+Math.round((Date.now()-started)/1000)+' 秒；可隨時取消。';});}
+    try{return await drawingRunner.run({kind,project:kind==='atlas'?whole():window.WIUTopScene.withDrawingSnapshot(project),options},v=>{const el=$('[data-drawing-progress]',dialog);if(el)el.textContent=v.phase+(v.total?' · '+v.done+' / '+v.total:v.done?' · '+v.done+' 條':'')+' · '+Math.round((Date.now()-started)/1000)+' 秒；可隨時取消。';});}
     catch(e){if(e.code!=='CANCELLED')failure=e.message;return null;}
     finally{drawingBusy=false;dialog.removeEventListener('close',close);dialog.close();if(failure)openDialog('圖面工作未完成','<p>'+esc(failure)+'</p><p>未套用任何結果，原圖與接線資料保留。可繼續編輯、儲存或匯出 RTL。</p>');}
   }
@@ -274,6 +297,7 @@
   let connectionScope=null,scopeOwner='';
   const pairUI=window.WIUPairWiringUI.create(shell,{
     getProject:()=>project,getIndex:()=>netReview(),stash,
+    canTrace:()=>!!whole().hierarchy,tracePath:showTrace,
     connect:(from,to,done)=>connectGraphEndpoints(from,to,done,error=>pairUI.fail(error)),
     settings:key=>connectionChooser(key),
     instance:id=>actions['instance-edit']({dataset:{id}}),
@@ -294,6 +318,7 @@
     get:()=>project,openDialog,dialog,toast,download,stash,
     change:(label,fn)=>commit(()=>fn(project),'已套用 · '+label,{scope:'top',label,presentationOnly:true}),
     inspect:(s,dest)=>{
+      if(dest==='all')return showTrace(s.name);
       const rev=netReview(),ends=rev.net(s.name);
       const match=(id,pin)=>e=>(id==='@top'?e.top:e.instance===id)&&e.pin===pin;
       const origin=s.sourceNet?rev.net(s.sourceNet):ends;
@@ -307,7 +332,7 @@
     openSheet:id=>openSheet(id),
     diagram:()=>go('graph')
   });
-  function workspace(){return {...hWorkspace(),...(tab==='connections'&&connectionView==='multi'?{portTable:window.WIUPortTableUI.snapshot()}:{}),system:systems.snapshot(),tablePosition:tab==='connections'&&tableProjection?.node?.isConnected?{key:tableProjection.key,top:tableProjection.node.scrollTop,x:tableProjection.node.scrollLeft}:null,connectionScope:tab==='connections'?connectionScope:null,pairWiring:pairUI.snapshot(),groupCameraVersion:144,groupCamera:groupUI.getCamera(),hiddenGroups:groupViewState(),railDisclosures:{...railDisclosures},railScroll,railQuery,railUsage,graphArtwork,graphFocus,focusRail,graphPan:{...graphPan},graphZoom:graphReadablePending?null:graphZoom,lastDesignTab,lastDesignView,lastDesignModule,railOpen,activeModule,view:currentView,tab,priorWorkTab,connectionView,focusedPin,instanceFilter,filter,onlyUnbound,rtlOpen,selected:[...selected],scroll:$('.a-panel',shell)?.scrollTop||0,diagramUi:window.WIUBridge?.uiSnapshot()||null};}
+  function workspace(){return {...hWorkspace(),...(tab==='connections'&&connectionView==='multi'?{portTable:window.WIUPortTableUI.snapshot()}:{}),system:systems.snapshot(),tablePosition:tab==='connections'&&tableProjection?.node?.isConnected?{key:tableProjection.key,top:tableProjection.node.scrollTop,x:tableProjection.node.scrollLeft}:null,connectionScope:tab==='connections'?connectionScope:null,pairWiring:pairUI.snapshot(),groupCameraVersion:158,groupCamera:groupUI.getCamera(),hiddenGroups:groupViewState(),railDisclosures:{...railDisclosures},railScroll,railQuery,railUsage,graphArtwork,graphFocus,focusRail,graphPan:{...graphPan},graphZoom:graphReadablePending?null:graphZoom,lastDesignTab,lastDesignView,lastDesignModule,railOpen,activeModule,view:currentView,tab,priorWorkTab,connectionView,focusedPin,instanceFilter,filter,onlyUnbound,rtlOpen,selected:[...selected],scroll:$('.a-panel',shell)?.scrollTop||0,diagramUi:window.WIUBridge?.uiSnapshot()||null};}
   function restoreWorkspace(ws={}){
     tableProjection?.edited.clear();
     hRestore(ws);
@@ -316,7 +341,7 @@
     systems.restore(ws.system);pairUI.restore(ws.pairWiring);lastTablePos=ws.tablePosition||null;
     connectionScope=ws.tab==='connections'&&ws.connectionScope?(ws.connectionScope.keys?.length===2?{...ws.connectionScope}:pairUI.scope()):null;
     issueQueueOpen=false;issueQueue.hidden=true;
-    groupUI.restore(ws.hiddenGroups,ws.groupCameraVersion===144?ws.groupCamera:null);railOwner=project.workbook.projectId;railDisclosures=UX.disclosures(ws.railDisclosures);railScroll=Number(ws.railScroll)||0;railQuery=ws.railQuery||'';railUsage=['all','used','unused'].includes(ws.railUsage)?ws.railUsage:'all';sheetViews.clear();previousGraphView=null;graphArtwork=!!ws.graphArtwork;graphFocus=!!ws.graphFocus;focusRail=ws.focusRail!==false;graphPan={x:Number(ws.graphPan?.x)||0,y:Number(ws.graphPan?.y)||0};graphReadablePending=!Number.isFinite(ws.graphZoom);graphViewportAuto=graphReadablePending;graphZoom=Number.isFinite(ws.graphZoom)?ws.graphZoom:1;lastDesignTab=ws.lastDesignTab||'graph';lastDesignView=ws.lastDesignView||ws.view||'assembly';lastDesignModule=ws.lastDesignModule||ws.activeModule||'top';railOpen=ws.railOpen!==false&&!window.matchMedia("(max-width:850px)").matches;activeModule=ws.activeModule==='top'||project.modules.some(m=>m.id===ws.activeModule)?ws.activeModule:'top';tab=labels[ws.tab]?ws.tab:'graph';priorWorkTab=ws.priorWorkTab||'graph';connectionView=ws.tab==='connections'&&['multi','cards'].includes(ws.connectionView)?ws.connectionView:'table';focusedPin=ws.focusedPin||'';instanceFilter=ws.instanceFilter||'';filter=ws.filter||'';onlyUnbound=!!ws.onlyUnbound;rtlOpen=!!ws.rtlOpen;selected=new Set(ws.selected||[]);currentView=ws.view==='diagram'?'diagram':'assembly';if(currentView==='diagram')openSheet(activeModule);else{view('assembly');render();}if(ws.diagramUi)window.WIUBridge?.restoreUi(ws.diagramUi);const panel=$('.a-panel',shell);if(panel)panel.scrollTop=ws.scroll||0;}
+    groupUI.restore(ws.hiddenGroups,ws.groupCameraVersion===158?ws.groupCamera:null);railOwner=project.workbook.projectId;railDisclosures=UX.disclosures(ws.railDisclosures);railScroll=Number(ws.railScroll)||0;railQuery=ws.railQuery||'';railUsage=['all','used','unused'].includes(ws.railUsage)?ws.railUsage:'all';sheetViews.clear();previousGraphView=null;graphArtwork=!!ws.graphArtwork;graphFocus=!!ws.graphFocus;focusRail=ws.focusRail!==false;graphPan={x:Number(ws.graphPan?.x)||0,y:Number(ws.graphPan?.y)||0};graphReadablePending=!Number.isFinite(ws.graphZoom);graphViewportAuto=graphReadablePending;graphZoom=Number.isFinite(ws.graphZoom)?ws.graphZoom:1;lastDesignTab=ws.lastDesignTab||'graph';lastDesignView=ws.lastDesignView||ws.view||'assembly';lastDesignModule=ws.lastDesignModule||ws.activeModule||'top';railOpen=ws.railOpen!==false&&!window.matchMedia("(max-width:850px)").matches;activeModule=ws.activeModule==='top'||project.modules.some(m=>m.id===ws.activeModule)?ws.activeModule:'top';tab=labels[ws.tab]?ws.tab:'graph';priorWorkTab=ws.priorWorkTab||'graph';connectionView=ws.tab==='connections'&&['multi','cards'].includes(ws.connectionView)?ws.connectionView:'table';focusedPin=ws.focusedPin||'';instanceFilter=ws.instanceFilter||'';filter=ws.filter||'';onlyUnbound=!!ws.onlyUnbound;rtlOpen=!!ws.rtlOpen;selected=new Set(ws.selected||[]);currentView=ws.view==='diagram'?'diagram':'assembly';if(currentView==='diagram')openSheet(activeModule);else{view('assembly');render();}if(ws.diagramUi)window.WIUBridge?.restoreUi(ws.diagramUi);const panel=$('.a-panel',shell);if(panel)panel.scrollTop=ws.scroll||0;}
   function renderRail(){
     if(railOwner!==project.workbook.projectId){railOwner=project.workbook.projectId;railDisclosures={};railScroll=0;railQuery='';railUsage='all';}
     rail.innerHTML=hRoot?HU.rail(hRoot,project):V.rail(project,activeModule,currentView,{tab,query:railQuery,usage:railUsage,disclosures:railDisclosures});
@@ -330,7 +355,7 @@
       }
     }
     for(const b of $$('[data-tab]',rail))if(currentView==='assembly'&&b.dataset.tab===tab)b.setAttribute('aria-current','page');
-    if(hRoot&&['graph','groupGraph','pairGraph','connections'].includes(tab))rail.querySelector('[data-action=wb-graph]')?.setAttribute('aria-current','page');
+    if(hRoot&&['graph','pairGraph','connections'].includes(tab))rail.querySelector('[data-action=wb-graph]')?.setAttribute('aria-current','page');
     rail.scrollTop=railScroll;
   }
   rail.addEventListener('scroll',()=>{if(!rail.hidden)railScroll=rail.scrollTop;},{passive:true});
@@ -419,7 +444,7 @@
     if(hRoot)return HU.header(hRoot,hPath,historyState(),sessionKind==='practice',hReport().problems.filter(i=>i.severity==='error').length);
     const state=saveState(),diagram=currentView==='diagram';
     const defines=(project.defineConfig?.rows||[]).filter(r=>r.enabled!==false&&r.name).map(r=>r.name);
-    return UI.header({working:tab!=='home'||diagram,diagram,railOpen,save:state,saveText:saveStatusText(state),practice:sessionKind==='practice',
+    return UI.header({hasBodies:!!project.hierarchy?.bodies?.length,working:tab!=='home'||diagram,diagram,railOpen,save:state,saveText:saveStatusText(state),practice:sessionKind==='practice',
       design:workspaceDesign(),version:VERSION,child:diagram&&activeModule!=='top',target:outputTarget(),bodyName:headerName(diagram?activeModule:'top'),
       history:historyState(),...headerReview(issues()),
       config:defines.length?defines.slice(0,2).join(', ')+(defines.length>2?' ＋'+(defines.length-2):''):'未啟用'});
@@ -533,7 +558,7 @@
   let netNavigation=null,netReviewCache=null;
   function netReview(){const key=JSON.stringify([project.workbook.projectId,project.modules,project.instances,project.nets,project.connections,project.assigns,project.parameters,project.defineConfig,project.workbook.diagrams]);if(netReviewCache?.key!==key)netReviewCache={key,value:window.WIUNetReview.index(project)};return netReviewCache.value;}
   function navigationNet(){return graphNetFocus.size===1?[...graphNetFocus][0]:null;}
-  function navigationTools(){
+  function navigationTools(hasHierarchy=!!project.hierarchy){
     const name=navigationNet();
     if(!name)return '';
     const net=netReview().net(name);
@@ -549,7 +574,7 @@
       return '<div class="r134-end"><button type="button" class="r134-endpoint" data-action="net-nav-list" data-kind="'+kind+'" '+(!row?'disabled ':'')+'title="'+esc(label)+'" aria-label="'+esc(label+(row?' · '+[row.instanceName,row.group,row.pin].join(' / '):''))+'"><span>'+title+index+'</span><code>'+path+'</code></button>'+
         (kind==='loads'&&rows.length>1?'<div class="r134-cycle"><button data-action="net-nav-step" data-delta="-1" aria-label="上一個 Load" title="上一個 Load">‹</button><button data-action="net-nav-step" data-delta="1" aria-label="下一個 Load" title="下一個 Load">›</button></div>':'')+'</div>';
     }
-    return '<div class="r134-paths">'+endpoint('drivers','Driver 驅動')+endpoint('loads','Load 接收')+(net.bidirectional.length?endpoint('bidirectional','雙向端點'):'')+'</div>'+
+    return (hasHierarchy?'<button class="r155-trace" data-action="trace-path">跨層追線</button>':'')+'<div class="r134-paths">'+endpoint('drivers','Driver 驅動')+endpoint('loads','Load 接收')+(net.bidirectional.length?endpoint('bidirectional','雙向端點'):'')+'</div>'+
       (net.drivers.length>1?'<small class="r134-driver-warning">多個 Driver，請核對切片與驅動。</small>':'')+
       (nav?.origin?'<button data-action="net-nav-back">返回原視野</button>':'');
   }
@@ -746,7 +771,7 @@
         const title=info.length===1?'Net':(graphGroupFocus.size?'Group '+graphGroupFocus.size+' 個 · ':'')+'追蹤 '+info.length+' 條 net';
         const names=info.slice(0,4).map(x=>'<code>'+esc(x.name+(x.range||''))+'</code>').join(' ')+(info.length>4?' <small>＋'+(info.length-4)+'</small>':'');
         const groupActions=graphGroupFocus.size?'<button data-action="graph-group-ports">組內接腳</button><button data-action="graph-group-batch">批次設定組內接腳</button>':'';
-        const body=tools+'<div class="r134-net-name"><div><span>'+title+'</span>'+names+'</div>'+(info.length===1?'<div class="wiu-wire-actions"><button data-branch-edit="net">改線名</button><button data-branch-edit="label">線段標籤</button></div>':'')+'</div>'+navigationTools()+groupActions+'<button data-graph-net-details>端點詳情</button><button data-graph-clear-net title="取消追蹤" aria-label="取消追蹤">×</button>';
+        const body=tools+'<div class="r134-net-name"><div><span>'+title+'</span>'+names+'</div>'+(info.length===1?'<div class="wiu-wire-actions"><button data-branch-edit="net">改線名</button><button data-branch-edit="label">線段標籤</button></div>':'')+'</div>'+navigationTools(!!whole().hierarchy)+groupActions+'<button data-graph-net-details>端點詳情</button><button data-graph-clear-net title="取消追蹤" aria-label="取消追蹤">×</button>';
         if(status._traceMarkup!==body || !status.querySelector('.r134-net-name')){
           const focus=status.contains(document.activeElement)?document.activeElement.dataset:null;
           status.innerHTML=body;status._traceMarkup=body;
@@ -782,6 +807,23 @@
     graphPinHint=graphPinSelection.size?'已選 '+graphPinSelection.size+' 個訊號 · Ctrl+C 複製':'';
     applyGraphNetFocus();
   }
+  function showAtlas(){
+    if(hPending||pendingField){toast('請先完成目前修改.');return;}
+    const root=whole(),pages=window.WIUPageAtlas.plan(root);
+    const preview=pages.map(r=>'<li><b>P'+String(r.index+1).padStart(3,'0')+'</b><span class="at-path">'+r.names.map(esc).join(' › ')+'</span></li>').join('');
+    openDialog('多頁 Visio · '+pages.length+' 頁','<div class="atlas155"><p>每條實例路徑各一頁. 用方塊標題開啟子頁, 用「上一層」回到原實例.</p><ol>'+preview+
+      '</ol><p>在安裝 Visio 的 Windows 執行下載的 VBS, 會在同一資料夾建立 .vsdx. 既有檔案會保留.</p><small>使用固定圖形和快速走線. 不包含動態黏合, 不取代 RTL 檢查. 黑盒只畫在父頁.</small></div>',
+      '下載多頁 VBS',async()=>{
+       if(root!==whole())throw Error('設計已變更, 請重新預覽.');
+       const result=await drawingTask('atlas');
+       if(!result)return;
+       const s=result.vbs,a=new Uint8Array(2+2*s.length),dv=new DataView(a.buffer);
+       dv.setUint16(0,0xfeff,true);
+       for(let i=0;i<s.length;i++)dv.setUint16(i*2+2,s.charCodeAt(i),true);
+       download(root.top+'-hierarchy-'+window.WIURelease.label.split(' ').at(-1)+'.vbs',a,'application/octet-stream');
+       toast('已匯出 '+result.pages+' 頁. 在 Visio 中可用方塊標題上的超連結切換頁面.');
+      });
+  }
   async function downloadVisioWithGates(mode='native-routed'){
     let result;
     try{result=await drawingTask('export',{mode});if(!result)return false;}
@@ -805,7 +847,7 @@
     openDialog('整理簡化排版','<p data-group-spacing-progress>依 Group 數量收緊方塊, 保留側別與順序. 可關閉取消.</p>');
     const cancel=()=>{canceled=true;};dialog.addEventListener('close',cancel,{once:true});
     try{
-      for(const factor of [1,1.15,1.3,1.5]){
+      for(const factor of [1,1.15,1.35,1.5,1.8]){
         await new Promise(resolve=>setTimeout(resolve,20));if(canceled||before!==JSON.stringify(project))return;
         const next={...A.clone(state),compactNodes:{},labels:{},compactSpacing:factor};
         const picture=D.draw(model,hidden,next);
@@ -1233,9 +1275,9 @@ function practiceImport(){
   function previewWorkbook(raw){const incoming=W.read(raw);
     const large=incoming.project.connections.length>=600&&incoming.project.instances.length>=4&&incoming.workspace.view!=='diagram'&&incoming.workspace.tab==='graph'&&(!incoming.workspace.graphZoom||incoming.workspace.graphZoom<.35);
     const jump=large&&Number(raw.appVersion||0)<154;
-    const startChoice=large?'<label class="r149-arch-first"><input type="checkbox" id="r149-arch-first" '+(jump?'checked':'')+'> 先看系統架構</label><p class="a-hint">共 '+incoming.project.connections.length.toLocaleString('en-US')+' 筆接線. 先看系統架構, 用群組圖核對介面, 再到接線圖查訊號. 取消勾選可回到已存的接線圖.</p>':'';
+    const startChoice=large?'<label class="r149-arch-first"><input type="checkbox" id="r149-arch-first" '+(jump?'checked':'')+'> 先看架構圖</label><p class="a-hint">共 '+incoming.project.connections.length.toLocaleString('en-US')+' 筆接線. 拖曳方塊排版, 點連線查訊號. 取消勾選可回到已存的接線圖.</p>':'';
     openDialog('開啟 '+esc(incoming.project.top),'<p>'+incoming.project.modules.length+' 個模組定義 · '+incoming.project.instances.length+' 顆實例 · '+(incoming.origin==='practice'?'練習專案：會在隔離環境開啟':'完整專案')+'<\/p>'+startChoice+incoming.warnings.map(x=>'<p class="a-note">'+esc(x)+'<\/p>').join(''),'開啟專案',()=>{dialog.close();if(incoming.origin==='practice'&&sessionKind==='user')beginPractice(incoming.project,incoming.workspace.tab||'graph');else commit(()=>{project=incoming.project;graphNeedsPrepare=true;draft=null;},null,{deferRender:true});const startSystem=large&&$('#r149-arch-first',dialog)?.checked;
-      restoreWorkspace(startSystem?{...incoming.workspace,tab:'system'}:incoming.workspace);
+      restoreWorkspace(startSystem?{...incoming.workspace,tab:'groupGraph'}:incoming.workspace);
       // On old projects the saved crop can miss every block. Keep it one Back away.
       if(startSystem&&jump&&Number.isFinite(incoming.workspace.graphZoom)){
         previousGraphView={zoom:graphZoom,pan:{...graphPan}};
@@ -1707,7 +1749,7 @@ function practiceImport(){
       const preview=$('.a-code-preview',panel);if(preview)preview.open=!!previewOpen;exportSnapshot=snapshot;
     }
   }
-  const labels={system:'系統架構',pairGraph:'接線圖 · 雙端接線',groupGraph:'接線圖 · Group',graph:'Top 結構與接線',home:'首頁',start:'建立設計',setup:'建立設計',modules:'放入模組',lesson:'第一個 Top',bundle:'RTL 與外部工具工作包',connections:'接腳與連線',defines:'條件與位寬',ports:'Top 對外接腳',nets:'內部接線',assigns:'訊號運算',advanced:'進階 org',check:'檢查設計',export:'取得成果',sources:'來源檔案',help:'說明中心'};
+  const labels={system:'架構圖 · 系統與階層',pairGraph:'接線圖 · 雙端接線',groupGraph:'架構圖',graph:'Top 結構與接線',home:'首頁',start:'建立設計',setup:'建立設計',modules:'放入模組',lesson:'第一個 Top',bundle:'RTL 與外部工具工作包',connections:'接腳與連線',defines:'條件與位寬',ports:'Top 對外接腳',nets:'內部接線',assigns:'訊號運算',advanced:'進階 org',check:'檢查設計',export:'取得成果',sources:'來源檔案',help:'說明中心'};
   function go(next,tableMode){
     if(whole().hierarchy&&['bundle','export','check'].includes(next)){hReview();return;}
     if(hRoot&&['home','setup','lesson','start','sources','defines','advanced'].includes(next)){
@@ -1756,6 +1798,7 @@ function practiceImport(){
     if(tab!=='help')priorWorkTab=tab;
     const guided=tab==='lesson',location=guided?'入門導讀':tab==='help'?'使用說明':'Top 工作區 / '+(labels[tab]||tab);
     shell.innerHTML=recovery+'<main class="a-main fg-main"><section class="a-panel ux-panel fg-panel" aria-label="'+esc(labels[tab]||tab)+'">'+(project.flow?.tutorial?learningBanner():'')+renderPanel(rows,all)+'<\/section><\/main>'+rtlDock();
+    $('.a-panel',shell).classList.toggle('r155-pair-panel',tab==='pairGraph');
     mountWindow();if(tab==='connections'&&connectionView==='multi')mountPorts();$('.a-panel',shell).scrollTop=oldScroll;exportSnapshot=JSON.stringify(project);lastPanel=tab;inlineTop();disabledReasons(shell);applyGraphZoom();applyGraphNetFocus();if(tab==='system')systems.mount($('.wiu-system',shell));if(tab==='groupGraph')groupUI.afterRender();if(tab==='pairGraph')pairUI.afterRender();
     refreshIssueQueue();
     // Preserve the explicit viewport transform. DOM auto-scroll must not accumulate into graphPan.
@@ -2294,7 +2337,7 @@ function practiceImport(){
          if(plan.org)groupUI.restore([],null);
        }
        const systemFirst=showGraph&&project.instances.length>=24&&project.connections.length>=600;
-       tab=usePair?'pairGraph':systemFirst?'system':showGraph||(!openInterface&&project.instances.length)?'graph':'modules';view('assembly');
+       tab=usePair?'pairGraph':systemFirst?'groupGraph':showGraph||(!openInterface&&project.instances.length)?'graph':'modules';view('assembly');
      },'',{scope:'project',label:'匯入設計材料',deferRender:!!openInterface});
      dialog.close();if(draftKey)intakeDrafts.delete(draftKey);
      if(openInterface)openSheet(module.id);
@@ -2458,12 +2501,23 @@ function arrImportChanges(changes){return changes?.length?'<ul>'+changes.map(c=>
   function showRecentDownload(){if(!recentDownload){toast('目前尚無已產生的下載。');return;}const f=recentDownload;openDialog('最近一次匯出','<p><b>'+esc(f.name)+'</b> · '+f.bytes+' bytes</p><p>已送出下載，請在裝置下載列表確認。重試會使用同一次產生的內容。</p><div class="a-actions"><button id="r119-download-again">再次下載同一檔案</button>'+(f.text!=null?'<button id="r119-download-preview">查看／複製完整內容</button>':'')+'</div>');$('#r119-download-again',dialog).onclick=()=>download(f.name,f.data,f.type);if(f.text!=null)$('#r119-download-preview',dialog).onclick=()=>flowUI.showFiles([{path:f.name,text:f.text,description:f.name.endsWith('.vbs')?'文字備援為 UTF-8；原 VBS 下載保留 UTF-16LE 編碼。':'最近一次匯出的完整內容'}]);}
 
   const actions={
+    'ai-panel':()=>{
+      if(hRoot||currentView==='diagram')throw Error('請先回 Top, 再從「專案」開啟 AI 接線助手.');
+      saveState();
+      if(pendingField||hPending)throw Error('請先完成目前的編輯.');
+      window.WIUAgentPanel.open({dialog,openDialog,read:()=>project,apply:(next,layoutOnly)=>{
+        if(hRoot||currentView==='diagram'||hPending)throw Error('檢視已變更, 請重新預覽.');
+        const label=layoutOnly?'AI 架構圖排版':'AI 接線修改';
+        commit(()=>{project=next;},'已套用 '+label+' · Ctrl+Z 可復原',{scope:'project',label,presentationOnly:layoutOnly});
+      }});
+    },
     'tree-example':()=>{beginPractice(window.WIUHierarchyDemo.create(),'graph');graphConnectMode=false;render();},
     'h-in':b=>hEnter(b.dataset.id),
     'h-path':b=>hMove(JSON.parse(b.dataset.path),'graph'),
     'h-up':()=>hMove(hPath.slice(0,-1)),
     'h-to':b=>hMove(hPath.slice(0,Number(b.dataset.depth))),
     'h-uses':()=>openDialog(project.top+' · 所有使用路徑',HU.pathList(H.uses(hRoot,H.resolve(hRoot,hPath).m.id))),
+    'trace-path':()=>showTrace(navigationNet()),'atlas-vbs':showAtlas,
     'h-report':hReview,'h-location':hLocation,
     'h-level':b=>{
       const org=b.dataset.kind==='org';

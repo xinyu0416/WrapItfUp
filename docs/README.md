@@ -1,5 +1,13 @@
 # WrapItfUp documentation
 
+- [r158 · Architecture, routing and verification](VERIFICATION-r158.md)
+- [r158 · Local MCP and browser tools](../mcp/README.md)
+- [r156 · Verification and platform limitations](VERIFICATION-r156.md)
+- [r155 · Hierarchy tracing, pins and Visio](VERIFICATION-r155.md)
+- [r154 · Search and navigation](VERIFICATION-r154.md)
+- [r153 · Editing](VERIFICATION-r153.md)
+- [r152 · Nested diagrams](VERIFICATION-r152.md)
+
 - [Public r149 · Large project workflow and reverse signal checks](VERIFICATION-r149.md)
 - [Public r140 · Clock controls and inline editing](VERIFICATION-r140.md)
 - [Public r139 Clock state contrast](VERIFICATION-r139.md)

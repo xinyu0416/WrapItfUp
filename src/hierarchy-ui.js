@@ -23,6 +23,7 @@
       <div class="r69-global-tools">
         <button data-action="h-report" class="h-report">${errors?'全案 '+errors+' 錯誤':'檢查全案'}</button>
         <button data-action="${practice?'wb-practice-save':'save'}" class="wiu-save" title="下載完整工作簿">${practice?'另存專案':'儲存'}</button>
+        <button data-action="atlas-vbs" class="r155-atlas" title="匯出全部階層與雙向頁面連結">多頁 Visio</button>
         <button class="wiu-export" data-tab="bundle">匯出</button>
       </div></div>`;
   }
@@ -76,7 +77,7 @@
       <div class="h-files">${r.ordered.map(q=>`<div><b>${esc(q.top)}.v</b> <small>${q.instances.length} 顆實例</small></div>`).join('')}</div>
       ${warnings.length?`<details><summary>${warnings.length} 項提醒</summary>${list(warnings)}</details>`:''}
       <p>單層輸出只包含目前的模組。</p>
-      <button data-action="h-level" data-kind="v">本層 RTL</button> <button data-action="h-level" data-kind="org">本層 org</button>
+      <button data-action="atlas-vbs" class="r155-atlas">多頁 Visio · 全部階層</button> <button data-action="h-level" data-kind="v">本層 RTL</button> <button data-action="h-level" data-kind="org">本層 org</button>
       </section>`;
   }
   root.WIUHierarchyUI={children,header,rail,impact,summary,pathList};

@@ -1,3 +1,30 @@
+# WrapItfUp r158
+
+[開啟網站](https://xinyu0416.github.io/WrapItfUp/) · [離線版](README.md#offline) · [操作方式](README.md) · [MCP](mcp/README.md) · [驗證範圍](docs/VERIFICATION-r158.md)
+
+- Top 常用檢視集中為架構圖、接線圖、接線表. 多埠並排和只看兩端仍可使用.
+- 架構總覽可移動、改尺寸、改形狀、只展開所選介面, 並記住個別排版.
+- 自動走線依實際線段調整衝突. 完整重排可為多個向上出線的水平 Block 分配走線空間. 預覽保留尺寸與品質比較.
+- The editor and local MCP share overview geometry and validation. Ten MCP tools remain available. Existing v1 and v2 workbooks are supported.
+
+# WrapItfUp r156 · AI 接線助手
+
+[使用方式](mcp/README.md) · [驗證範圍](docs/VERIFICATION-r156.md)
+
+- 本機 MCP 提供 10 個工具, 可開啟、建立、追線、檢查、修改、復原及匯出工程. 預設使用 stdio, 選用 HTTP 僅監聽本機.
+- 網頁助手支援貼上 JSON 和可選的 6 個 WebMCP 工具. 共用預檢列出修改前後及受影響的實例. 網頁需要使用者確認才套用.
+- Based on r155 fixed. Workbooks remain v1/v2. Local MCP and the editor exchange project files. No online service or client configuration has been activated by this package.
+
+# WrapItfUp r155 離線修正版 / Offline fix
+
+[操作方式](README.md) · [驗證範圍](docs/VERIFICATION-r155.md) · [測試明細](docs/TEST-RESULTS-r155.txt)
+
+- 新增按實例跨層追線, 兩端互連接腳檢視與含階層連結的多頁 Visio VBS.
+- 展開與收合時保留搜尋與群組條件, 即時更新符合的接腳數. 更換其中一端後「只看未接」仍同步作用在兩欄. 讀到舊檔中矛盾的狀態時, 取消兩邊的未接限制.
+- 修正頁首與追線導覽獨立載入時對外層函式的依賴. 補齊測試與相符的版本鎖定檔.
+- Original suite 214/214. Seven hierarchy, pin and export checks plus three filter regressions bring the total to 224/224. The two offline builds retain the r155 project format. No new file format or online deployment.
+- The Linux UI run checked actual downloads. Native Windows Visio and external gen_top remain untested.
+
 # WrapItfUp r154 · 搜尋與定位
 
 [操作與驗證](docs/VERIFICATION-r154.md) · [離線版使用方式](README.md#offline)

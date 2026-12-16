@@ -17,7 +17,11 @@
 .r149-adj [data-key]{display:flex;align-items:center;justify-content:space-between;margin:4px 0}
 .r149-adj [data-key] small{white-space:nowrap}
 .r141-picture svg[data-overview=true] [data-arch-node]>text:not([data-arch-caption]),.r141-picture svg[data-hide-caption=true] [data-arch-port]>text{display:none}
-.r141-picture svg[data-overview=true] [data-arch-node]{cursor:pointer}
+.r141-picture svg[data-overview=true] [data-arch-node]{cursor:grab}
+.r141-selection button[aria-pressed=true]{background:#deefed;border-color:#39827b;color:#104f4a;font-weight:700}
+.r141-picture [data-arch-node]:hover>rect:first-of-type{stroke:#14716f;stroke-width:2.6}
+.r141-picture [data-arch-edge]{cursor:pointer}
+.r141-picture [data-arch-resize]:hover path{stroke:#075fbd;stroke-width:3}
 .r141-picture svg[data-overview=true] [data-arch-edge]:hover [data-group-wire]{stroke:#1253ae}
 .r141-picture .r149-link-count{font-size:clamp(16px,calc(10 * var(--arch-pixel,1px)),28px);transform:translateY(-3px)}
 .r141-picture [data-arch-edge]:hover [data-group-wire]{stroke-width:max(4px,calc(2.8 * var(--arch-pixel,1px)))}

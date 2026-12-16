@@ -1,0 +1,10 @@
+{
+  "path": [],
+  "commands": [
+    {
+      "op": "renameNet",
+      "name": "normal_2",
+      "to": "request_2"
+    }
+  ]
+}

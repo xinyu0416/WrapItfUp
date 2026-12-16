@@ -190,6 +190,7 @@
     const deadline=root.WIURoutingDeadline;root.WIURoutingDeadline=Math.min(deadline||Infinity,Date.now()+(fast?50:180));
     try{if(visible.length<130){Quality.improve(routingScene,{limit:fast?8:48});Quality.repairSpacing(routingScene,{passes:fast?1:3,maxRoutes:fast?12:48});
       Corner.repairs(routingScene,{maxFixes:fast?2:6});}}finally{root.WIURoutingDeadline=deadline;}
+    if(routed.length>1&&routed.length<=320)dep('WIUTrackAllocator','route-tracks')?.distribute(routingScene,Quality);
     joinBranches(routingScene);
     // Route identity remains per destination even when branches share ink.
     const indices=new Map(routed.map((r,i)=>[r.routeKey,i]));
@@ -271,7 +272,38 @@
   }
   function quality(s){return {blocks:s.warnings.filter(w=>w.kind==='overlap').length,spacing:s.spacing.count,overlaps:s.crossingSummary.overlaps,unresolved:s.crossingSummary.unresolved,blocked:s.edges.filter(e=>!e.points.length).length,labels:s.warnings.filter(w=>w.kind==='label').length,attachments:s.warnings.filter(w=>w.kind==='attachments').length};}
   function score(s){const q=quality(s);return (q.blocks+q.blocked)*10000+q.overlaps*1000+q.spacing*100+q.unresolved*10+q.labels+q.attachments;}
-function blockMap(data,hide,focus,selection,interactive){
+const bundleCache=new WeakMap();
+ const shapes=['box','horizontal','vertical'];
+ function segmentsOf(points){
+   return points.slice(1).map((p,i)=>{
+     const {x,y}=points[i],dx=p.x-x,dy=p.y-y;
+     return {x,y,dx,dy,len:Math.abs(dx)+Math.abs(dy),rect:{x:Math.min(x,p.x),y:Math.min(y,p.y),width:Math.abs(dx),height:Math.abs(dy)}};
+   });
+ }
+ function setLayout(state,key,patch){
+   const layout=state.architecture||={},value={...layout[key]};
+   if(patch.shape){
+     if(!shapes.includes(patch.shape))throw Error('Invalid block shape');
+     delete value.width;delete value.height;value.shape=patch.shape;
+   }
+   for(const k of ['x','y','width','height'])if(Number.isFinite(patch[k]))value[k]=Math.round(patch[k]);
+   state.architecture={...layout,[key]:value};
+   return value;
+ }
+ function subset(data,keys){
+   const edges=data.edges.filter(e=>keys.has(e.key));
+   const used=new Set(edges.flatMap(e=>[e.a.key,e.b.key]));
+   const groups=data.groups.filter(g=>used.has(g.key));
+   const owners=new Set(groups.map(g=>g.owner));
+   const nodes=data.nodes.filter(n=>owners.has(n.key));
+   const ids=new Set(nodes.map(n=>n.instanceId));
+   return {...data,edges,groups,nodes,layout:{...data.layout,placed:data.layout.placed.filter(b=>ids.has(b.instance.id))}};
+ }
+ function architecture(p){
+   const state=p.workbook.groupDiagram||{};
+   return blockMap(model(p,dep('WIUNetReview','net-review-r132').index(p)),new Set(state.hiddenGroups),null,null,false,state);
+ }
+ function blockMap(data,hide,focus,selection,interactive,state={}){
    const top='["top"]', all=new Map(), byNode=new Map(data.nodes.map((n,i)=>[n.key,{...n,index:i,links:[],outer:[],local:[],ports:{left:[],right:[]}}]));
    const shown=g=>!hide.has(g.key)&&!hide.has(g.legacyKey);
    for(const e of data.edges){
@@ -286,7 +318,7 @@ function blockMap(data,hide,focus,selection,interactive){
      edge.forward||=edge.a.owner===a?e.forward:e.reverse;
      edge.reverse||=edge.a.owner===a?e.reverse:e.forward;
      edge.groups.add(e.key);for(const n of e.nets)edge.nets.add(n);
-     for(const m of e.members)edge.members.push(m);
+     for(const m of e.members)edge.members.push({...m,interfaceKey:e.key});
    }
    const edges=[...all.values()], links=[];
    for(const e of edges){
@@ -296,78 +328,141 @@ function blockMap(data,hide,focus,selection,interactive){
      a.links.push(e);b.links.push(e);links.push(e);
    }
    const nodes=[...byNode.values()].filter(n=>!focus||n.key===focus||n.links.length);
-   const positions=new Map(data.layout.placed.map(b=>[b.instance.id,b]));
-   const groups=[];
-   for(const n of nodes.slice().sort((a,b)=>positions.get(a.instanceId).x-positions.get(b.instanceId).x||a.index-b.index)){
-     const pos=positions.get(n.instanceId);
-     let col=groups.at(-1);
-     if(!col||pos.x>=col.right-1){
-       col={right:pos.x+pos.width,list:[]};groups.push(col);
-     }
-     col.right=Math.min(col.right,pos.x+pos.width);n.column=groups.length-1;col.list.push(n);
+   // Build the grid from the complete topology. Filtering a bundle or
+   // spotlighting its endpoints must never reorder the rest of the drawing.
+   const order=data.layout.placed.slice().sort((a,b)=>a.x-b.x||a.y-b.y);
+   const allNodes=order.map(b=>byNode.get(JSON.stringify(['instance',b.instance.id]))).filter(Boolean);
+   const degree=new Map(allNodes.map(n=>[n.key,new Set()]));
+   for(const e of data.edges){
+     const a=e.a.owner,b=e.b.owner;
+     if(a!==b&&degree.has(a)&&degree.has(b)){degree.get(a).add(b);degree.get(b).add(a);}
    }
+   const size=allNodes.length,columns=Math.max(1,Math.ceil(Math.sqrt(size*1.16)));
+   const rows=Math.ceil(size/columns);
+   const colWidths=[],rowHeights=[];
+   for(const [i,n] of allNodes.entries()){
+     const pref=state.architecture?.[n.key]||{};
+     const shape=shapes.includes(pref.shape)?pref.shape:n.shape==='bar'?'horizontal':'box';
+     const col=Math.floor(i/rows),row=i%rows;
+     const minWidth=Math.max(202,Math.ceil(textWidth(n.name,17))+32);
+     const baseH=Math.max(96,36+degree.get(n.key).size*15);
+     const minHeight=Math.max(80,baseH-20);
+     const w=shape==='horizontal'?Math.max(406,minWidth):Math.max(236,minWidth);
+     const h=shape==='vertical'?Math.max(314,minWidth+50,baseH):shape==='horizontal'?minHeight:baseH;
+     const limit=(v,d,min,max)=>Number.isFinite(v)?Math.max(min,Math.min(v,max)):d;
+     Object.assign(n,{shape,col,row,minWidth,minHeight,width:limit(pref.width,w,minWidth,6000),
+       height:limit(pref.height,h,minHeight,6000),topCount:n.outer[0]?.nets.size||0});
+     colWidths[col]=Math.max(n.width,colWidths[col]||0);
+     rowHeights[row]=Math.max(n.height,rowHeights[row]||0);
+   }
+   const offset=(arr,end,gap)=>arr.slice(0,end).reduce((v,n)=>v+n+gap,0);
+   for(const n of allNodes){
+     const pref=state.architecture?.[n.key]||{};
+     const x=80+offset(colWidths,n.col,144)+(colWidths[n.col]-n.width)/2;
+     const y=100+offset(rowHeights,n.row,118)+(rowHeights[n.row]-n.height)/2;
+     n.x=Number.isFinite(pref.x)?Math.max(48,Math.min(pref.x,100000)):Math.round(x);
+     n.y=Number.isFinite(pref.y)?Math.max(68,Math.min(pref.y,100000)):Math.round(y);
+     n.cx=n.x+n.width/2;n.cy=n.y+n.height/2;
+     n.ports={left:[],right:[],top:[],bottom:[]};
+   }
+   const width=Math.max(420,...nodes.map(n=>n.x+n.width+80)),height=Math.max(240,...nodes.map(n=>n.y+n.height+80));
+   const warnings=[];
+   for(const [i,a] of nodes.entries())for(const b of nodes.slice(i+1))if(overlap(a,b,2))
+     warnings.push({kind:'overlap',keys:[a.key,b.key],message:a.name+' / '+b.name});
    for(const e of links){
      const a=byNode.get(e.a.owner),b=byNode.get(e.b.owner);
-     const s=a.column===b.column?(a.column===0?'left':'right'):a.column<b.column?'right':'left',t=a.column===b.column?s:s==='right'?'left':'right';
-     a.ports[s].push({other:b,e,end:'start'});b.ports[t].push({other:a,e,end:'end'});
+     const dx=b.cx-a.cx,dy=b.cy-a.cy;
+     const gapX=Math.abs(dx)-(a.width+b.width)/2,gapY=Math.abs(dy)-(a.height+b.height)/2;
+     const side=gapX>=64&&(gapY<64||Math.abs(dx)>2*Math.abs(dy))||gapY<64&&gapX>gapY
+       ?(dx>0?'right':'left'):(dy>0?'bottom':'top');
+     a.ports[side].push({other:b,e,end:'start'});
+     b.ports[{left:'right',right:'left',top:'bottom',bottom:'top'}[side]].push({other:a,e,end:'end'});
    }
-   const maxDegree=Math.max(1,...nodes.flatMap(n=>[n.ports.left.length,n.ports.right.length]));
-   const gap=nodes.length>20||maxDegree>=6?22:150;
-   const w=nodes.length>20||maxDegree>=6?236:264;
-   let width=90,height=0;
-   for(const {list} of groups){
-     list.sort((a,b)=>positions.get(a.instanceId).y-positions.get(b.instanceId).y||a.index-b.index);
-     let y=0;for(const n of list){
-       n.width=w;n.height=Math.max(94,22+Math.max(n.ports.left.length,n.ports.right.length)*16);n.y=y;n.x=width;
-       y+=n.height+gap;
-     }
-     height=Math.max(height,y-gap);const rightDegree=Math.max(...list.map(n=>n.ports.right.length),...(groups[list[0].column+1]?.list||[]).map(n=>n.ports.left.length));width+=w+Math.max(nodes.length>20?80:114,22+rightDegree*16);
-   }
-   width+=8;
-   for(const {list} of groups){
-     const dy=68+(height-(list.at(-1).y+list.at(-1).height))/2;
-     for(const n of list)n.y+=dy;
-   }
-   height+=136;
-   for(const n of nodes)for(const side of ['left','right']){
-     const list=n.ports[side];
-     list.sort((a,b)=>a.other.y-b.other.y||a.other.x-b.other.x);
-     list.forEach(({e,end,other},i)=>{
-       e[end]={x:n.x+(side==='left'?0:n.width),y:n.y+n.height/2+(i-(list.length-1)/2)*16,side};
+   for(const n of nodes)for(const [side,list] of Object.entries(n.ports)){
+     const vertical=side==='top'||side==='bottom';
+     const axis=vertical?'cx':'cy';
+     list.sort((a,b)=>a.other[axis]-b.other[axis]);
+     list.forEach(({e,end},i)=>{
+       const d=(i-(list.length-1)/2)*Math.min(vertical?42:22,((vertical?n.width:n.height)-26)/Math.max(1,list.length-1));
+       e[end]={x:vertical?n.cx+d:n.x+(side==='right'?n.width:0),
+         y:vertical?n.y+(side==='bottom'?n.height:0):n.cy+d,side};
      });
    }
-   const selected=selection||{},warnings=[],segments=[],router=Fast.router(nodes,{minX:12,minY:38,maxX:width-12,maxY:height-12});
-   const out=['<svg xmlns="http://www.w3.org/2000/svg" width="'+width+'" height="'+height+'" viewBox="0 0 '+width+' '+height+'" role="img" aria-label="'+escape(data.title)+' 實例總覽" font-family="Arial,Microsoft JhengHei,sans-serif"><rect width="100%" height="100%" fill="white"/><text x="18" y="26" font-size="18" font-weight="700" fill="#305263">'+escape(data.title)+' · '+nodes.length+' instances</text>'];
+   const selected=selection||{},segments=[],router=Fast.router(nodes,{minX:10,minY:38,maxX:width-10,maxY:height-10});
+   const out=['<svg xmlns="http://www.w3.org/2000/svg" width="'+width+'" height="'+height+'" viewBox="0 0 '+width+' '+height+'" role="img" aria-label="'+escape(data.title)+' 架構圖" font-family="Arial,Microsoft JhengHei,sans-serif"><rect width="100%" height="100%" fill="white"/><text x="18" y="26" font-size="18" font-weight="700" fill="#305263">'+escape(data.title)+' · '+nodes.length+' instances</text>'];
    const attrs=(e)=>interactive?' data-arch-edge="'+escape(e.key)+'" tabindex="0" role="button" aria-label="'+escape(e.a.instance+' / '+e.b.instance+' · '+e.nets.size+' nets')+'"':'';
+   const labels=[],traces=[];
+   // A selection changes styling only. Reuse the solved paths and badges.
+   const identity=JSON.stringify([focus,[...hide].sort(),state.architecture||{}]);
+   const prior=bundleCache.get(data),reusable=prior?.identity===identity&&prior.routes.size===links.length;
+   const routes=reusable?prior.routes:new Map();
    for(const [serial,e] of links.entries()){
-     const a=e.start,b=e.end;
-     let points;
-     const near=Math.abs(byNode.get(e.a.owner).column-byNode.get(e.b.owner).column)===1;
-     if(near){
-       const L=a.x<b.x?a:b,R=a.x<b.x?b:a;
-       const l=byNode.get((a.x<b.x?e.a:e.b).owner),r=byNode.get((a.x<b.x?e.b:e.a).owner);
-       const list=l.ports.right.length>=r.ports.left.length?l.ports.right:r.ports.left,idx=list.findIndex(p=>p.e===e),reverse=l.ports.right.length>=r.ports.left.length?R.y>L.y:L.y>R.y;
-       const q=(idx-(list.length-1)/2)*(reverse?-1:1)*(list===l.ports.right?1:-1);
-       const x=(L.x+R.x)/2+q*Math.min(14,(R.x-L.x-28)/Math.max(1,list.length));
-       points=a.y===b.y?[a,b]:[a,{x,y:a.y},{x,y:b.y},b];
-       router.remember(points,e.key);
-     }else points=router.route(a,b,e.key,serial);
+     let a=e.start,b=e.end,points=reusable?routes.get(e.key)?.points:router.route(a,b,e.key,serial);
+     if(reusable&&points){a=e.start=points[0];b=e.end=points.at(-1);}
+     if(!points){
+       // A dragged neighbor can block the original escape. Search unused
+       // anchors on the other faces before reporting an inaccessible link.
+       const alternatives=(n,first)=>{
+         const list=[first];
+         for(const side of ['left','right','top','bottom']){
+           const vertical=side==='top'||side==='bottom';
+           for(const f of [.5,.24,.76]){
+             const x=vertical?n.x+n.width*f:n.x+(side==='right'?n.width:0);
+             const y=vertical?n.y+(side==='bottom'?n.height:0):n.y+n.height*f;
+             if(n.links.some(link=>[link.start,link.end].some(pt=>Math.hypot(pt.x-x,pt.y-y)<15)))continue;
+             list.push({x,y,side});
+             break;
+           }
+         }
+         return list;
+       };
+       const left=alternatives(byNode.get(e.a.owner),a),right=alternatives(byNode.get(e.b.owner),b);
+       search:for(const p of left)for(const q of right){
+         if(p===a&&q===b)continue;
+         points=router.route(p,q,e.key,serial);
+         if(points){a=e.start=p;b=e.end=q;break search;}
+       }
+     }
      if(!points){warnings.push({kind:'route',key:e.key});continue;}
-     const active=selected.key===e.key||[e.a.owner,e.b.owner].includes(selected.key),color=active?'#1253ae':'#387c7b';
+     const active=selected.key===e.key||[e.a.owner,e.b.owner].includes(selected.key);
+     const color=active?'#1555b2':e.forward&&e.reverse?'#78549c':'#237572';
      const path=points.map((p,i)=>(i?'L':'M')+p.x+' '+p.y).join('');
      const title=e.a.instance+(e.forward&&e.reverse?' ↔ ':e.forward?' → ':' ← ')+e.b.instance+' · '+e.nets.size+' nets';
-     const item='<g'+attrs(e)+'><title>'+escape(title)+'</title><path fill="none" stroke="transparent" stroke-width="20" d="'+path+'"/><path fill="none" stroke="'+color+'" stroke-linejoin="round" stroke-width="'+(active?4:2.5)+'" d="'+path+'" data-group-wire="'+(active?'selected':'normal')+'"/>'+(e.forward?arrow(b,points.at(-2),color):'')+(e.reverse?arrow(a,points[1],color):'')+(near&&a.y===b.y?'<text x="'+((a.x+b.x)/2)+'" y="'+(a.y-7)+'" text-anchor="middle" class="r149-link-count" font-size="16" fill="#205353">'+e.nets.size+'</text>':'')+'</g>';
+     traces.push({e,a,b,points,active,path,title,color,legs:segmentsOf(points)});
+   }
+   for(const {e,a,b,points,active,path,title,color,legs} of traces){
+     let badge=reusable?routes.get(e.key)?.badge||'':'';
+     // Prefer a clear straight segment and never cover a crossing with a count.
+     if(!reusable)for(const l of legs.sort((a,b)=>b.len-a.len)){
+       if(badge||l.len<62)break;
+       for(const t of [.5,.3,.7]){
+         const x=l.x+l.dx*t,y=l.y+l.dy*t,w=18+String(e.nets.size).length*9;
+         const r={x:x-w/2,y:y-12,width:w,height:24};
+         if([...nodes,...labels].some(n=>overlap(n,r,10))||traces.some(tr=>tr.e!==e&&tr.legs.some(s=>overlap(s.rect,r,4))))continue;
+         labels.push(r);
+         badge='<rect x="'+r.x+'" y="'+r.y+'" width="'+w+'" height="24" rx="7" fill="white" stroke="'+color+'"/><text x="'+x+'" y="'+(y+5)+'" font-size="15" text-anchor="middle" font-weight="700" fill="'+color+'">'+e.nets.size+'</text>';
+         break;
+       }
+     }
+     if(!reusable)routes.set(e.key,{points,badge:badge.replaceAll(color,'@COLOR')});
+     if(reusable)badge=badge.replaceAll('@COLOR',color);
+     const item='<g'+attrs(e)+(selected.key&&!active?' opacity="0.35"':'')+'><title>'+escape(title)+'</title><path fill="none" stroke="transparent" stroke-width="18" d="'+path+'"/><path fill="none" stroke="white" stroke-width="6" d="'+path+'"/><path fill="none" stroke="'+color+'" stroke-linejoin="round" stroke-width="'+(active?4:2.5)+'" d="'+path+'" data-group-wire="'+(active?'selected':'normal')+'"/>'+(e.forward?arrow(b,points.at(-2),color):'')+(e.reverse?arrow(a,points[1],color):'')+badge+'</g>';
      segments.push({active,item});
    }
+   bundleCache.set(data,{identity,routes});
    out.push(...segments.sort((a,b)=>Number(a.active)-Number(b.active)).map(x=>x.item));
    for(const n of nodes){
      const active=selected.key===n.key||edges.some(e=>e.key===selected.key&&[e.a.owner,e.b.owner].includes(n.key));
-     const cap=Math.floor((w-24)/10),txt=n.name.length>cap?n.name.slice(0,cap-6)+'…'+n.name.slice(-5):n.name;
      const a=interactive?' data-arch-node="'+escape(n.key)+'" tabindex="0" role="button" aria-label="'+escape(n.name)+'"':'';
-     let counts='<text x="'+(n.x+13)+'" y="'+(n.y+n.height/2+20)+'" fill="#355765" font-size="15">'+n.links.length+' 相鄰</text>';
-     const ext=n.outer[0];
-     if(ext)counts+='<g'+attrs(ext)+'><title>'+escape('Top ↔ '+n.name+' · '+ext.nets.size+' nets')+'</title><rect x="'+(n.x+w-95)+'" y="'+(n.y+n.height/2+2)+'" width="81" height="26" rx="5" fill="'+(selected.key===ext.key?'#b4d5ff':'#e0eceb')+'"/><text x="'+(n.x+w-55)+'" y="'+(n.y+n.height/2+20)+'" font-size="15" text-anchor="middle" fill="#174e4d">Top '+ext.nets.size+'</text></g>';
-     out.push('<g'+a+'><title>'+escape(n.name+' · '+n.module)+'</title><rect x="'+n.x+'" y="'+n.y+'" width="'+w+'" height="'+n.height+'" rx="5" fill="'+(active?'#e9f2ff':'#f5f9fa')+'" stroke="'+(active?'#215caa':'#527582')+'" stroke-width="'+(active?3:2)+'"/><text x="'+(n.x+13)+'" y="'+(n.y+n.height/2-8)+'" font-weight="700" font-size="17" fill="#173847">'+escape(txt)+'</text><g data-map-caption="">'+counts+'</g></g>');
+     const ext=n.outer[0],w=n.width;
+     const label=n.links.length?n.links.length+' 個相鄰模組':ext?'對外介面':'無可見連線';
+     let counts='<text x="'+(n.x+14)+'" y="'+(n.cy+22)+'" fill="#355765" font-size="14">'+label+'</text>';
+     if(ext){
+       const dir=ext.forward&&ext.reverse?'↔':(ext.a.owner===top)===!!ext.forward?'→':'←';
+       counts+='<g'+attrs(ext)+'><title>'+escape('Top '+dir+' '+n.name+' · '+ext.nets.size+' nets')+'</title><rect x="'+(n.x+w-106)+'" y="'+(n.cy+3)+'" width="91" height="26" rx="6" fill="'+(selected.key===ext.key?'#b4d5ff':'#dceeed')+'"/><text x="'+(n.x+w-60)+'" y="'+(n.cy+21)+'" font-size="14" text-anchor="middle" fill="#174e4d">Top '+dir+' '+ext.nets.size+'</text></g>';
+     }
+     const handle=interactive?'<g data-arch-resize="'+escape(n.key)+'"><title>拖曳調整大小</title><rect x="'+(n.x+w-18)+'" y="'+(n.y+n.height-18)+'" width="21" height="21" fill="transparent"/><path d="M'+(n.x+w-15)+' '+(n.y+n.height-4)+'l11 -11 m0 6l-5 5" fill="none" stroke="#678592" stroke-width="2"/></g>':'';
+     out.push('<g'+a+'><title>'+escape(n.name+' · '+n.module)+'</title><rect x="'+n.x+'" y="'+n.y+'" width="'+w+'" height="'+n.height+'" rx="8" fill="'+(active?'#e9f2ff':'#f6fafb')+'" stroke="'+(active?'#215caa':'#587986')+'" stroke-width="'+(active?3:1.8)+'"/><text x="'+(n.x+14)+'" y="'+(n.cy-8)+'" font-weight="700" font-size="17" fill="#173847">'+escape(n.name)+'</text><g data-map-caption="">'+counts+'</g>'+handle+'</g>');
    }
    out.push('</svg>');
    return {svg:out.join(''),count:edges.length,width,height,scene:{map:true,nodes,ports:[],edges,warnings,viewBox:{x:0,y:0,width,height}}};
@@ -388,5 +483,5 @@ function shortLabel(name,width,index){
    if(room<4)return '#'+(index+1);const concise=parts.slice(1).join('_');if(parts.length>2&&concise.length<=room+2)return concise;if(tail.length>=4&&tail.length<=room)return tail;
    return short.slice(0,room-3)+'…'+short.slice(-2);
  }
-  const api={model,scene,draw,quality,score,blockMap,shortLabel};root.WIUGroupDiagram=api;if(typeof module==='object')module.exports=api;
+  const api={model,scene,draw,quality,score,blockMap,shortLabel,setLayout,architecture,subset};root.WIUGroupDiagram=api;if(typeof module==='object')module.exports=api;
 })(globalThis);

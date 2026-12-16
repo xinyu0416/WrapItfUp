@@ -267,7 +267,7 @@ function create(host){
     <div class="sy-ls">${filtered.map(t=>`<button data-sys="signal" data-key="${list.indexOf(t)}" ${s===t?'aria-pressed="true"':''}><span>${t.duplex?'↔':t.from===state.id?'→':'←'}</span><code title="${esc(t.src+t.srcRange+' → '+t.dst+t.dstRange)}">${esc(t.name+t.range)}</code><em>${t.width??'?'}b</em></button>`).join('')}</div></div>
     <div class="sy-info sy-net"><h4>${esc((s.sourceNet?s.sourceNet+' → ':'')+s.name+s.range)}</h4><small>${s.duplex?'雙向端點':'Driver'}</small><div>${stem(a)}</div><code>${esc(s.src+s.srcRange)}</code>
      <small>${s.duplex?'另一端':'Load'}</small><div>${stem(b)}</div><code>${esc(s.dst+s.dstRange)}</code>
-     <div class="sy-actions">${btn('trace','table','定位接線表',false,'sy-main')}${btn('trace','pair','兩端接線圖')}</div>
+     <div class="sy-actions">${host.editableHierarchy?.()?btn('trace','all','跨層追線',false,'sy-main'):''}${btn('trace','table','定位接線表',false,host.editableHierarchy?.()?'':'sy-main')}${btn('trace','pair','兩端接線圖')}</div>
      ${bits}</div>
      <div class="sy-info"><p>依接腳與名稱推測介面。箭頭以所選實例為基準，→ 送出、← 接收。</p>${btn('report','','檢視判讀範圍')}</div>`;
  }

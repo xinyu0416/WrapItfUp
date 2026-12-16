@@ -1,25 +1,49 @@
 # WrapItfUp
 
-**r154** · [開啟網站 / Live app](https://xinyu0416.github.io/WrapItfUp/) · [繁體中文](#繁體中文) · [English](#english) · [離線版 / Offline](#offline) · [建置 / Build](#build) · [版本紀錄 / Changes](RELEASE_NOTES.md) · [驗證 / Verification](docs/VERIFICATION-r154.md)
+**r158** · [開啟網站 / Live app](https://xinyu0416.github.io/WrapItfUp/) · [繁體中文](#繁體中文) · [English](#english) · [離線版 / Offline](#offline) · [建置 / Build](#build) · [版本紀錄 / Changes](RELEASE_NOTES.md) · [驗證 / Verification](docs/VERIFICATION-r158.md) · [AI / MCP](mcp/README.md)
+
+從 [線上編輯器](https://xinyu0416.github.io/WrapItfUp/) 或[離線版](#offline)開啟「開啟專案或圖檔」, 載入既有的 `.wiu.json`. r158 保留單層 v1 和多層 v2 工程格式. 從 r154 升級也會取得跨層追線、兩端篩選、多頁 VBS 及本機 MCP.
 
 WrapItfUp 讓你在瀏覽器定義模組介面, 組裝 Top, 追蹤 Driver / Load, 並匯出 RTL 和圖面. 可直接開啟網站或使用單一離線 HTML.
 
 Design Verilog interfaces, connect module instances, trace nets and export RTL or diagrams. The editor runs locally in your browser.
 
-**r154** · [Linux 測試 / Linux checks · 214/214](https://github.com/xinyu0416/WrapItfUp/actions/runs/49468259383) · [離線檔 SHA-256 / Offline checksum](docs/VERIFICATION-r154.md#重現檢查)
+[Ubuntu · 240/240 測試通過 / All checks passed](https://github.com/xinyu0416/WrapItfUp/actions/runs/49721195936) · [離線版 SHA-256 / Offline checksum](#offline)
 
 ## 繁體中文
 
+### 架構圖與走線
+
+1. **架構圖** 依實例合併連線. 線上的數字代表不同 net 的數量, 雙向箭頭表示兩個方向都有流量或有雙向接腳. 方塊內的 Top 代表對外接線. 拖曳方塊可移動, 拉右下角可改尺寸. 點方塊可切換一般、直立、水平. 選取後方向鍵可微調, Shift 加快移動. 按「自動排列」重置總覽, Ctrl+Z 可復原.
+2. **查一條線** 時點數字、線段或 Top. 可選介面、搜尋接腳或 net, 再按「只展開這兩端」查看介面圖. 要核對完整接腳, 可選一個訊號按「只看兩端」或「接線表」. 「展開全部介面」保留完整群組圖, 密集工程建議先查兩端. 系統分區、階層與 RTL 追蹤移至「系統與階層」.
+3. **排版分開儲存**. 總覽、展開介面、詳細接線圖各自保留位置. Ctrl+S 下載 .wiu.json 後可再開啟. 總覽的形狀只用於呈現, 不會重排詳細接腳或改寫電氣連線.
+4. **接線圖** 載入後先做局部自動走線. 有線距或跳線提醒時可按「修復預覽」保留手動線, 或在「圖面設定 → 重新自動走線」比較完整重排. 後者套用時可取代手動轉折. 請先比較預覽的尺寸、線距、異網重疊及未完成跳線. 鎖定位置、可用空間和接腳方向可能限制整理效果.
+
+### AI 接線助手
+
+在 Top 開啟 **專案 → AI 接線助手 · MCP**. 點「帶入改名範例」即可看修改前後的名稱和接腳數. 關閉視窗會放棄提案, 套用後按 Ctrl+Z 可整批復原.
+
+- **直接讓 AI 操作工程**. 解壓整包, 執行 [SETUP-MCP-WINDOWS.cmd](SETUP-MCP-WINDOWS.cmd), 將產生的設定加入支援 MCP 的用戶端. 可先說「用 WrapItfUp 的四埠範例追 normal_2, 告訴我終點, 暫時不要改線」. [安裝及實例](mcp/README.md)
+- **在網頁看提案**. 支援 WebMCP 的瀏覽器可在助手內開放本次讀取. 其他環境可直接貼上 [JSON 範例](examples/agent/rename.json). 關閉視窗會停止網頁授權. 獨立服務和瀏覽器透過工程檔交接.
+
 ### 從一條線開始
 
-1. 在[首頁](https://xinyu0416.github.io/WrapItfUp/)選 **試接一條線**, 點選 `tx_inst.data` 和 `rx_inst.data`. 兩端都是 32 bit. 練習完成後可回到原本的草稿.
+1. 在首頁選 **試接一條線**, 點選 `tx_inst.data` 和 `rx_inst.data`. 兩端都是 32 bit. 練習完成後可回到原本的草稿.
 2. 要建立自己的專案, 選 **建立設計** 或 **匯入 RTL**. 匯入時可指定各模組要放幾個實例, 也能只保留模組定義. 同名時脈可先比較共用或分開接線的結果.
 3. 到 Top 檢查接線. 分別確認錯誤, 待接項目與提醒, 再匯出所需的檔案.
 4. 用 **Ctrl+S** 或 **⌘S** 下載 `.wiu.json`. 這份檔案保留設計與工作區, 可從 **開啟專案或圖檔** 繼續編輯. 換電腦或清除網站資料前請先備份.
 
-### r154 大型工程的閱讀與修改
+### 四埠練習
 
-從 **系統架構** 選連線, 到 **群組圖** 核對介面, 再到 **接線圖** 查單一訊號. 所選連線只有一對端點時可直接按 **只看兩端**. 若單一群組已涵蓋該端所有互連接腳, 會先套用該群組篩選. 按「清除篩選」可查看其他接腳.
+從 **更多範例 → 四埠子圖練習** 開啟共用子模組. 先試著找出 P2 的控制訊號送到哪個接腳.
+
+1. **跨層追線**. 在 Top 選「架構圖 → 系統與階層」搜尋 `normal_2`, 選取訊號後按「跨層追線」. 依序可看到 Top、p2、u_ctrl、u_slot, 最後是 `u_select.a`. 點線名可看該層接線圖, 點末端接腳會定位到接線表. 從子層的 `normal` 反查也能回到 P2. 同一份模組被使用四次, 仍按實例分開追蹤.
+2. **只看兩端**. 在架構圖 → 系統與階層選取只有一對端點的連線, 按「只看兩端」. 兩邊都只留下彼此有接線的接腳. 按「顯示其他接腳」可補線, 按「只看互連」收回. 沒有互連時保留全部接腳. 輸入搜尋字串或選擇群組後, 展開與收回都會保留條件, 括號為符合目前條件的額外接腳數. 要看全部接腳, 請按「清除篩選」. 「只看未接」同時作用在兩欄, 切換為互連模式會關閉它. 這些檢視不會增刪接線.
+3. **多頁 Visio**. 按 Top VBS 旁的下拉箭頭, 選「多頁 Visio · 全部階層」. 子圖上方的「多頁 Visio」及「檢查全案」也能開啟同一份清單. 核對 13 頁後下載 VBS. 在裝有 Visio 且允許執行 VBScript 的 Windows 上執行, 預期在同一資料夾建立 .vsdx. 方塊標題連到子頁, 「上一層」返回該實例的父頁. P2 預期走 P001 → P008 → P009 → P010, 返回時從 P010 回 P009.
+
+跨層追線依結構接線、直接 assign 和可解析的位元關係走訪. 遇到邏輯運算、黑盒或外部 RTL 會停在邊界. 修改共用定義仍會影響其他實例, 套用前請看受影響路徑. 多頁圖採固定圖形及快速走線, 移動方塊後不會自動重拉線. 匯出的 VBS 含可還原的工程資料, 請依工作簿的分享範圍保管. 本次只驗證 VBS 內容, 尚未實機開啟 Visio.
+
+### 大型工程的閱讀與修改
 
 - 接線圖的「找訊號」優先列出完整名稱. 第一次 Enter 定位首筆, 再按 Enter 往後, Shift+Enter 往前. 「全部取代」仍作用於全部符合的名稱.
 - 從匯出頁按「定位問題」會將游標移到對應接腳. 接線表直接改值後, 超出原搜尋或未接條件的列會以藍色暫留, 直到變更篩選或離開表格. 全選只勾選符合條件的接腳.
@@ -56,7 +80,7 @@ Design Verilog interfaces, connect module instances, trace nets and export RTL o
 
 選 **更多範例 → 大型範例 · 86 顆實例** 開啟 `nic_14lane`. 這個通用範例有 8 個模組定義, 86 顆實例, 3,619 筆接腳連接及 1,704 條 net.
 
-1. 在 **群組圖** 找到第 13 路的 parse 和 classify. 兩者之間的 17 條 net 包含正向資料和反向 ready.
+1. 在 **架構圖** 找到第 13 路的 parse 和 classify. 兩者之間的 17 條 net 包含正向資料和反向 ready.
 2. 到 **接線表** 的搜尋欄輸入 `lane13_s2_ready`. 應只剩兩筆. 從下表可以看出, 下游的 classify 會通知上游的 parse 是否能繼續送資料.
 
 | Net | Driver | Load |
@@ -66,32 +90,45 @@ Design Verilog interfaces, connect module instances, trace nets and export RTL o
 
 3. 要核對局部接線, 在總覽選取目標 net 並按 **只看兩端**. 用 **顯示全部** 返回整體範圍. 未分組的訊號也會出現在總覽中.
 
-大型接線表只顯示視窗附近與編輯中的列. 請用表格的搜尋欄查完整專案. 瀏覽器的頁內搜尋只能看到目前載入的文字. 完整圖仍可能有密集交叉, 建議先從群組圖縮小範圍.
+大型接線表只顯示視窗附近與編輯中的列. 請用表格的搜尋欄查完整專案. 瀏覽器的頁內搜尋只能看到目前載入的文字. 完整圖仍可能有密集交叉, 建議先從架構圖縮小範圍.
 
 ### 編輯與匯出
 
 | 工作 | 操作 |
 | --- | --- |
 | 變更接腳 | 圖上點名稱, 位寬或註解即可編輯. Esc 取消. 點方波圖示可切換 Clock 標記. |
-| 訊號交換 | 複製完整接腳或訊號列, 貼到 WaveASecond. [剪貼簿格式](docs/SIGNAL-CLIPBOARD.md) |
+| 訊號交換 | 複製完整接腳或訊號列, 貼到 WaveASecond. |
 | 追線與改名 | 在完整圖選線查看 Driver 和 Load. F2 改 RTL 線名. 雙擊線段可加圖面標籤. |
-| 調整配置 | 個別實例可設為水平長條. [多通道範例](examples/ControlBar.wiu.json) |
+| 調整配置 | 個別實例可設為水平長條. |
 | 復原與重做 | Ctrl / ⌘ + Z 復原, Ctrl / ⌘ + Shift + Z 重做. 在文字欄位內優先處理文字操作. |
 | 交付 | 可選 Top Verilog, Empty / stub, `.v.org`, `.output.cfg`, Linux 工作包或 Visio VBS. 圖面可匯出 SVG / PNG. |
 
-交付到 Linux 時, 依序執行 `bash`, 接收器, 資料批次及 `CHECK`. 貼回接收端紀錄核對檔案數與 SHA-256. 匯入與匯出 `.v.org` 時保留 `// realtek` 指令前綴. 外部 gen_top / gen_empty 工具由使用者提供. 生成, 編譯, 模擬與等價驗證須分別核對結果. VBS 需在 Windows / Visio 環境執行.
+交付到 Linux 時, 依序執行 `bash`, 接收器, 資料批次及 `CHECK`. 貼回接收端紀錄核對檔案數與 SHA-256. 外部 gen_top / gen_empty 工具由使用者提供. 生成, 編譯, 模擬與等價驗證須分別核對結果. VBS 需在 Windows / Visio 環境執行.
 
 ## English
 
+### Architecture and routing
+
+Start in **架構圖**. Drag a block to move it or drag its corner to resize. Use the selected block's presets for a standard, tall or wide shape. Click a bundle count or Top badge to inspect directions, filter an interface and follow a net to its pin pair or table. **系統與階層** opens system partitions, hierarchy and RTL tracing. Ctrl+S preserves the overview separately from the wiring drawing.
+
+The background router favors a compact view. **修復預覽** preserves manual paths. **圖面設定 → 重新自動走線** can replace manual bends when applied. Compare the size, spacing, overlaps and unresolved crossings in the preview. A dense design can still need more space. The MCP client can read the overview, preview layout changes and export a standalone SVG.
+
+### AI wiring assistant
+
+Use **專案 → AI 接線助手 · MCP** in the Top editor. Paste an edit batch or explicitly enable the six browser tools in a WebMCP-capable browser. Review affected paths and click Apply. One Undo restores the batch. The [standalone MCP server](mcp/README.md) has ten tools over stdio or optional loopback HTTP. It works on a private copy and exchanges workbooks with the browser. Only connect a client approved to handle the project.
+
+
 ### Start a design
 
-Open [WrapItfUp](https://xinyu0416.github.io/WrapItfUp/) and choose **試接一條線** to wire the two 32-bit data ports, or **開啟完整範本** for a connected example. To start your own design, choose **建立設計** or **匯入 RTL**. Import module definitions alone or set the instance count for each module. Review shared clocks before applying the import.
+Open the offline HTML and choose **試接一條線** to wire the two 32-bit data ports, or **開啟完整範本** for a connected example. To start your own design, choose **建立設計** or **匯入 RTL**. Import module definitions alone or set the instance count for each module. Review shared clocks before applying the import.
 
 Use the Top views to edit connections and check errors, open pins and warnings. Save a `.wiu.json` workbook with Ctrl+S or ⌘S to preserve the design and workspace. A standalone Top Verilog export omits the editor state.
 
-### Reviewing a large project in r154
+### Hierarchy review
 
-Start with **系統架構** (system), then inspect interfaces in **群組圖** and individual pins in **接線圖**. For a single pair of endpoints, **只看兩端** opens the pair directly. A group filter is preselected only when it retains all links on that side. Use **清除篩選** to see all pins.
+- Open the four-port example, search for `normal_2` in the system view and select **跨層追線**. A net button opens the diagram for that occurrence. A terminal opens its wiring row. Tracing stops at external RTL or logic operators.
+- Select **只看兩端** to show mutual pins for the chosen pair. **顯示其他接腳** reveals the other matching pins without clearing search or group filters. The count includes only matching extras. The unbound-only checkbox applies to both columns and turns off when switching to mutual pins. A new pair with no links starts with every pin visible.
+- From the **Top VBS** dropdown, choose **多頁 Visio · 全部階層**. Review the paths before downloading the script. A Windows computer with VBScript and desktop Visio is needed to create the drawing. The script embeds workbook data. It uses fixed shapes with page hyperlinks. Windows execution is pending.
 
 - Graph search ranks exact names first. Enter locates the first result, then cycles forward. Shift+Enter goes back. Replace All still covers all matches.
 - Locate from export focuses the pin editor. Inline edits that no longer match the active filter remain visible in blue until the filter changes or the sheet closes. Select All targets matching pins.
@@ -109,58 +146,52 @@ Open **探索 Atlas SoC** to explore five subsystems with 128 instances. Follow 
 
 ### Trace a reverse signal
 
-Choose **更多範例 → 大型範例 · 86 顆實例**. In **接線表**, search for `lane13_s2_ready` using the table search box. Exactly two of the 3,619 bindings should match. The classifier drives `in_ready` back to the parser's `out_ready`, opposite to the valid signal. The architecture overview (**群組圖**) groups links between instances and includes ungrouped pins. Choose **只看兩端** to focus on the endpoints and **顯示全部** to restore the full scope.
+Choose **更多範例 → 大型範例 · 86 顆實例**. In **接線表**, search for `lane13_s2_ready` using the table search box. Exactly two of the 3,619 bindings should match. The classifier drives `in_ready` back to the parser's `out_ready`, opposite to the valid signal. The architecture overview (**架構圖**) groups links between instances and includes ungrouped pins. Choose **只看兩端** to focus on the endpoints and **顯示全部** to restore the full scope.
 
 The table renders a window of rows. Its own search and bulk selection use the entire filtered result. For a dense project, trace a pair in the overview before opening the full drawing.
 
 ### Export and verify
 
-Select a wire and press F2 to rename the net. Double-click a branch to add a diagram label. Save the workbook before exporting Verilog, Empty stubs, org / output.cfg, a Linux package, or Visio VBS. On Linux, run the receiver, paste the batches and use `CHECK` to confirm file counts and hashes. Run generation, compilation and simulation separately. See the [r154 verification notes](docs/VERIFICATION-r154.md) for test coverage and limits.
-
-## Public edition / 公開版
-
-設計資料在瀏覽器處理. 本專案包含通用範例和公開測試, 不包含內部專案, 私有工具, 手冊或專用 stencil.
-
-The application has no design-upload service or analytics. The hosting provider receives ordinary page requests. The `.v.org` importer and exporter retain the `// realtek` directive prefix for compatibility. External generation tools and Visio must be supplied separately. See [public edition boundaries](docs/PUBLIC-EDITION.md).
+Select a wire and press F2 to rename the net. Double-click a branch to add a diagram label. Save the workbook before exporting Verilog, Empty stubs, org / output.cfg, a Linux package, or Visio VBS. On Linux, run the receiver, paste the batches and use `CHECK` to confirm file counts and hashes. Run generation, compilation and simulation separately.
 
 ## Offline
 
-**下載單檔版**　從 [GitHub Actions](https://github.com/xinyu0416/WrapItfUp/actions/workflows/pages.yml?query=branch%3Amain) 開啟 `main` 上成功的 r154 執行紀錄, 在 **Artifacts** 下載 `WrapItfUp-r154-offline`. 解壓縮後直接開啟 `WrapItfUp-r154-offline.html`. 請從「開啟專案或圖檔」載入先前儲存的 `.wiu.json`.
+**下載單檔版**　從 [GitHub Actions](https://github.com/xinyu0416/WrapItfUp/actions/workflows/pages.yml?query=branch%3Amain) 開啟 `main` 上成功的 r158 執行紀錄, 在 **Artifacts** 下載 `WrapItfUp-r158-offline`. 解壓縮後直接開啟 `WrapItfUp-r158-offline.html`. 請從「開啟專案或圖檔」載入先前儲存的 `.wiu.json`.
 
-**Download the offline app**　Open a successful r154 run on `main` in [GitHub Actions](https://github.com/xinyu0416/WrapItfUp/actions/workflows/pages.yml?query=branch%3Amain). Under **Artifacts**, download `WrapItfUp-r154-offline`, unzip it and open the HTML file. Use **開啟專案或圖檔** to load a saved workbook.
+**Download the offline app**　Open a successful r158 run on `main` in [GitHub Actions](https://github.com/xinyu0416/WrapItfUp/actions/workflows/pages.yml?query=branch%3Amain). Under **Artifacts**, download `WrapItfUp-r158-offline`, unzip it and open the HTML file. Use **開啟專案或圖檔** to load a saved workbook.
 
 **Code → Download ZIP** 取得原始碼. 若離線成品已過期或無法下載, 可照下節建置. The source ZIP contains the editable project. If the artifact is unavailable, build the single HTML file below.
 
+r158 離線版 / Offline SHA-256
+
+```text
+6ea85acdde31afd44c91b456ae9e378353a64a19482587203dae48eb7dcb3340
+```
+
 ## Build
 
-使用 Node.js 22.12 以上及 npm. 專案沒有第三方 npm 相依套件. 完整測試另需 Linux, Bash 及 Python 3. Windows 可在 WSL 執行完整測試.
+建置使用 Node.js 22.12 以上及 npm, 無第三方 npm 套件依賴. 完整 240 項測試需在有 Bash、Python 3 的 Linux 環境執行. 只需要離線版時, 在原始碼目錄執行 `npm run build:offline` 即可.
 
-Use Node.js 22.12 or later and npm. The full test suite uses Bash and Python 3 on Linux. Run the following commands from the repository root.
+Use Linux with Bash and Python 3 for the full 240 checks. Rebuild with Node.js 22.12+ and npm from the extracted project directory. To build just the offline editor, run `npm run build:offline`.
 
 ```sh
-npm ci
 npm run release:check
 ```
 
 | Command | Result / 用途 |
 | --- | --- |
 | `npm run dev` | Serve the source at [localhost](http://127.0.0.1:4173/) / 本機開發 |
-| `npm test` | Run the public regression suite / 回歸測試 |
+| `npm test` | Run the included regression tests / 回歸測試 |
 | `npm run build` | Build `dist/index.html` / 網站版本 |
 | `npm run audit:dist` | Check the generated page for external resources and restricted assets / 公開版檢查 |
-| `npm run build:offline` | Build `preview/WrapItfUp-r154-offline.html` / 單檔離線版 |
+| `npm run build:offline` | Build `preview/WrapItfUp-r158-offline.html` / 單檔離線版 |
 | `npm run preview` | Serve the built site / 預覽網站 |
 
-網站與離線版共用同一份原始碼和建置流程. `dist/index.html` and `preview/WrapItfUp-r154-offline.html` are built from the same source and work without a CDN.
+網站與離線版共用同一份原始碼和建置流程. `dist/index.html` and `preview/WrapItfUp-r158-offline.html` are built from the same source and work without a CDN.
 
-## Repository / 專案結構
+## 專案內容 / Package
 
-| Path | Purpose |
-| --- | --- |
-| [index.html](index.html), [src](src/) | Source entry point, JavaScript and CSS / 入口, 程式與樣式 |
-| [examples](examples/) | Public workbooks and RTL / 範例 |
-| [tests](tests/), [tools](tools/) | Regression fixtures, build, audit and delivery / 測試與建置工具 |
-| [docs](docs/), [release notes](RELEASE_NOTES.md) | Architecture, version history and verification / 架構與版本紀錄 |
-| [Pages workflow](.github/workflows/pages.yml) | Pull requests run checks. Successful pushes to `main` deploy `dist/`. |
-
-Keep generated `dist/` and `preview/` files out of commits. When reporting an issue, include your version, browser, steps, expected result and a minimal public example. 請勿在公開 issue 貼上私有 RTL, 憑證, 內部路徑或截圖.
+- [index.html](index.html) + [src/](src/) — editor sources
+- [tests/](tests/) + [tools/](tools/) — full regression suite and build tools
+- [docs/VERIFICATION-r158.md](docs/VERIFICATION-r158.md) — current coverage and limits
+- [mcp/README.md](mcp/README.md) — local MCP setup, client configuration and examples

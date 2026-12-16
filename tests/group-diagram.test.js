@@ -106,12 +106,14 @@ test('group panel exports only selected interfaces and keeps all edits in displa
   const panel=require('../src/group-diagram-ui');
   const p=grouped(), before=JSON.stringify(p), listeners={}, downloads=[];
   let view=p;
-  const ui=panel.create({addEventListener:(type,fn)=>{listeners[type]=fn;}},{
+  const ui=panel.create({querySelector:()=>null,addEventListener:(type,fn)=>{listeners[type]=fn;}},{
     getProject:()=>view,getIndex:()=>review.index(view),filename:()=>p.top,
     commit:groupDiagram=>{view={...p,workbook:{...p.workbook,groupDiagram}};},
     download:(...args)=>downloads.push(args)
   });
   assert.match(ui.render(),/顯示的 Group/);
+  assert.match(ui.render(),/展開全部介面/);
+  listeners.click({preventDefault(){},target:{closest:()=>({dataset:{archAction:'toggle-map'}})}});
   ui.selectAll(false);
   const empty=ui.render();
   assert.match(empty,/0 組介面/);

@@ -63,10 +63,11 @@ test('pair review can narrow one side only if every local link remains visible',
  assert.equal(P.commonGroup(pair,'left'),'');
 });
 
-test('view order follows system, grouped interfaces, pins and table, with a single active tab',()=>{
+test('architecture, wiring and table have one active tab including system drilldown',()=>{
  for(const v of ['graph','system','groupGraph','table','multi']){
    const html=UI.tabs(v,false,true);
-   assert.match(html,/系統架構.*群組圖.*接線圖.*接線表.*多埠並排/);
+   assert.match(html,/架構圖.*接線圖.*接線表.*多埠並排/);
+   assert.doesNotMatch(html,/系統架構|群組圖/);
    assert.equal(html.match(/aria-current="page"/g).length,1);
  }
 });

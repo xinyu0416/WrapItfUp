@@ -25,8 +25,8 @@ function rail(p,active,view,context={}){
  }).join('');
  const props=[['sources','來源檔案'],['modules','實例與參數覆寫'],['ports','Top 接腳設定'],['nets','內部接線'],['assigns','訊號運算 · '+p.assigns.length],['defines','Defines 組態'],['advanced','進階 org']];
  return `<div class="wiu-rail-content">
-    <button data-action="system-view" class="wiu-rail-primary" ${view==='assembly'&&context.tab==='system'?'aria-current="page"':''}>${icon('block')}系統架構</button>
-    <button data-action="wb-graph" class="wiu-rail-primary" ${view==='assembly'&&['graph','groupGraph','pairGraph','connections'].includes(context.tab)?'aria-current="page"':''} title="${esc(p.top)}">${icon('link')}Top 接線</button>
+    <button data-action="group-view" class="wiu-rail-primary" ${view==='assembly'&&['system','groupGraph'].includes(context.tab)?'aria-current="page"':''}>${icon('block')}架構圖</button>
+    <button data-action="wb-graph" class="wiu-rail-primary" ${view==='assembly'&&['graph','pairGraph','connections'].includes(context.tab)?'aria-current="page"':''} title="${esc(p.top)}">${icon('link')}Top 接線</button>
     <button data-action="wb-open" class="wiu-rail-primary" data-id="top" ${view==='diagram'&&active==='top'?'aria-current="page"':''}>${icon('top')}Top 對外接腳</button>
     <div class="wiu-section">子模組定義 <span>${p.modules.length}</span></div>
     <button class="wiu-create" data-action="wb-add" aria-label="新增子模組定義">${icon('add')}新增子模組</button>

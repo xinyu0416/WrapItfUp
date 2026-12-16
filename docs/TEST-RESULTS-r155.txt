@@ -1,0 +1,274 @@
+WrapItfUp r155    2026-12-15    Linux / Node.js 24.24.0
+224 passed    0 failed    0 skipped    0 cancelled    0 todo
+Build SHA-256  af4163e62353003e4334e8fbf43e76b16d852c37809c68e9e73e7a5ec97e658f
+
+r154 original tests (214)
+001 PASS  two Clock edits undo and redo through real sheet normalization without false dependencies
+002 PASS  history ignores object order but preserves genuine dependency and array-order guards
+003 PASS  live Clock control has the same circle and square-wave geometry as the exported marker
+004 PASS  Top, mirrored module and bar clocks retain the chosen palette and monochrome export policy
+005 PASS  fixed and native Visio outputs preserve Clock stroke, pale fill and unfilled square wave
+006 PASS  Clock toggle restores explicit one-bit Data and changes no electrical fields
+007 PASS  diagram click changes only its port; table batch remembers each type and is one undo action
+008 PASS  Clock action resolves rows after a pending text commit replaces sheet objects
+009 PASS  sheet normalize and native clipboard preserve the prior type; shared rows do not expose it
+010 PASS  Top and module Clock choices survive save/reload and restore Data without HDL or org drift
+011 PASS  shipped Python, compressed receiver and simulator evidence agree with the source and CLI contract
+012 PASS  a same-length receipt from a different package cannot mark the active transfer received
+013 PASS  one multi-instance switch next to the normal sheet, only when eligible
+014 PASS  reserved vertical tracks allow their assigned pin and exclude neighbours
+015 PASS  editor label sizing is opt-in and never persists in the scene or SVG export
+016 PASS  exact graph identifiers precede substrings, without altering replacement scope
+017 PASS  edited row can stay in this search, never across an instance or pin boundary
+018 PASS  only a unique endpoint pair can be opened from a system boundary
+019 PASS  pair review can narrow one side only if every local link remains visible
+020 PASS  view order follows system, grouped interfaces, pins and table, with a single active tab
+021 PASS  unused module creation reuses graph and frozen layout; used edits invalidate it
+022 PASS  legacy frozen routes with unused module definitions remain readable
+023 PASS  1024-pin quick view retains every endpoint and net, without claiming geometry passed
+024 PASS  background worker returns checked geometry with the same electrical endpoints and outputs
+025 PASS  rapid edits cancel obsolete worker; late result cannot settle the latest job
+026 PASS  worker timeout and unsupported worker fail explicitly without synchronous routing fallback
+027 PASS  offline worker code reuses embedded dependencies, and source build uses observed local script URLs
+028 PASS  export diagnostics never certify or export cached quick geometry
+029 PASS  saved drawing snapshot is attached to a copy and cannot invalidate scoped undo/redo
+030 PASS  dense interactive worker and immediate VBS export preserve every route and RTL binding
+031 PASS  explicit repair grows congested drawing space, preserves electrical data and supports one undo/redo
+032 PASS  repair reports no improvement instead of pretending that a clean diagram changed
+033 PASS  fine repair remains available and clean/manual geometry is not silently replaced
+034 PASS  graph clipboard retains two same-name pins and each instance resolved width
+035 PASS  instance copy includes unconnected ports with explicit clock type
+036 PASS  groups copy all selected ports and wires use the electrical net name
+037 PASS  unresolved widths fail before a graph clipboard is created
+038 PASS  bounded router keeps direct routes direct, clears obstacles and preserves every endpoint side
+039 PASS  viewport retains wires crossing the screen with both endpoints outside and rejects distant paths
+040 PASS  large graph viewport and overview reduce DOM while full scene, SVG and RTL stay complete
+041 PASS  group view keeps opposite sides distinct, while the instance map merges reverse traffic and ungrouped nets
+042 PASS  focused map retains the direct neighbor and Top pins without pulling in the next stage
+043 PASS  two inout pins have both endpoint directions and one distinct net, without self edges
+044 PASS  slice overlap, straight aliases, logic assigns, and constants are distinguished
+045 PASS  ungrouped contacts stay connected by side and markup in labels is escaped
+046 PASS  an internal group loop uses distinct pins, and disjoint selections remain independent
+047 PASS  group panel exports only selected interfaces and keeps all edits in display state
+048 PASS  removing a group on a saved sheet takes precedence over an old import label
+049 PASS  flat files stay v1 until a body is created, and undo can return to v1
+050 PASS  a shared change affects four paths and one generated definition, original stays intact
+051 PASS  changing a boundary width checks parent and child on every path without truncation
+052 PASS  stable port IDs keep parent endpoints and internal expressions on rename
+053 PASS  cycles and missing nested module definitions fail with the path
+054 PASS  parameter overrides are evaluated for each caller, independently of default values
+055 PASS  an external implementation stays intact, and a new structural copy starts empty
+056 PASS  an interface-only child is listed explicitly as a black box
+057 PASS  binding states distinguish unfinished from intentional NC and constants
+058 PASS  history picks only current sheet or project entries
+059 PASS  history labels name affected object and operation before rendering
+060 PASS  issue identity survives updated message but distinguishes ports
+061 PASS  page-scoped undo preserves independent Top changes
+062 PASS  dependent edits reject scoped undo without mutating original project or entry
+063 PASS  readable edit camera centers the same field at100% without modifying the incoming view
+064 PASS  focus and return affect camera only, and preserve the first origin across consecutive edits
+065 PASS  manual view changes and module changes cannot be overwritten by an old edit origin
+066 PASS  return view preserves an invalid active draft until the user fixes or cancels it
+067 PASS  a committed edit preserves its origin through the actual workbook refresh, loadSheet and restoreUi callbacks
+068 PASS  return while committing survives synchronous sheet replacement and refuses a change to another module
+069 PASS  ordinary module UI restoration discards old edit origins; only a scoped refresh may restore them
+070 PASS  Escape cancels a right-side name before blur and cannot commit on the next click
+071 PASS  Enter and Tab commit once before navigation; later blur cannot duplicate the rename
+072 PASS  switching modules cancels a stale name edit before commit or navigation
+073 PASS  Enter follows the same field down rows while Tab follows the next column, with Shift reversing both
+074 PASS  IME Enter and Escape stay native without triggering legacy blur or rename
+075 PASS  module preview, copy and file download use the exact packaged physical source including inactive code and CRLF
+076 PASS  physical source lookup preserves file identity, other modules, and legacy source fallbacks
+077 PASS  a selected wire shows complete driver and load routes before navigation plus fanout and zero-endpoint states
+078 PASS  completed routing removes the notice while in-progress and paused work have controls
+079 PASS  the Top graph folds routine status into Project while leaving unsaved input or a failed draft visible
+080 PASS  trailing digit runs increment without changing prefixes or zero padding
+081 PASS  wire name-only editing retains a parameterized range; explicit new range is preserved
+082 PASS  wire rename preserves pin bindings, assigns, Empty ties, serialization and atomic undo
+083 PASS  bottom bar layout leaves all RTL and work package bytes unchanged
+084 PASS  top/bottom pins route outwards and the bar does not intersect regular blocks
+085 PASS  every control pin can independently move to the bottom with a safe escape corridor
+086 PASS  compact groups retain physical pins and electrical connections; re-expansion restores labels
+087 PASS  removing the bar removes its presentation and undo restores everything
+088 PASS  the built-in 14-lane design retains all bindings and the reverse ready path
+089 PASS  renaming a reverse net changes exactly two connections and survives project reload and RTL export
+090 PASS  source, package and offline build agree on the current public version
+091 PASS  cascade removes every matching instance and dependent bindings while preserving unrelated clock fanout
+092 PASS  one patch undoes and redoes definition, source, all instances, bindings and geometry exactly
+093 PASS  unused module deletion and undo preserve other definitions
+094 PASS  deleting a sink preserves the surviving driver and other shared-net connections
+095 PASS  shared RTL file keeps sibling source, and undo restores the original bytes
+096 PASS  unsafe nested RTL references reject the whole cascade without partial deletion
+097 PASS  review resolves Top directions, groups and every fanout independently of rendered DOM
+098 PASS  slices, assign intermediates, NC and bidirectional endpoints remain distinct
+099 PASS  review table retains edits and shows both complete endpoint paths in requested column order
+100 PASS  endpoint navigation restores the original view without project or history mutations
+101 PASS  outer Top lanes enforce spacing and physical frame bounds including after snapshot reload
+102 PASS  fine repair deadline is scoped, preserves electrical data, and remains one undoable transaction
+103 PASS  package, individual org and both per-mode exports keep Top I/O together and bind a wire adjacent to its endpoints
+104 PASS  nested interface groups, unused headings, remarks and inert FPGA placeholder round-trip without duplicate sections
+105 PASS  nonempty conditional directives remain guarded and cannot become unconditional ports
+106 PASS  an inferred bit-zero vector retains the saved scalar; wider stale declarations remain blocking
+107 PASS  Top body parameters stay outside regeneration regions; instance overrides and assign directives stay in their sections
+108 PASS  a same-name internal load on a Top output keeps an explicit connection
+109 PASS  Top pin names, numeric widths and clock marks respect per-instance values and arbitrary sides
+110 PASS  bar pins keep direction geometry and clock circles on the inside for top and bottom
+111 PASS  all drawing exporters preserve the clock circle outline and wave
+112 PASS  net labels retain only the name while wire leads show width
+113 PASS  the submodule scene resolves one-bit parameters and shares clock geometry with editable exports
+114 PASS  whole port clipboard exports resolved widths and explicit one-bit Data while keeping all native rows
+115 PASS  unresolved widths and spacer-only rows retain native same-site copy and parameter review data
+116 PASS  foreign paste uses destination defaults and sanitizes before existing name allocation
+117 PASS  malformed recognized clipboard is rejected before fallback; ordinary TSV is left for existing parser
+118 PASS  waveform metadata persists through module and Top diagrams, reload and undo without changing HDL or org
+119 PASS  port rename and width edits retain manual Data and Clock metadata
+120 PASS  menu paste never falls back to stale local rows and failed cut keeps original ports
+121 PASS  menu and native event decoder use the latest system clipboard even with old local rows
+122 PASS  repeated foreign paste creates fresh rows using existing naming and a single undo transaction per batch
+123 PASS  row checkboxes permit whole-signal copy while text fields retain normal editing clipboard
+124 PASS  RTL re-import and define reparse retain existing waveform metadata by port identity
+125 PASS  physical port rows reserve disjoint direction, Clock and name hit areas on both sides
+126 PASS  increasing a name width grows inward without moving its Clock or outer text anchor
+127 PASS  diagram HTML uses the shared Clock renderer and computed position for every port direction
+128 PASS  column order follows instances, response pins follow explicit group, singletons are hidden
+129 PASS  explicit field preserves padding, later stage and existing connections, planning is read only
+130 PASS  only the chosen number changes and complex or mixed sources are rejected
+131 PASS  TSV accepts CRLF, ignores blanks and handles NC separately from UNSET
+132 PASS  paste cannot spill into hidden or unselected pins
+133 PASS  failed validation blocks all writes even when adjacent cells are valid
+134 PASS  the 16-instance interface returns exactly the four deliberate swaps for approval
+135 PASS  public example validates and retains its full workbook through save/load
+136 PASS  generator outputs match the reviewed org layout and existing non-org byte snapshots
+137 PASS  standalone RTL matches the checked-in public example exactly
+138 PASS  top rename, undo and redo preserve all generation inputs and geometry
+139 PASS  invalid and duplicate top names are rejected atomically
+140 PASS  explicit collapse persists through search and project serialization
+141 PASS  RTL import preserves parameter expressions and separate source bytes
+142 PASS  runtime files outside the documented release change set retain their reviewed baseline hashes
+143 PASS  offline bundle includes every source exactly once, in source order, with startup barrier
+144 PASS  all 46 pending pins identify their instance, signal and reason without expanding details
+145 PASS  expansion keeps horizontal control bars and locked block dimensions rigid
+146 PASS  TSV accepts BOM, CRLF, labelled columns and explicit direction/side aliases
+147 PASS  invalid side cannot silently become a group; input objects remain unchanged
+148 PASS  duplicate names, malformed widths and directions are all reported before applying
+149 PASS  overwrite respects explicit filtered targets and preserves skipped rows and metadata
+150 PASS  overwrite rejects overflow, absent start and gap targets without changing original rows
+151 PASS  multi-row reorder preserves ordering, direction, condition and comment across sides
+152 PASS  dropping on selected rows or a missing target is a nonmutating no-op
+153 PASS  single-column paste starts at selected column and keeps other fields
+154 PASS  malformed and repeated headers, blank rows, extra cells and conditions are diagnosed
+155 PASS  caller namespace validation blocks reserved names before commit
+156 PASS  row delete stays scoped to the clicked row even with a hidden multi-selection
+157 PASS  new signal inherits direction independently of drawing side
+158 PASS  boundary movement preserves sides, metadata and within-selection order
+159 PASS  batch editing noncontiguous targets changes both comments and conditions without touching gaps
+160 PASS  corrected preview can be replanned without mutating the original model
+161 PASS  moving an entire side to its boundary is a nonmutating no-op
+162 PASS  packed diagram uses the port declaration and the actual order of slices and constants
+163 PASS  hierarchical parameter override, top-level define and ascending ranges resolve independently
+164 PASS  nested repetition preserves each branch and caps huge expansions
+165 PASS  ambiguous or invalid connections never render speculative bit assignments
+166 PASS  project-provided labels are escaped, including malformed port names
+167 PASS  Atlas preserves every interface, architecture path and editable binding across save/load
+168 PASS  Atlas exposes forward and reverse paths, a packed control word and distinct FIFO clocks
+169 PASS  static hierarchy reads nested instances, parameter overrides and repeated child types without mutation
+170 PASS  comments, strings, procedures and primitives do not yield invented children
+171 PASS  unsupported dynamic constructs are skipped, unambiguous siblings remain visible
+172 PASS  source previews respect the active Define configuration and never combine raw branches
+173 PASS  missing, placeholder, duplicate and cyclic definitions are explicit leaves
+174 PASS  bounded expansion avoids exponential fanout and very deep recursion
+175 PASS  interface-only Top instances yield one preview note without inferred child RTL
+176 PASS  suggestions align repeated stages by lane without inventing RTL hierarchy
+177 PASS  system index covers every demo net and preserves distinct channels, direction, domains and fanout
+178 PASS  separate same-pair interfaces, merge reverse ready, and keep stable keys across ordering changes
+179 PASS  width, missing companion, and co-driven handshake hints do not rewrite connections
+180 PASS  intersect packed pieces by offset, including ascending indices and a repeated input
+181 PASS  only follow equal-width aliases and never attribute computed data to an arbitrary driver
+182 PASS  unconfigured, deliberate NC, constants and duplicate bindings are distinct
+183 PASS  vertical layout keeps reverse ready with its stream in Top and pair without rewriting RTL, module drawings or saved definitions
+184 PASS  horizontal placement matches actual bar geometry and keeps distinct aliases of shared definitions untouched
+185 PASS  locked placements, manual routes and stale previews fail without mutation
+186 PASS  system grouping preserves all directed paths and keeps internal paths separate
+187 PASS  nested area regrouping preserves identity and renders escaped, navigable SVGs
+188 PASS  four RTL levels use declared instances and survive an exported workbook
+189 PASS  system camera restores a single slice and rejects stale project state
+190 PASS  dirty text undoes locally, then repeated clean-field shortcuts reach project history
+191 PASS  local text redo stays local and a committed field permits both project redo shortcuts
+192 PASS  pointer redraws wait through click, coalesce and then allow ordinary keyboard repaint
+193 PASS  branch annotations survive reload and signal rename; SVG and VBS include the note and HDL stays independent
+194 PASS  two loads can have separate branch names and multiple labels on a branch
+195 PASS  slices of a concat driver reach both loads while driver navigation lists one port
+196 PASS  package and website report an orphan Empty setting and a layout-only edit retains an active org comment
+197 PASS  a crowded repair separates a Top alias, survives reload and preserves electrical bindings
+198 PASS  channel suggestions pair four instances with the matching distributor channel in both directions
+199 PASS  ambiguous drivers remain separate candidates and conflicting selections are rejected
+200 PASS  incompatible widths are excluded; exposing a Top port is explicitly labelled
+201 PASS  suggested nets retain signedness and do not reuse unsigned Top inputs
+202 PASS  deleting two Top outputs removes 12 referencing assigns and orphanable Empty settings atomically
+203 PASS  deleted connection references become UNSET; identifier boundaries and comments are respected
+204 PASS  opaque references block a deletion before any mutation
+205 PASS  Empty validation retains missing outputs, including when all outputs were deleted
+206 PASS  Empty editor and work package share errors from both ASIC and FPGA profiles
+207 PASS  reassigned Empty settings retain their expression and reject duplicate destinations
+208 PASS  one model transaction removes 9 Top pins, assignments and ties
+209 PASS  one model transaction removes 27 Top pins, assignments and ties
+210 PASS  adding 10 pins is one candidate project and preserves existing wiring
+211 PASS  paste accepts Tab and unambiguous whitespace, preserves expressions and reports exact editable rows
+212 PASS  paste consolidates malformed formats and identifies unknown signal names
+213 PASS  independent instance overrides survive save/reload and both org and RTL exports
+214 PASS  18 files transfer through real bash receiver in three batches of 15 total segments with hashes verified
+
+r155 additional tests (10)
+215 PASS  trace follows one occurrence down and up the shared hierarchy
+216 PASS  an internal index reaches one driver and one receiver, without crossing a leaf
+217 PASS  part select, concat and operators do not produce spurious peers
+218 PASS  sized constants, repeated concatenation and ascending slices
+219 PASS  local pin projection retains all shared nets, supports swap and shows all for a new pair
+220 PASS  Visio book resolves each child link and up-link per occurrence and preserves the original workbook
+221 PASS  Visio body geometry stays below the navigation strip, including repeated definitions
+222 PASS  switching between all pins and local pins retains both searches and counts only matching extra pins
+223 PASS  unbound-only is shared across owner changes and turns off for linked pins
+224 PASS  restoring a mismatched legacy checkbox cannot leave one side secretly filtered
+
+SHA-256  r154 original tests and helpers    Git 9a7a7502df63fa14f7d56ddb04ea61a05e607718
+5d9b320ff2dee278a731c965af36d3de200e9d6dc3bc46567f4276f16ae1fafe  tests/README.md
+08bd3610555719a40e73e2ea68a76b66f901ee83c90ad7c4cabaffd0af6dfaa9  tests/clock-history-r140.test.js
+421a421081cb2fc5dc7041fcd66696a3e59f9a792fab1dca08aac00a6b290f91  tests/clock-palette-r140.test.js
+21f87dd948d8002baaf1f7f4d43d467814426fba453ee663eb79d3ab8c198801  tests/clock-toggle-r138.test.js
+9d90fc55f66d17bbc3293f753f09afb988349fb2f8b9c0553906021634e1295d  tests/delivery-r136.test.js
+2750b5ee1039a18b01ded9c0a3d08d17d590a4225c16d76227b5cd992606add3  tests/editor-r153.test.js
+fb7e658aeb6cfa41dbfd6d3185b3449b13853180add1db991ba26d13a259ac3c  tests/editor-r154.test.js
+ef4d43a5d5308c1f87101de748da3e5e618e533f32072011e67c83e338f2c64b  tests/expected-public.json
+1944a0b2e858022be71b72556e5d4b8301462f7e423c45558b199305eaef825a  tests/fixtures/dense-top.cjs
+5d36f0baf82bbe17265e2de3505f9f17a2d8abe620bc9855a2fac075b97f80fe  tests/fixtures/runner-check.py
+914dc1f4493d2b3d3180dd5fe9fd7d59b17d406b7e38856cf8952c1d57829741  tests/graph-background-r129.test.js
+99ecfb8a68ed1a4ec4777e8a52bcf9c0977bcc0630477e8ae2ae276ea34134b7  tests/graph-clipboard-r137.test.js
+c32105822ad90329c897534e2e1d2afa831e2b187595d1d7f3c85f28a6a9b36d  tests/graph-performance-r130.test.js
+4aa00e22cac388f49637cb64d3d416562f69f142dbcdaa875e2d332a12b64a8b  tests/group-diagram.test.js
+9cb632f9dddf8287a7d0613acbe9f696983e637e39f3a5b80215cf50b208268c  tests/hierarchy-r152.test.js
+5d158681ef7027a5ff941d596fd3e277dd9f8acbc2c03ccaebbc96be0ce1ffb5  tests/history-flow-r118.test.js
+e168b5073af096e321e05d48f87c283822b71affc948202e05c52470d9057a84  tests/inline-edit-camera-r140.test.js
+b8c99d52f73008340bdb418944aa35823ea66a1b816a3bca3a616a6d8acc5f4f  tests/inline-name-lifecycle-r138.test.js
+b89957099fe98e57c5023f5501e053d8edc9d9cbd0bf76ae7bc9fdb40cdf1b86  tests/inspection-r134.test.js
+9c84f38e1dbc2d5e295b5ca4efcc031bd5aed8153f134fc9a64edff511c6547c  tests/interaction-r128.test.js
+30ccf2798be76c12387ba22333b911ebc175a552fcbf91eca90fc5e4f0b858de  tests/large-project-r149.test.js
+397c440c1d7e6907176bc6bdb14384f592536aff497cb5bc4814b584b4bdf0db  tests/module-removal.test.js
+d8ee0e54b70ff2297cf213b57b1f051e58594d6a46abb9935f3c100485ff4de1  tests/net-review-r132.test.js
+ac21914f904f2ca75db3d2279754c22eebdfff01120326e35d0132922990f1ce  tests/org-layout-r135.test.js
+64d080126759702a3ec2339d5edfebd4bdfc89477d45ec1cf77b8df8a26f6cf0  tests/pin-drawing-r137.test.js
+5923b7fffdbb0ae4cd29e45cbcb88869522813824bc4371212b3735bd06b248e  tests/port-clipboard-r137.test.js
+cf2ff162407754492968873f560de0359b29ee6f57396142f995fe22e0d0792a  tests/port-row-geometry-r140.test.js
+8611c20c7281a50b0e32672124b5d0f39cc73b64cd028a8d4c7d9401c0ba3c75  tests/port-table.test.js
+24e410e9755d333ce1f57b9053d0fc9a8c8342e5b011c6b5b85532a7656acd1b  tests/public-contract.test.js
+7b91c032e0381f6110af461129d11d9151d93095459a2f60110985a34ae1fd3f  tests/review-spacing-r131.test.js
+37227bcb17d20865103a1373991a4f9884caf45cd70447c41c395ee7e8fbcbd9  tests/signal-table-r120.test.js
+b702c4a74059c7544f588fea08624516472486cbd822627a8f7f651bc0a24d23  tests/source-baseline.json
+03bfc5ad8b9e849e907b7010c1c2a04dc894f01f2ee7afcf29f50f9ee13f44b6  tests/system-bits.test.js
+53b3cbaab934103e7a7154525324008288c2f54d833f33ebf07c9d5a3a758e15  tests/system-demo.test.js
+3e983621a708c129d4b37e2e75cb48ad21a121df981cfc3b56d3e7437dd24abf  tests/system-hierarchy.test.js
+fc38c025082a833c949c65d21827d2d3fdde307c43e69dbadad583f1ec3246ce  tests/system-links.test.js
+84310934ee3aa8cb6a8ee4de09271410a27488fd2714bae687fc92c98b44d211  tests/system-placement.test.js
+13235072a1e80c8453a5e54a5f09ad2085f319ef18035d0f134dc5e9603dff5c  tests/system-workspace.test.js
+c1b0149e2f4c4df4715fcb67e5cc4d622043b4e6ac344f778332b886289376e2  tests/text-history-r128.test.js
+5ef303357c646a00194d99da372a56297b632e76b32c8d6596cd55ba80c9958c  tests/wire-edit-r136.test.js
+091e6df65393e7c0c4dce70839c1b02598f989ab0a4174d705b484bfa3d348af  tests/workflow-r126.test.js

@@ -14,7 +14,7 @@
  const truncate=(s,n)=>{const a=Array.from(String(s||''));return a.length>n?a.slice(0,n-1).join('')+'…':a.join('');};
  const text=(x,y,s,cls='',anchor='start')=>`<text class="${cls}" x="${x}" y="${y}" text-anchor="${anchor}">${esc(s)}</text>`;
  function create(host,options){
-  let owner='',saved={},model,index,pair,scene,start='',inspect='',wire='',message='',drawer='',resize,drag;
+  let owner='',saved={},model,index,pair,matched,scene,start='',inspect='',wire='',message='',drawer='',resize,drag;
   const q=s=>host.querySelector(s),qa=s=>[...host.querySelectorAll(s)],state=()=>JSON.parse(JSON.stringify(saved));
   const selected=()=>model?.byKey.get(start||inspect),scope=()=>M.selection(options.getProject(),saved);
   const stash=()=>options.stash?.();
@@ -30,12 +30,19 @@
     const k=side+'Filter',v=saved[k];
     if(!v||typeof v!=='object'||Array.isArray(v))saved[k]={};
    }
+   // One checkbox controls both columns. Old snapshots could filter just one.
+   if(!!saved.leftFilter.unbound!==!!saved.rightFilter.unbound){
+    for(const side of sides)delete saved[side+'Filter'].unbound;
+   }
    pair=model.between(saved.left,saved.right);
+   matched=M.localPins(pair);
+   if(!pair.links.length||!matched.hidden||saved.leftFilter.unbound||saved.rightFilter.unbound)saved.linkedOnly=false;
    if(selected()&&![saved.left,saved.right].includes(M.owner(selected())))clear();
   }
   function pick(side,id){
    if(!model.objects.some(o=>o.id===id)||id===saved[opposite(side)])return;
-   saved[side]=id;saved[side+'Filter']={};saved[side+'Scroll']=0;
+   const unbound=saved[opposite(side)+'Filter'].unbound;
+   saved.linkedOnly=false;saved[side]=id;saved[side+'Filter']=unbound?{unbound:true}:{};saved[side+'Scroll']=0;
    clear();resetCamera();renderAll();stash();
   }
   function ownerMenu(side){
@@ -52,7 +59,7 @@
   function rows(side){
    const f=saved[side+'Filter'];
    const items=f.unbound&&saved[side]===M.TOP?pair[side].filter(e=>{const st=pair.stats(e);return !st.local.length&&!st.external.length&&!st.assigned.length;}):pair[side];
-   return M.rows(items,f,null,saved.compare?M.PAGE:256);
+   return M.rows(saved.linkedOnly?matched[side]:items,f,null,saved.compare?M.PAGE:256);
   }
   function showPage(side,r){
    const step=(d,s,disabled)=>`<button type="button" data-pair-page-step="${d}" data-side="${side}" aria-label="${cn(side)+s}" ${disabled?'disabled':''}>${d<0?'‹':'›'}</button>`;
@@ -163,6 +170,14 @@ function lessonToolbar(){
    return e.assign?`<p>assign · ${esc(e.label)}</p>`:`<button type="button" data-pair-reveal="${esc(e.key)}">${esc(e.instanceName+' / '+e.group+' / '+e.pin)}<small>${outside?'畫外 · 換端查看':'定位'}</small></button>`;
   }
   function filtered(){return sides.some(side=>{const f=saved[side+'Filter'];return f&&(f.query||f.group||f.unbound);});}
+  function linkedLabel(){
+   if(!saved.linkedOnly)return '只看互連';
+   const extra=!filtered()?matched.hidden:sides.reduce((n,side)=>{
+    const f=saved[side+'Filter'];
+    return n+M.rows(pair[side],f).total-M.rows(matched[side],f).total;
+   },0);
+   return '顯示其他接腳 ('+extra+')';
+  }
   function info(){
    const e=selected(),n=wire?index.net(wire):null,controls=[];
    let hint='',content='';
@@ -173,6 +188,7 @@ function lessonToolbar(){
      controls.push(button(k,label+' '+n[k].length));
      if(drawer===k)content=n[k].map(endpointChoice).join('')||'<p>尚無端點</p>';
     }
+    if(options.canTrace?.())controls.push(button('trace-path','跨層追線'));
     if(n.net?.direction==='wire'&&options.renameNet){
      controls.push(`<input aria-label="內部線名稱" data-pair-name spellcheck="false" value="${esc(wire)}">`+button('rename','改名'));
     }
@@ -202,6 +218,7 @@ function lessonToolbar(){
    if(!saved.right)return '<section class="r145-pair" aria-label="雙端接線"><p>先加入至少一個 instance，就能使用兩端接線。</p><button data-action="graph-add">＋ 加入實例</button></section>';
    const filters=saved.searchOpen||filtered();
    return `<section class="r145-pair" aria-label="雙端接線"><div class="pw-toolbar">${ownerMenu('left')}${button('swap','⇄','aria-label="交換兩端" title="交換兩端"')}${ownerMenu('right')}${options.getProject().instances.length===2&&!root.WIUFirstWire?.hint(options.getProject())&&[...model.byKey.values()].some(e=>!e.top&&e.expr==null)?'<button type="button" data-action="suggest" title="核對同名接腳與時脈域">同名建議</button>':''}
+    ${pair.links.length&&matched.hidden?button('linked',linkedLabel(),`class="r155-pins" aria-pressed="${!!saved.linkedOnly}" title="${saved.linkedOnly?'展開兩端的其餘接腳，保留搜尋與群組條件':'只列出彼此互連的接腳，保留搜尋與群組條件'}"`):''}
     ${button('search','篩選',`aria-expanded="${!!filters}"`)}${button('compare',saved.compare?'返回方塊':'清單比對',`aria-pressed="${!!saved.compare}"`)}</div>
     <div class="pw-search" ${filters?'':'hidden'}>${filter('left')+filter('right')}<label><input type="checkbox" data-pair-unbound ${saved.leftFilter.unbound?'checked':''}>只看未接</label>${button('reset','清除')}</div>
     <div class="pw-surface">${surface()}</div><div data-pair-status>${info()}</div>${lessonToolbar()}</section>`;
@@ -254,7 +271,12 @@ function lessonToolbar(){
    update();
   }
   function renderAll(){const el=q('.r145-pair');if(el){el.outerHTML=render();afterRender();}}
-  function refilter(){clear();resetCamera();const panel=q('.pw-surface');if(panel){panel.innerHTML=surface();afterRender();}stash();}
+  function refilter(){
+   clear();resetCamera();
+   const toggle=q('[data-pair-action="linked"]');
+   if(toggle)toggle.textContent=linkedLabel();
+   const panel=q('.pw-surface');if(panel){panel.innerHTML=surface();afterRender();}stash();
+  }
   function connect(key){
    const e=model.byKey.get(key);if(!e)return;
    if(start===key){clear();update();return;}
@@ -269,7 +291,7 @@ function lessonToolbar(){
     const keep=selected()||index.net(wire).drivers.find(x=>!x.assign&&[saved.left,saved.right].includes(M.owner(x)));
     saved[keep&&M.owner(keep)===saved.right?'left':'right']=id;
    }
-   clear();sync();const side=id===saved.left?'left':'right';
+   saved.linkedOnly=false;clear();sync();const side=id===saved.left?'left':'right';
    saved[side+'Filter']={page:Math.floor(Math.max(0,pair[side].findIndex(z=>z.key===key))/(saved.compare?M.PAGE:256))};
    saved.leftFilter.unbound=saved.rightFilter.unbound=false;
    inspect=key;renderAll();const pin=qa('[data-pair-pin]').find(el=>el.dataset.pairPin===key);
@@ -328,12 +350,20 @@ function lessonToolbar(){
     case 'cancel':clear();update();return;
     case 'close':drawer='';update();return;
     case 'settings':options.settings(start||inspect);return;
+    case 'trace-path':if(wire)options.tracePath(wire);return;
     case 'rename':rename();return;
     case 'peers':case 'drivers':case 'loads':case 'bidirectional':drawer=drawer===a?'':a;update();return;
     case 'swap':
      for(const suffix of ['','Filter','Scroll'])[saved['left'+suffix],saved['right'+suffix]]=[saved['right'+suffix],saved['left'+suffix]];
      break;
-    case 'reset':saved.leftFilter={};saved.rightFilter={};saved.leftScroll=saved.rightScroll=0;break;
+    case 'linked':
+     saved.linkedOnly=!saved.linkedOnly;
+     for(const side of sides){
+      const f=saved[side+'Filter'];
+      delete f.unbound;f.page=0;saved[side+'Scroll']=0;
+     }
+     break;
+    case 'reset':saved.linkedOnly=false;saved.leftFilter={};saved.rightFilter={};saved.leftScroll=saved.rightScroll=0;break;
     case 'compare':saved.compare=!saved.compare;saved.leftFilter.page=saved.rightFilter.page=0;break;
     case 'search':if(q('.pw-search').hidden)find();else{saved.searchOpen=false;q('.pw-search').hidden=true;hit('action').setAttribute('aria-expanded','false');}stash();return;
     case 'minus':case 'plus':case 'fit':
@@ -354,7 +384,7 @@ function lessonToolbar(){
   host.addEventListener('change',e=>{
    const s=e.target.dataset?.pairGroup;
    if(s){saved[s+'Filter'].group=e.target.value;saved[s+'Filter'].page=0;saved[s+'Scroll']=0;refilter();}
-   if(e.target.matches?.('[data-pair-unbound]')){for(const side of sides){saved[side+'Filter'].unbound=e.target.checked;saved[side+'Filter'].page=0;}refilter();}
+   if(e.target.matches?.('[data-pair-unbound]')){saved.linkedOnly=false;for(const side of sides){saved[side+'Filter'].unbound=e.target.checked;saved[side+'Filter'].page=0;}clear();resetCamera();renderAll();stash();}
   });
   host.addEventListener('scroll',e=>{
    if(e.target.matches?.('[data-pair-view]')){saved.x=e.target.scrollLeft;saved.y=e.target.scrollTop;}
@@ -393,11 +423,8 @@ function lessonToolbar(){
   function focusBoundary(left,right){
    focusInstance(left,right);
    sync();
-   for(const side of sides){
-    const group=M.commonGroup(pair,side);
-    if(group)saved[side+'Filter']={group};
-   }
-   saved.searchOpen=filtered();
+   saved.linkedOnly=Boolean(pair.links.length&&matched.hidden);
+   saved.searchOpen=false;
   }
   function focusInstance(id,second){
    sync();
@@ -405,7 +432,7 @@ function lessonToolbar(){
    const left=normalize(id),right=normalize(second);
    if(model.objects.some(o=>o.id===left)){
     const prior=[saved.right,saved.left].find(x=>x&&x!==left);
-    saved.left=left;saved.right=right||prior;Object.assign(saved,scope());
+    saved.left=left;saved.linkedOnly=false;saved.right=right||prior;Object.assign(saved,scope());
     saved.leftFilter={};saved.rightFilter={};saved.leftScroll=saved.rightScroll=0;saved.compare=false;
     resetCamera();clear();
    }
