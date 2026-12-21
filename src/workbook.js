@@ -115,6 +115,17 @@ function makeDiagram(p,id){
  d.signals=next;const valid=new Set([...next.left,...next.right].map(x=>x.id));d.rtlOrder=arr(d.rtlOrder).filter(x=>valid.has(x));const orderedSet=new Set(d.rtlOrder);for(const x of valid)if(!orderedSet.has(x))d.rtlOrder.push(x);
  return d;
 }
+// Diagram-only action. Never round-trip ports through the RTL parser for layout.
+function setSignalAlignment(project,id,side,mode){
+ if(!['left','right'].includes(side)||!['top','center','bottom'].includes(mode))throw Error('Invalid signal alignment');
+ const D=root.WIUDiagramScene||require('./diagram-scene.js');
+ const sheet=makeDiagram(project,id),alignment=D.signalAlignment(sheet.signalAlign);
+ if((alignment[side]||'top')===mode)return false;
+ if(mode==='top')delete alignment[side];else alignment[side]=mode;
+ if(Object.keys(alignment).length)sheet.signalAlign=alignment;else delete sheet.signalAlign;
+ project.workbook.diagrams[id]=sheet;
+ return true;
+}
 function interfaceKey(m){return JSON.stringify({name:m.name,parameters:arr(m.parameters).map(x=>({name:x.name,value:x.value,type:x.type||'',local:!!x.local})),ports:m.ports.map(x=>({name:x.name,range:x.range||'',direction:x.direction,signed:!!x.signed}))});}
 function skeleton(m){const params=arr(m.parameters).map(p=>'  '+(p.local?'localparam ':'parameter ')+(p.type?p.type+' ':'')+p.name+' = '+p.value);return 'module '+m.name+(params.length?' #(\n'+params.join(',\n')+'\n)':'')+' (\n'+m.ports.map(p=>'  '+p.direction+' wire '+(p.signed?'signed ':'')+(p.range?p.range+' ':'')+p.name).join(',\n')+'\n);\nendmodule\n';}
 function createModule(project,name){
@@ -448,5 +459,5 @@ function read(raw){
 }
 function asUser(project){const p=normalize(project);p.workbook.projectId=uid();delete p.workbook.example;delete p.learning;delete p.learningGuide;if(p.flow)delete p.flow.tutorial;return p;}
 function diagramProject(raw){const d=raw.state||raw;if(!d?.signals||!d.moduleName)throw Error('不是有效的舊版介面圖。');const p=normalize(C().newProject());p.top=C().validName(d.moduleName)?d.moduleName:'recovered_top';p.workbook.recovered.push({id:uid(),label:d.moduleName,diagram:clone(raw)});return p;}
-return {editCapabilities,portEditStatus,renameModule,normalize,moduleOf,groupLabel,makeDiagram,createModule,retireModule,removeInstanceWithLayout,checkModuleUpdate,applyDiagram,skeleton,envelope,read,asUser,diagramProject,stable,crc,interfaceKey};
+return {editCapabilities,portEditStatus,renameModule,normalize,moduleOf,groupLabel,makeDiagram,setSignalAlignment,createModule,retireModule,removeInstanceWithLayout,checkModuleUpdate,applyDiagram,skeleton,envelope,read,asUser,diagramProject,stable,crc,interfaceKey};
 });

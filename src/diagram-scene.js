@@ -3,6 +3,24 @@
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const q=s=>'"'+String(s??'').replace(/"/g,'""').replace(/[\r\n]/g,' ')+'"';
 const font='Calibri, Arial, sans-serif',unit=66;
+// Interface sheets keep only the alignment choice. Derive row coordinates from
+// the current block on every paint, including blank rows intentionally inserted.
+const signalPitch=31,signalInset=36;
+function signalAlignment(value){
+ const out={};
+ for(const side of ['left','right']){
+  const mode=value?.[side];
+  if(mode==='center'||mode==='bottom')out[side]=mode;
+ }
+ return out;
+}
+function signalSpan(count){return Math.max(0,count-1)*signalPitch;}
+function signalStart(layout,count,mode){
+ // Retain the original fixed first row, including older top-edge resizes.
+ if(mode!=='center'&&mode!=='bottom')return 84;
+ const room=Math.max(0,layout.blockHeight-2*signalInset-signalSpan(count));
+ return layout.blockY+signalInset+(mode==='center'?room/2:room);
+}
 function text(value,x,y,align,options={},measure){
  const size=options.size||11,bold=!!options.bold,width=Math.ceil(Math.max(1,measure(String(value),`${bold?700:400} ${size}px ${font}`))*1.14+12);
  return {type:'text',text:String(value),x:align==='end'?x-width:align==='middle'?x-width/2:x,y:y-size*.85,width,height:size*1.7,align,size,bold,color:'#222222',...options};
@@ -227,5 +245,5 @@ function vbs(scene,{pageOnly=false,metadata='',name='wrapper',nativeConnectors=f
   'End Sub'
  ]:['Sub CheckError(stepName)','  If Err.Number <> 0 Then','    MsgBox "Failed: " & stepName & vbCrLf & "Error " & Err.Number & ": " & Err.Description & vbCrLf & "The new drawing has not been verified. Check the installed Visio/font environment.", vbCritical, "WrapItfUp"','    WScript.Quit 1','  End If','End Sub']));return v.join('\r\n');
 }
-const api={text,bounds,svg,vbs,unit,clockMarker,clockIconSvg,clockStyle,pinWidthLabel};root.WIUDiagramScene=api;if(typeof module==='object')module.exports=api;
+const api={signalAlignment,signalPitch,signalInset,signalSpan,signalStart,text,bounds,svg,vbs,unit,clockMarker,clockIconSvg,clockStyle,pinWidthLabel};root.WIUDiagramScene=api;if(typeof module==='object')module.exports=api;
 })(globalThis);

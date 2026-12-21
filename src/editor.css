@@ -763,8 +763,8 @@ body.rtl-panel-resizing{cursor:row-resize!important;user-select:none!important}
 /* Easy width resize that ALWAYS follows the current Block height. The whole edge is a hit band; Signal cards sit above it. */
 .resize-handle.e,.resize-handle.w{top:8px!important;bottom:8px!important;height:auto!important;width:18px!important;transform:none!important}
 .resize-handle.w{left:-9px!important}.resize-handle.e{right:-9px!important}
-.resize-handle.w::after{top:var(--w-y,50%)!important}.resize-handle.e::after{top:var(--e-y,50%)!important}.resize-handle.e::after,.resize-handle.w::after{width:4px!important;height:30px!important;opacity:.42!important}
-.resize-handle.e:hover::after,.resize-handle.w:hover::after,.canvas.is-resizing .resize-handle.e::after,.canvas.is-resizing .resize-handle.w::after{height:38px!important;opacity:1!important}
+.resize-handle.w::after{top:var(--w-y,50%)!important}.resize-handle.e::after{top:var(--e-y,50%)!important}.resize-handle.e::after,.resize-handle.w::after{width:4px!important;height:18px!important;opacity:.55!important}
+.resize-handle.e:hover::after,.resize-handle.w:hover::after,.canvas.is-resizing .resize-handle.e::after,.canvas.is-resizing .resize-handle.w::after{height:20px!important;opacity:1!important}
 /* Inline layer is above block resize bands, therefore signal/name/arrow interaction always wins where they overlap. */
 .inline-editor-layer{z-index:5!important}.canvas .block-overlay{z-index:3!important}
 /* All text fields visibly share the same edit contract. */

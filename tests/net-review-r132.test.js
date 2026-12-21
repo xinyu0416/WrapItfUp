@@ -20,7 +20,7 @@ test('review table retains edits and shows both complete endpoint paths in reque
  const part=source.slice(source.indexOf('  function hasRepeatedModules('),source.indexOf('  function mountPorts('))+
    source.slice(source.indexOf('  let tableProjection='),source.indexOf('  function mountWindow('))+
    source.slice(source.indexOf('  function renderConnectionTable(rows){'),source.indexOf('  let rangeView;'));
- const ctx={project:p,graphTableOrigin:null,connectionScope:null,shell:{},$:()=>null,instanceFilter:'',onlyUnbound:false,filter:'',selected:new Set(),netReview:()=>N.index(p),window:{WIUNetReview:N,WIUPortTable:require('../src/port-table')},connectionScopeSummary:()=>'',esc:x=>String(x??''),badge:x=>x,pinRange:r=>r.port.range,pinStatus:()=>'<b>已設定</b>',HF:require('../src/history-flow-r118'),emptyStart:()=>''};vm.createContext(ctx);vm.runInContext(part+';this.renderTable=renderConnectionTable;',ctx);
+ const ctx={project:p,graphTableOrigin:null,connectionScope:null,topViewTabs:require('../src/workspace-ui').tabs,shell:{},$:()=>null,instanceFilter:'',onlyUnbound:false,filter:'',selected:new Set(),netReview:()=>N.index(p),window:{WIUNetReview:N,WIUPortTable:require('../src/port-table')},connectionScopeSummary:()=>'',esc:x=>String(x??''),badge:x=>x,pinRange:r=>r.port.range,pinStatus:()=>'<b>已設定</b>',HF:require('../src/history-flow-r118'),emptyStart:()=>''};vm.createContext(ctx);vm.runInContext(part+';this.renderTable=renderConnectionTable;',ctx);
  const rows=require('../src/assembly-actions').pinRows(p),html=ctx.renderTable(rows);
  const tabs=require('../src/workspace-ui').tabs;
  assert.match(tabs('table',false,ctx.hasRepeatedModules()),/data-action="ports-view"/);

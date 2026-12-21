@@ -8,6 +8,78 @@ function menu(label,items){const e=d.createElement('details');e.className='r69-m
 function group(name){const e=d.createElement('div');e.className=name;return e;}
 function edit(key,label,graph=false){const b=button(label,()=>{if(key==='find'||key==='replace')root.WIUProjectHost?.findInModule(key);else if(graph)root.WIUGraphCommands?.run(key);else root.WIUPortEditing?.[key]?.();});b.dataset.r116Edit=key;b.dataset.r116Graph=String(graph);return b;}
 function focus(){const on=d.body.classList.toggle('r110-focus');all('[data-r110-focus]').forEach(b=>b.setAttribute('aria-pressed',String(on)));root.dispatchEvent(new Event('resize'));}
+// A single trigger keeps both sides reachable without six permanent buttons.
+function alignmentControl(){
+ const labels={top:'靠上',center:'置中',bottom:'靠下'};
+ const offsets={top:4,center:8,bottom:12};
+ const wrap=group('signal-alignment');
+ const trigger=button('訊號對齊',()=>panel.hidden?open():close());
+ trigger.id='signal-align-toggle';
+ trigger.setAttribute('aria-controls','signal-align-panel');
+ trigger.setAttribute('aria-expanded','false');
+ trigger.setAttribute('aria-haspopup','dialog');
+ const icon=group('signal-align-glyph');icon.setAttribute('aria-hidden','true');
+ trigger.prepend(icon);
+ const panel=group('signal-align-panel');panel.id='signal-align-panel';panel.hidden=true;
+ panel.setAttribute('role','dialog');panel.setAttribute('aria-label','訊號垂直對齊');
+ const symbol=(paths)=>'<svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round">'+paths+'</svg>';
+ const choices=[];
+ for(const [side,name] of [['left','左側'],['right','右側']]){
+  const row=group('signal-align-row'),caption=d.createElement('span'),options=group('signal-align-choices');
+  caption.textContent=name;row.setAttribute('role','group');row.setAttribute('aria-label',name+'訊號');
+  for(const [mode,label] of Object.entries(labels)){
+   const b=button(label,()=>{root.WIUProjectHost.alignSignals(side,mode);update();},name+'整排訊號'+label);
+   b.dataset.alignSide=side;b.dataset.alignMode=mode;
+   const y=offsets[mode]+(mode==='top'?1:mode==='bottom'?-3:-1);
+   b.insertAdjacentHTML('afterbegin',symbol('<path opacity=".45" d="M2 2h16M2 18h16"/><path d="M4 '+y+'h12m-12 3h8m-8 3h10"/>'));
+   options.append(b);choices.push(b);
+  }
+  row.append(caption,options);panel.append(row);
+ }
+ let prior='';
+ function update(){
+  const {left='top',right='top'}=root.WIUBridge.signalAlignment();
+  if(prior===left+right)return;
+  prior=left+right;
+  trigger.title='訊號對齊 · 左側'+labels[left]+' / 右側'+labels[right];
+  trigger.setAttribute('aria-label',trigger.title);
+  icon.innerHTML=symbol('<rect x="6" y="2" width="8" height="16" rx="1.6"/><path d="M1 '+offsets[left]+'h5m-5 4h5M14 '+offsets[right]+'h5m-5 4h5"/>');
+  for(const b of choices)b.setAttribute('aria-pressed',String(b.dataset.alignMode===(b.dataset.alignSide==='left'?left:right)));
+ }
+ function position(){
+  if(panel.hidden)return;
+  const rect=trigger.getBoundingClientRect();
+  if(!rect.width){close();return;}
+  // Keep the chooser between the two signal columns when there is room.
+  const block=$('#blockOverlay')?.getBoundingClientRect();
+  const middle=rect.left+rect.width/2, half=panel.offsetWidth/2;
+  const anchor=block?.width?Math.min(middle+half-20,Math.max(middle-half+20,block.left+block.width/2)):middle;
+  const x=Math.max(8,Math.min(anchor-half,root.innerWidth-panel.offsetWidth-8));
+  panel.style.left=x+'px';
+  panel.style.top=Math.max(8,Math.min(rect.bottom+6,root.innerHeight-panel.offsetHeight-8))+'px';
+ }
+ function close(){panel.hidden=true;trigger.setAttribute('aria-expanded','false');}
+ function open(){
+  update();panel.hidden=false;trigger.setAttribute('aria-expanded','true');position();
+  $('[aria-pressed="true"]',panel)?.focus({preventScroll:true});
+ }
+ function dismiss(e){if(!panel.hidden&&!wrap.contains(e.target))close();}
+ d.addEventListener('pointerdown',dismiss,true);
+ d.addEventListener('focusin',dismiss,true);
+ d.addEventListener('keydown',e=>{
+  if(panel.hidden)return;
+  if(e.key==='Escape'){
+   e.preventDefault();e.stopImmediatePropagation();close();trigger.focus();return;
+  }
+  const i=choices.indexOf(e.target);
+  if(i<0||e.altKey||e.ctrlKey||e.metaKey)return;
+  const move={ArrowLeft:(i%3===0?2:-1),ArrowRight:(i%3===2?-2:1),ArrowUp:i<3?3:-3,ArrowDown:i<3?3:-3}[e.key];
+  if(move){e.preventDefault();e.stopImmediatePropagation();choices[i+move].focus();}
+ },true);
+ root.addEventListener('resize',position);
+ wrap.append(trigger,panel);syncAlignment=()=>{update();position();};return wrap;
+}
+let syncAlignment;
 const native=$('.desk-switchbar');
 if(native){
  // Reuse controls with editor bindings. Hidden legacy fields remain bridge targets.
@@ -20,7 +92,7 @@ if(native){
   const b=button(label,()=>root.WIUSignalTable.setMode(mode));
   b.dataset.signalView=mode;b.setAttribute('aria-pressed',String(root.WIUSignalTable?.mode()===mode));views.append(b);
  }
- const back=button('← Top',()=>dispatch('wb-graph'),'返回 Top 接線圖');
+ const back=button('← Top',()=>dispatch('wb-graph'),'返回 Top 接線圖');back.classList.add('wiu-back-top');
  const add=button('＋ 左側接腳',()=>root.WIUSignalTable.addSide('left'),'在左側新增接腳，方向預設為 IN');
  const right=button('＋ 右側接腳',()=>root.WIUSignalTable.addSide('right'),'在右側新增接腳，方向預設為 OUT');
  const gap=button('＋ 間隔',()=>root.WIUSignalTable.spacer(),'在選取列後插入空白間隔，不產生 RTL');
@@ -41,12 +113,12 @@ if(native){
  const names=$('[data-port-command="names"]');if(names)names.onclick=()=>root.WIUProjectHost.pastePortText();
  const pasteTable=button('貼上表格',()=>root.WIUSignalTable.paste());
  const settings=button('模組設定',()=>dispatch('module-info'),'參數、命名與匯入來源');
- const details=menu('工具',[settings,showGroups,preview,edit('replace','尋找與取代　Ctrl+H'),
+ const details=menu('更多',[settings,showGroups,preview,edit('replace','尋找與取代　Ctrl+H'),
    pasteTable,names,edit('paste','貼上接腳　Ctrl+V'),$('#addIfdefInline'),$('#addIfndefInline'),
    focusBtn,button('全螢幕展示　F5',()=>$('#presentBtn')?.click())]);
  const search=edit('find','尋找');search.title='尋找接腳　Ctrl+F';
  const options=group('module-options');options.append(props,rtl,search,details);
- bar.append(back,views,create,options);
+ bar.append(back,views,create,alignmentControl(),options);
 
  // Stable footer. Selection changes never insert a toolbar above either surface.
  const status=$('.desk-status');
@@ -92,6 +164,7 @@ if(native){
 d.addEventListener('keydown',e=>{if(e.key==='Escape'&&d.body.classList.contains('r110-focus')&&!$('dialog[open]')&&!root.WIUPresentation?.isOpen()&&!e.target.closest('input,textarea,select'))focus();});
 let header;const headerSize=new ResizeObserver(entries=>{const h=Math.ceil(entries[0].target.getBoundingClientRect().height);if(h)d.body.style.setProperty('--r116-top',h+'px');});
 function sync(){
+ syncAlignment?.();
  const h=$('.a-switch');if(h&&h!==header){headerSize.disconnect();headerSize.observe(h);header=h;}
  for(const b of all('[data-r116-edit]')){const key=b.dataset.r116Edit,graph=b.dataset.r116Graph==='true';b.hidden=false;b.disabled=['cut','copy','duplicate','delete','paste'].includes(key)?(graph?!root.WIUGraphCommands?.can(key):key!=='paste'&&!root.WIUPortEditing?.selectionCount()):false;}
  const rows=root.WIUSignalTable?.selection()||[],count=rows.length;
