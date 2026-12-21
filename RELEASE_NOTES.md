@@ -1,4 +1,25 @@
-# WrapItfUp r158
+# WrapItfUp r160 · 工作區改版 / Workspace update · 2026-12-21
+
+[開啟網站](https://xinyu0416.github.io/WrapItfUp/) · [離線版](README.md#offline) · [工作區設計](docs/WORKSPACE.md) · [驗證紀錄](docs/VERIFICATION-r160.md)
+
+- 首頁把專案和練習分開. 從「試接一條線」開始, 大型範例和四埠子圖仍可開啟.
+- Top 和子圖共用左欄檢視切換. 收合側欄時, 按鈕移到圖表上方. 子圖顯示本層的邊界接腳及實例路徑.
+- 「找功能」支援 Ctrl+K、方向鍵和 Enter. 搜尋「置中」可前往訊號對齊, 多筆結果先選取. 「找訊號」仍用來查工程內容.
+- 「自動走線」直接開啟預覽, 套用時可能取代手動轉折. 手動走線與外觀設定在「排版與走線」.
+- 保留既有工程格式、接線、RTL、org 和圖面產生流程. Linux 通過 251/251 項測試, 包含 Python 交付腳本及 Bash 接收器. 網站與單檔離線版的 SHA-256 相同.
+
+The sidebar and collapsed view switch now use the same destinations. The finder is scoped to the current workspace. Routing still requires confirmation before replacing manual paths. All 251 tests passed on Linux, including both delivery checks that failed on Windows. The site and offline builds match the verified HTML byte for byte.
+
+## WrapItfUp r159
+
+[離線版](README.md#offline) · [操作方式](README.md) · [驗證範圍](docs/VERIFICATION-r159.md)
+
+- 介面圖與並排檢視新增「訊號對齊」. 左側及右側各自選靠上、置中或靠下, 立即預覽.
+- 保留固定列距、手動間隔與群組. 增刪訊號或調整 Block 高度時自動重算位置. 側邊調整把手避開接腳.
+- 每張介面圖分別儲存, 舊工程預設兩側靠上. 對齊可復原及重做, 不改接腳順序、RTL、org 或 Top 接線.
+- Interface sheets support independent top, center and bottom alignment on the left and right. Settings persist in v1 and v2 workbooks. The editor, SVG and Visio VBS share the same row geometry.
+
+## WrapItfUp r158
 
 [開啟網站](https://xinyu0416.github.io/WrapItfUp/) · [離線版](README.md#offline) · [操作方式](README.md) · [MCP](mcp/README.md) · [驗證範圍](docs/VERIFICATION-r158.md)
 

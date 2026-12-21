@@ -20,16 +20,16 @@
       <button class="wiu-symbol" data-action="rail-toggle" title="模組列表">${root.WIUWorkspaceView.icon('panel')}</button>
       ${pathBar(full,path)}
       <div class="r118-history" data-universal-history>${['undo','redo'].map((k,i)=>`<button data-action="${k}" title="${esc(h[k]?.label||(i?'重做':'復原'))}" ${h[k]?'':'disabled'}>${root.WIUWorkspaceView.icon(k)}</button>`).join('')}</div>
-      <div class="r69-global-tools">
+      <div class="r69-global-tools">${root.WIUWorkspaceView.finder()}
         <button data-action="h-report" class="h-report">${errors?'全案 '+errors+' 錯誤':'檢查全案'}</button>
         <button data-action="${practice?'wb-practice-save':'save'}" class="wiu-save" title="下載完整工作簿">${practice?'另存專案':'儲存'}</button>
         <button data-action="atlas-vbs" class="r155-atlas" title="匯出全部階層與雙向頁面連結">多頁 Visio</button>
         <button class="wiu-export" data-tab="bundle">匯出</button>
       </div></div>`;
   }
-  function rail(p,local){
+  function rail(p,local,nav=''){
     const used=new Set(local.instances.map(i=>i.module));
-    return `<div class="wiu-rail-content h-rail">
+    return `<div class="wiu-rail-content h-rail">${nav}
       <div class="h-rows"><strong>本層實例 · ${local.instances.length}</strong>
       ${local.instances.map(i=>`<div class="h-inst">
         <button data-action="graph-locate-instance" data-id="${esc(i.id)}"><b>${esc(i.name)}</b><small>${esc(i.module)}</small></button>
@@ -37,8 +37,6 @@
       </div>`).join('')}
       </div>
       <div class="h-rows"><strong>本層設計</strong>
-      <button data-action="wb-graph" title="返回本層接線圖">本層接線</button>
-      <button data-tab="ports">邊界接腳 · ${local.nets.filter(n=>n.direction!=='wire').length}</button>
       <button data-tab="nets">內部接線 · ${local.nets.filter(n=>n.direction==='wire').length}</button>
       <button data-tab="assigns">訊號運算 · ${local.assigns.length}</button></div>
       <div class="h-rows"><strong>模組定義</strong><button data-action="h-add">＋ 加入實例</button><button data-action="wb-add">＋ 新增子模組</button>

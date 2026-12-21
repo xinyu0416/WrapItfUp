@@ -119,3 +119,37 @@ body.r110-focus .app .desk-status .module-focus-back,body.r76-artwork .app .desk
   display:inline-flex;align-items:center;color:#fff;background:#086f66
 }
 body.r110-focus .app .desk-status .module-focus-back:hover,body.r76-artwork .app .desk-status .module-preview-back:hover{background:#04524b}
+
+/* Per-side vertical alignment of the current interface drawing. */
+body[data-signal-view=table] .signal-alignment,.signal-align-panel[hidden]{display:none!important}
+#signal-align-toggle,.signal-align-glyph,.signal-align-row,.signal-align-choices,.signal-align-choices .btn{
+ display:flex;align-items:center;justify-content:center;gap:5px
+}
+#signal-align-toggle:after{
+ content:"";width:5px;height:5px;border-bottom:1.4px solid;border-right:1.4px solid;
+ transform:translateY(-1px) rotate(45deg);margin:0 3px 0 1px
+}
+#signal-align-toggle[aria-expanded=true]{color:#00695d;border-color:#82bcb1;background:#e9f7f4}
+.signal-align-panel{
+ position:fixed;z-index:80;width:min(306px,calc(100vw - 16px));box-sizing:border-box;
+ padding:12px;max-height:calc(100dvh - 16px);overflow:auto;border-radius:12px;
+ color:#203e40;background:white;border:1px solid #cbdeda;box-shadow:0 8px 24px #092e331c,0 2px 5px #082f3712
+}
+.signal-align-row{gap:12px;font-size:13px;font-weight:600;white-space:nowrap}
+.signal-align-row+.signal-align-row{margin-top:9px}
+.signal-align-choices{flex:auto;gap:2px;padding:3px;background:#eff4f4;border-radius:8px}
+.signal-align-panel .signal-align-choices .btn{
+ flex:1 1 0;gap:4px;background:transparent;border:1px solid transparent;color:#425b60;
+ padding:2px 4px!important;border-radius:6px;box-shadow:none;font-weight:500
+}
+.signal-align-panel .signal-align-choices .btn:hover{background:#e0edeb;color:#005e56}
+#signal-align-panel .signal-align-choices .btn[aria-pressed=true]{
+ background:#00695e!important;color:#fff!important;border-color:#00695e!important;box-shadow:0 1px 3px #13473e21;font-weight:650
+}
+.signal-alignment button:focus-visible{outline:2px solid #008577;outline-offset:2px}
+@media(min-width:760px){
+ .signal-align-panel{display:flex;gap:13px;width:572px;padding:7px 12px}
+ .signal-align-row{flex:1;gap:8px}
+ .signal-align-row+.signal-align-row{margin:0;border-left:1px solid #d8e6e4;padding-left:13px}
+}
+@media(max-width:320px){.signal-align-choices svg{display:none}}

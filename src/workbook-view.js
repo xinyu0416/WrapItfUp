@@ -25,12 +25,10 @@ function rail(p,active,view,context={}){
  }).join('');
  const props=[['sources','來源檔案'],['modules','實例與參數覆寫'],['ports','Top 接腳設定'],['nets','內部接線'],['assigns','訊號運算 · '+p.assigns.length],['defines','Defines 組態'],['advanced','進階 org']];
  return `<div class="wiu-rail-content">
-    <button data-action="group-view" class="wiu-rail-primary" ${view==='assembly'&&['system','groupGraph'].includes(context.tab)?'aria-current="page"':''}>${icon('block')}架構圖</button>
-    <button data-action="wb-graph" class="wiu-rail-primary" ${view==='assembly'&&['graph','pairGraph','connections'].includes(context.tab)?'aria-current="page"':''} title="${esc(p.top)}">${icon('link')}Top 接線</button>
-    <button data-action="wb-open" class="wiu-rail-primary" data-id="top" ${view==='diagram'&&active==='top'?'aria-current="page"':''}>${icon('top')}Top 對外接腳</button>
+    ${U.designNav(p.top,active,view,context)}
     <div class="wiu-section">子模組定義 <span>${p.modules.length}</span></div>
-    <button class="wiu-create" data-action="wb-add" aria-label="新增子模組定義">${icon('add')}新增子模組</button>
-    <button class="wiu-import" data-action="import-rtl">${icon('download')}匯入 RTL</button>
+    <div class="wiu-module-actions"><button class="wiu-create" data-action="wb-add" aria-label="新增子模組定義">${icon('add')}新增子模組</button>
+    <button class="wiu-import" data-action="import-rtl">${icon('download')}匯入 RTL</button></div>
     ${p.modules.length||query?`<div class="r119-side-filter"><input type="search" id="r119-rail-search" value="${esc(context.query||'')}" placeholder="搜尋模組 / 實例" aria-label="搜尋模組與 instance"><select id="r119-rail-usage" aria-label="模組使用篩選">${[['all','全部'],['used','已使用'],['unused','未使用']].map(([id,label])=>`<option value="${id}" ${usage===id?'selected':''}>${label}</option>`).join('')}</select></div>`:''}
     ${entries||(p.modules.length?'<p>沒有符合的模組</p>':'<p>可先建立介面或匯入 RTL</p>')}
     <details class="r69-design-settings" data-rail-disclosure="design"${open('design')}><summary>設計資料</summary>${props.map(([id,t])=>`<button data-tab="${id}">${t}</button>`).join('')}</details>
@@ -44,14 +42,14 @@ function home(p,context={}){
  return `<main class="wiu-start">
    <section class="wiu-start-project" aria-label="專案">
      <h1>開始設計</h1>
-     <p>規劃系統架構，追蹤介面與接線，匯出 RTL。</p>
+     <p>畫模組介面、接好訊號，再匯出 RTL 和圖面。</p>
      ${exists?action('wb-graph',context.example?'繼續完整範本':'繼續 '+esc(p.top),'M4 4h7v6H4zM13 14h7v6h-7zM11 7h5v7',true):''}
-     ${action(exists?'ux-new':'wb-start-design','建立設計','M5 12h14M12 5v14',!exists)}
+     ${action(exists?'ux-new':'wb-start-design','新建專案','M5 12h14M12 5v14',!exists)}
      ${action('import-rtl','匯入 RTL','M8 7l-5 5 5 5m8-10 5 5-5 5m-2-14-4 18')}
      ${action('load','開啟專案或圖檔','M3 18V5h7l3 3h8v3M3 19l3-8h16l-3 8H3z')}
    </section>
    <section class="wiu-start-practice" aria-label="接線練習">
-     ${root.WIUSystemWorkspace.launcher()}
+     <h2>從範例開始</h2>
      <button type="button" data-action="first-wire" class="wiu-start-try" aria-label="試接一條線">
        <svg viewBox="0 0 420 170" aria-hidden="true" class="wiu-start-preview">
          <g stroke="#466077" stroke-width="1.5" fill="white">
@@ -73,6 +71,7 @@ function home(p,context={}){
        <span class="wiu-start-cta">試接一條線 ${icon('M3 12h18m-7-7 7 7-7 7')}</span>
        <span class="wiu-start-help">練習連接兩端的 data 接腳，保留原本的草稿。</span>
      </button>
+     ${root.WIUSystemWorkspace.launcher()}
      <div class="r149-samples"><button type="button" class="wiu-start-sample" data-action="demo">開啟完整範本 ${icon('M9 6l6 6-6 6')}</button><details class="r69-menu sample-list"><summary>更多範例</summary><div><button type="button" class="wiu-start-sample" data-action="tree-example">四埠子圖練習</button><button type="button" class="wiu-start-sample" data-action="rtl-example">四層 RTL 範例</button><button type="button" class="wiu-start-sample" data-action="nic-example" title="14 條平行路徑, 每路 6 級, 3,619 個接腳. 在獨立練習中開啟."><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.55" aria-hidden="true"><rect x="2" y="7" width="4" height="6" rx="1"/><rect x="14" y="2" width="4" height="5" rx="1"/><rect x="14" y="13" width="4" height="5" rx="1"/><path d="M6 10h4M14 4.5h-4v11h4"/></svg>大型範例 · 86 顆實例</button></div></details></div>
    </section>
  </main>`;
@@ -157,7 +156,7 @@ function graph(p,start,options={}){
    btn('graph-labels',{pressed:style.showWireNames,label:style.showWireNames?'線名：顯示':'線名：隱藏'})+
    btn('graph-route',{pressed:style.route==='curve',label:style.route==='curve'?'⌁ 曲線':'⌐ 智慧直角'})+
    btn('graph-monochrome',{pressed:style.monochrome});
- const layout=menu('圖面設定','<strong>排列與走線</strong>'+'<button data-action="layout-scope">整理指定 Block…</button><button data-action="layout-lock">鎖定／解鎖選取 Block</button>'+'<strong class="r118-menu-section">檢查與手動調整</strong>'+btn('graph-crossing-review')+btn('graph-wire-edit',{pressed:style.editWireRoutes,label:style.editWireRoutes?'完成手動走線':'調整走線'})+'<strong class="r118-menu-section">自動整理 · 可復原</strong>'+btn('graph-arrange',{title:'重新排列 Block 與 Top ports；不改 RTL 接線'})+btn('graph-repair-jumps',{title:'保留手動線與鎖定 Block，需要時擴大走線空間'})+'<button data-action="graph-repair-fine">精細局部修復（較慢）</button>'+btn('graph-optimize',{title:'重新計算整張圖的走線；手動路徑將被取代'})+appearance, 'r107-graph-layout');
+ const layout=menu('排版與走線','<strong>排列與走線</strong>'+'<button data-action="layout-scope">整理指定 Block…</button><button data-action="layout-lock">鎖定／解鎖選取 Block</button>'+'<strong class="r118-menu-section">檢查與手動調整</strong>'+btn('graph-crossing-review')+btn('graph-wire-edit',{pressed:style.editWireRoutes,label:style.editWireRoutes?'完成手動走線':'調整走線'})+'<strong class="r118-menu-section">自動整理 · 可復原</strong>'+btn('graph-arrange',{title:'重新排列 Block 與 Top ports；不改 RTL 接線'})+btn('graph-repair-jumps',{title:'保留手動線與鎖定 Block，需要時擴大走線空間'})+'<button data-action="graph-repair-fine">精細局部修復（較慢）</button>'+appearance, 'r107-graph-layout');
  const U=root.WIUWorkspaceView||(typeof require==='function'?require('./workspace-ui'):null);
  const toolbar=U.graphToolbar({add:btn('graph-add',{label:'＋ 加入實例'}),connect,groupOptions,layout,multi:options.multi,instanceSelect,routingStatus:options.routingStatus});
  const status=connectionStatus(ends,start,!!options.connectMode,scene.pendingRouting,root.WIUFirstWire?.hint(p),p.instances.length);

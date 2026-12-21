@@ -215,9 +215,10 @@ function lessonToolbar(){
   }
   function render(){
    sync();
-   if(!saved.right)return '<section class="r145-pair" aria-label="雙端接線"><p>先加入至少一個 instance，就能使用兩端接線。</p><button data-action="graph-add">＋ 加入實例</button></section>';
+   const nav=options.navigation?.()||'';
+   if(!saved.right)return nav+'<section class="r145-pair" aria-label="雙端接線"><p>先加入至少一個 instance，就能使用兩端接線。</p><button data-action="graph-add">＋ 加入實例</button></section>';
    const filters=saved.searchOpen||filtered();
-   return `<section class="r145-pair" aria-label="雙端接線"><div class="pw-toolbar">${ownerMenu('left')}${button('swap','⇄','aria-label="交換兩端" title="交換兩端"')}${ownerMenu('right')}${options.getProject().instances.length===2&&!root.WIUFirstWire?.hint(options.getProject())&&[...model.byKey.values()].some(e=>!e.top&&e.expr==null)?'<button type="button" data-action="suggest" title="核對同名接腳與時脈域">同名建議</button>':''}
+   return `<section class="r145-pair" aria-label="雙端接線"><div class="pw-toolbar">${nav}${ownerMenu('left')}${button('swap','⇄','aria-label="交換兩端" title="交換兩端"')}${ownerMenu('right')}${options.getProject().instances.length===2&&!root.WIUFirstWire?.hint(options.getProject())&&[...model.byKey.values()].some(e=>!e.top&&e.expr==null)?'<button type="button" data-action="suggest" title="核對同名接腳與時脈域">同名建議</button>':''}
     ${pair.links.length&&matched.hidden?button('linked',linkedLabel(),`class="r155-pins" aria-pressed="${!!saved.linkedOnly}" title="${saved.linkedOnly?'展開兩端的其餘接腳，保留搜尋與群組條件':'只列出彼此互連的接腳，保留搜尋與群組條件'}"`):''}
     ${button('search','篩選',`aria-expanded="${!!filters}"`)}${button('compare',saved.compare?'返回方塊':'清單比對',`aria-pressed="${!!saved.compare}"`)}</div>
     <div class="pw-search" ${filters?'':'hidden'}>${filter('left')+filter('right')}<label><input type="checkbox" data-pair-unbound ${saved.leftFilter.unbound?'checked':''}>只看未接</label>${button('reset','清除')}</div>

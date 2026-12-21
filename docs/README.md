@@ -1,5 +1,8 @@
 # WrapItfUp documentation
 
+- [r160 · 工作區操作 / Workspace guide](WORKSPACE.md)
+- [r160 · Linux tests, browser checks and build checksum](VERIFICATION-r160.md)
+- [r159 · Signal alignment](VERIFICATION-r159.md)
 - [r158 · Architecture, routing and verification](VERIFICATION-r158.md)
 - [r158 · Local MCP and browser tools](../mcp/README.md)
 - [r156 · Verification and platform limitations](VERIFICATION-r156.md)
