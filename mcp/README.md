@@ -1,6 +1,8 @@
-# WrapItfUp r173 · 畫圖與接線工具
+# WrapItfUp r175.6 · 畫圖與接線工具
 
-正式線的圖面標示可以覆寫電氣位寬. 使用 editWire 調整實際宣告後, 匯出圖片前請再核對圖面標示. Check any display override after changing the RTL width of a wire.
+HTML 和離線檔名使用 `r175.6`. MCP 初始化回傳 `serverInfo.version` 為 `0.175.6`, 與 `package.json` 相同. `protocolVersion` 是通訊協定日期.
+
+WrapItfUp r175.6 reports `0.175.6` as the MCP server version. Use `editWire` with `width` to change the width of an eligible RTL wire. Older display labels that disagree with the RTL width appear alongside the actual value.
 
 ## 從零畫一張圖 / Draw from scratch
 

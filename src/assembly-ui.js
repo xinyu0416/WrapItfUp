@@ -32,7 +32,7 @@
     }
     if(!destination&&(tab==='system'||tab==='groupGraph'))destination=tab;
     if(hPending)return;
-    if($('.pt-grid',shell)?.finishPortEdit?.()===false)return;
+    if(!finishEdit())return;
     document.activeElement?.blur();window.WIUBridge?.finish();saveState();
     if(pendingField||hPending){toast('請先完成目前修改。');return;}
     const root=whole(),next=H.view(root,path);
@@ -283,7 +283,7 @@
     drawingBusy=true;pauseGraph();const started=Date.now();let failure=null;
     openDialog('背景處理圖面','<p data-drawing-progress>正在計算，可以取消後繼續編輯。</p><button type="button" data-action="graph-drawing-cancel">取消計算</button>');
     const close=()=>drawingRunner.cancel('已取消圖面工作');dialog.addEventListener('close',close,{once:true});
-    try{return await drawingRunner.run({kind,project:kind==='atlas'?whole():window.WIUTopScene.withDrawingSnapshot(project),options},v=>{const el=$('[data-drawing-progress]',dialog);if(el)el.textContent=v.phase+(v.total?' · '+v.done+' / '+v.total:v.done?' · '+v.done+' 條':'')+' · '+Math.round((Date.now()-started)/1000)+' 秒；可隨時取消。';});}
+    try{return await drawingRunner.run({kind,project:kind==='atlas'?whole():window.WIUTopScene.withDrawingSnapshot(project,{forWorker:true}),options},v=>{const el=$('[data-drawing-progress]',dialog);if(el)el.textContent=v.phase+(v.total?' · '+v.done+' / '+v.total:v.done?' · '+v.done+' 條':'')+' · '+Math.round((Date.now()-started)/1000)+' 秒；可隨時取消。';});}
     catch(e){if(e.code!=='CANCELLED')failure=e.message;return null;}
     finally{drawingBusy=false;dialog.removeEventListener('close',close);dialog.close();if(failure)openDialog('圖面工作未完成','<p>'+esc(failure)+'</p><p>未套用任何結果，原圖與接線資料保留。可繼續編輯、儲存或匯出 RTL。</p>');}
   }
@@ -307,25 +307,29 @@
       download(filename()+(tab==='system'?'-system':'-architecture')+'.vbs',bytes,'application/octet-stream');
     }catch(error){toast('無法轉成 Visio, 請選擇 SVG. '+error.message);}
   }
-  async function drawingVSDX(svg,all=false){
+  async function drawingVSDX(svg,format){
+    const all=format.endsWith('All'),picture=format.startsWith('visioImage');
     const name=all?window.WIUArchitectureActions.filename(whole()):filename();
     try{
       const pages=all?window.WIUDrawingPages.hierarchy(whole(),{current:project.top,svg}):
         [{name:drawingTitle()||project.top,svg}];
-      const bytes=await window.WIUVisioVSDX.export(pages);
-      download(name+(all?'-hierarchy':tab==='system'?'-system':'-architecture')+'.vsdx',bytes,'application/vnd.ms-visio.drawing');
+      const writer=window.WIUVisioVSDX,bytes=picture?await writer.picture(pages):writer.export(pages);
+      download(name+(all?'-hierarchy':tab==='system'?'-system':'-architecture')+(picture?'-picture':'')+'.vsdx',bytes,'application/vnd.ms-visio.drawing');
     }catch(err){
       openDialog(wireText('無法匯出 Visio','Visio export failed'),'<p>'+esc(err.message)+'</p><p>'+wireText('請檢查圖面, 或從進階選單匯出 VBS.','Check the drawing or use VBS in Advanced.')+'</p>');
     }
   }
-  const groupUI=window.WIUGroupDiagramUI.create(shell,{drawingVBS,drawingVSDX,canQuick:()=>!project.readOnlyDiagram&&!hRoot&&!project.hierarchy,
+  let revision=0;
+  const editSession=window.WIUEditSession.create({version:()=>({project:project.workbook.projectId,scope:JSON.stringify(hPath),revision})});
+  const finishEdit=()=>editSession.canContinue(editSession.finish());
+  const groupUI=window.WIUGroupDiagramUI.create(shell,{session:editSession,quickLink,drawingVBS,drawingVSDX,canQuick:()=>!project.readOnlyDiagram&&!hRoot&&!project.hierarchy,
     activeEditor:()=>currentView==='assembly'&&tab==='groupGraph'&&!shell.hidden,
     getProject:()=>project,getIndex:()=>netReview(),filename,download,toast,stash,navigate:followMember,
-    navigation:()=>topViewTabs('groupGraph'),
+    navigation:()=>topViewTabs('groupGraph'),showArchitecture:()=>actions['group-view'](),
     blocked:issues=>openDialog('圖面尚未完整 · 暫停出圖','<p>重疊請用自動排列. 若有無法核對的接腳, 請在接線表修正宣告或運算式. 目前有 '+issues.length+' 處待處理.</p><ul class="export-issues">'+issues.map(t=>'<li>'+esc(t)+'</li>').join('')+'</ul><p>專案仍可儲存. 接線檢查與 RTL 匯出獨立判定.</p>'),
     canEnter:id=>!!H.body(whole(),H.definition(project,project.instances.find(i=>i.id===id))?.id),
     scope:()=>hPath.length?H.resolve(whole(),hPath).names.join(' / '):'',
-    enter:id=>hMove(hPath.concat(id),tab==='system'?'system':'groupGraph'),
+    enter:id=>hMove(hPath.concat(id),tab==='system'?'system':'groupGraph'),parent:()=>hPath.length&&hMove(hPath.slice(0,-1),'groupGraph'),
     geometryKey:()=>project.readOnlyDiagram?'partial:'+project.workbook.projectId+document.documentElement.lang:window.WIUTopScene.sceneKey(project)+JSON.stringify([project.workbook.sketchLinks,project.workbook.displayNames,project.workbook.wireStyles,project.workbook.frames,document.documentElement.lang]),
     openInside:hEnter,inspector:diagramInspector,change:changeArchitecture,canUndo:()=>historyCan(past),
     renameWire:(name,value)=>{const net=project.nets.find(n=>n.name===name);if(!net||!C.validName(value))throw Error('請輸入有效線名.');if(value!==name)commit(()=>{A.renameNet(project,net.id,value);project.orgEdited=true;},'已改為 '+value+'. 點線可查看接腳',{scope:'top',label:'改線名 '+name});},
@@ -355,14 +359,9 @@
       commit(()=>{A.renameNet(project,net.id,value);project.orgEdited=true;},'已更新線名',{scope:'top',label:'修改線名 '+name+' → '+value});groupUI.renamed(name,value);
     }
   });
-  function groupViewState(){return groupUI.getHidden();}
-  function renderGroupPanel(){return groupUI.render(false);}
-  function selectGroups(all){groupUI.selectAll(all);}
-  function exportGroupPicture(format){return groupUI.exportPicture(format);}
-
   const systems=window.WIUSystemWorkspace.create({
     flow:groupUI,
-    architecture:id=>{activeModule='top';groupUI.locateInstance(id);go('groupGraph');},
+    architecture:groupUI.locateInstance,
     editableHierarchy:()=>whole().hierarchy?{project:whole(),path:hPath}:null,
     get:()=>project,openDialog,dialog,toast,download,stash,
     change:(label,fn)=>commit(()=>fn(project),'已套用 · '+label,{scope:'top',label,presentationOnly:true}),
@@ -381,7 +380,7 @@
     openSheet:id=>openSheet(id),
     diagram:()=>go('graph')
   });
-  function workspace(){return {...hWorkspace(),...(tab==='connections'&&connectionView==='multi'?{portTable:window.WIUPortTableUI.snapshot()}:{}),system:systems.snapshot(),tablePosition:tab==='connections'&&tableProjection?.node?.isConnected?{key:tableProjection.key,top:tableProjection.node.scrollTop,x:tableProjection.node.scrollLeft}:null,connectionScope:tab==='connections'?connectionScope:null,pairWiring:pairUI.snapshot(),groupCameraVersion:158,groupLayer:groupUI.getLayer(),groupCamera:groupUI.getCamera(),hiddenGroups:groupViewState(),railDisclosures:{...railDisclosures},railScroll,railQuery,railUsage,graphArtwork,graphFocus,focusRail,graphPan:{...graphPan},graphZoom:graphReadablePending?null:graphZoom,lastDesignTab,lastDesignView,lastDesignModule,railOpen,activeModule,view:currentView,tab,priorWorkTab,connectionView,focusedPin,instanceFilter,filter,onlyUnbound,rtlOpen,selected:[...selected],scroll:$('.a-panel',shell)?.scrollTop||0,diagramUi:window.WIUBridge?.uiSnapshot()||null};}
+  function workspace(){return {...hWorkspace(),...(tab==='connections'&&connectionView==='multi'?{portTable:window.WIUPortTableUI.snapshot()}:{}),system:systems.snapshot(),tablePosition:tab==='connections'&&tableProjection?.node?.isConnected?{key:tableProjection.key,top:tableProjection.node.scrollTop,x:tableProjection.node.scrollLeft}:null,connectionScope:tab==='connections'?connectionScope:null,pairWiring:pairUI.snapshot(),groupCameraVersion:158,groupLayer:groupUI.getLayer(),groupCamera:groupUI.getCamera(),hiddenGroups:groupUI.getHidden(),railDisclosures:{...railDisclosures},railScroll,railQuery,railUsage,graphArtwork,graphFocus,focusRail,graphPan:{...graphPan},graphZoom:graphReadablePending?null:graphZoom,lastDesignTab,lastDesignView,lastDesignModule,railOpen,activeModule,view:currentView,tab,priorWorkTab,connectionView,focusedPin,instanceFilter,filter,onlyUnbound,rtlOpen,selected:[...selected],scroll:$('.a-panel',shell)?.scrollTop||0,diagramUi:window.WIUBridge?.uiSnapshot()||null};}
   function restoreWorkspace(ws={}){
     if(project.readOnlyDiagram)ws={...ws,tab:'groupGraph',view:'assembly',activeModule:'top',hPath:[],rtlOpen:false};
     tableProjection?.edited.clear();
@@ -416,7 +415,7 @@
     const key=details.dataset.moduleInstances?'module:'+details.dataset.moduleInstances:details.dataset.railDisclosure;
     if(!key)return;e.preventDefault();railDisclosures[key]=!details.open;details.open=railDisclosures[key];stash();
   });
-  const drawingActions=window.WIUArchitectureActions;
+  const drawingActions=window.WIUArchitectureActions,connection=window.WIUCommands.connection;
   const drawingTitle=()=>drawingActions.drawingTitle?.(project)??project.top;
   function applyTitle(value){
     const name=String(value).trim();
@@ -481,7 +480,14 @@
   document.addEventListener('pointercancel',()=>{namePointer=false;if(nameRefreshPending)setTimeout(finishNameRender,0);});
   switchbar.addEventListener('focusout',e=>{if(e.target.id!=='r124-name')return;applyHeaderName(e.target);if(!namePointer&&nameRefreshPending)setTimeout(finishNameRender,0);});
   window.addEventListener('keydown',e=>{if(e.target.closest?.('.wiu-deck'))return;
-    const el=e.target;if(el.id!=='r124-name'||e.isComposing||e.keyCode===229)return;
+    if(editSession.key(e)||groupUI.editKey?.(e))return;
+    const el=e.target;if(e.isComposing||e.keyCode===229)return;
+    if(el?.dataset?.net||el?.dataset?.assign||el?.id==='a-top-name'){
+      if(e.key==='Escape'){e.preventDefault();e.stopPropagation();el.value=el.defaultValue;clearPendingField(el);window.WIUTextEditing?.reset(el);el.blur();inlineTop();}
+      else if(e.key==='Enter'){e.preventDefault();e.stopPropagation();el.blur();}
+      return;
+    }
+    if(el.id!=='r124-name')return;
     if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();el.value=el.defaultValue;clearPendingField(el);nameFeedback(el);el.blur();}
     else if(e.key==='Enter'){e.preventDefault();e.stopImmediatePropagation();if(applyHeaderName(el)){el.blur();finishNameRender();}}
     else if(e.key==='Tab'&&!applyHeaderName(el)){e.preventDefault();e.stopImmediatePropagation();}
@@ -613,53 +619,30 @@
     const next=A.clone(graphClipboard.instance),base=next.name.replace(/_copy\d*$/,'')+'_copy',used=new Set(project.instances.map(i=>i.name).concat(project.nets.map(n=>n.name),(project.parameters||[]).map(p=>p.name)));let name=base,n=2;while(used.has(name))name=base+n++;next.id=uid();next.name=name;next.nameBinding={mode:'custom',lastGenerated:name};
     commit(()=>{project.instances.push(next);if(graphClipboard.projectId===project.workbook.projectId)for(const c of graphClipboard.inputs)project.connections.push({...c,id:uid(),instance:next.id});const pos=project.workbook.graphPositions?.[graphClipboard.instance.id];if(pos)project.workbook.graphPositions[next.id]={x:pos.x+48,y:pos.y+48};project.orgEdited=true;},'已貼上 '+name+'；輸出保持未接，可直接接線。');selectGraphInstance(next.id);
   }
-  // Edit the visual title only. Physical names are still available via
-  // the existing F2 settings command, and hierarchy is an explicit action.
-  const editorText173=(zh,en)=>document.documentElement.lang==='en'?en:zh;
-  // Capture Escape before the graph-level deselect handler can focus
-  // another control and turn a cancellation into a blur commit.
-  window.addEventListener('keydown',event=>{
-    if(event.target?.id==='wiu-graph-title-editor'&&!event.isComposing&&event.keyCode!==229&&event.key==='Escape'){
-      event.preventDefault();event.stopImmediatePropagation();
-      event.target.cancelTitleEdit?.();
-    }
-  },true);
-  function editGraphTitle(handle){
-    if(!graphActive()||project.readOnlyDiagram||!handle?.isConnected)return;
-    const id=handle.dataset.graphDrag, instance=project.instances.find(b=>b.id===id);
-    if(!instance||document.getElementById('wiu-graph-title-editor'))return;
-    const owner=project.workbook.projectId,aliases=project.workbook.displayNames?.blocks;
-    const original=aliases?.[id]??instance.module;
+  const editorText=(zh,en)=>document.documentElement.lang==='en'?en:zh;
+  function editGraphTitle(t){
+    if(!graphActive()||project.readOnlyDiagram||!editSession.current(t)||t.field!=='label')return;
+    const handle=$$('[data-graph-drag]',shell).find(b=>b.dataset.graphDrag===t.id);
+    const instance=project.instances.find(b=>b.id===t.id);
+    if(!handle||!instance||editSession.active)return;
+    const original=project.workbook.displayNames?.blocks?.[t.id]??instance.module;
     const r=handle.getBoundingClientRect(),field=document.createElement('input');
     field.id='wiu-graph-title-editor';field.value=original;field.spellcheck=false;
-    field.setAttribute('aria-label',editorText173('方塊圖上名稱','Block display name'));
+    field.setAttribute('aria-label',editorText('方塊圖上名稱','Block display name'));
     const width=Math.min(innerWidth-16,Math.max(156,r.width-18));
     Object.assign(field.style,{position:'fixed',zIndex:1200,left:Math.max(8,Math.min(r.left+9,innerWidth-width-8))+'px',
       top:Math.max(4,Math.min(r.top+2,innerHeight-36))+'px',width:width+'px',height:'30px',boxSizing:'border-box',
       border:'2px solid #00786e',borderRadius:'3px',background:'#fff',color:'#143447',padding:'0 6px',font:'600 14px Consolas, Microsoft JhengHei, monospace'});
-    let done=false;
-    const finish=cancel=>{
-      if(done)return;done=true;
-      const name=field.value.trim();field.remove();
-      if(cancel||name===original||!graphActive()||owner!==project.workbook.projectId||
-         !project.instances.some(b=>b.id===id))return;
-      if(!name){toast(editorText173('名稱空白, 已保留原名','Empty name. Original title kept.'));return;}
-      safe(()=>commit(()=>{
-        const all=project.workbook.displayNames||={};
-        (all.blocks||={})[id]=name;
-      },editorText173('已修改圖上名稱, RTL 名稱不變','Display name changed. RTL name unchanged.'),
-        {scope:'top',label:editorText173('修改圖上名稱','Rename block on drawing'),presentationOnly:true}));
-    };
-    field.cancelTitleEdit=()=>{finish(true);if(handle.isConnected)handle.focus({preventScroll:true});};
-    field.addEventListener('keydown',e=>{
-      if(e.isComposing||e.keyCode===229)return;
-      if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();e.stopPropagation();finish(false);saveProject();return;}
-      if(!['Enter','Escape','Tab'].includes(e.key))return;
-      e.preventDefault();e.stopPropagation();finish(e.key==='Escape');
-      if(handle.isConnected)handle.focus({preventScroll:true});
+    document.body.appendChild(field);
+    editSession.begin({el:field,target:t,select:true,errorView:msg=>{if(msg)toast(msg);},
+      submit(name,target){
+        const {project:next}=drawingActions.label(project,target.id,name,{aliasOnly:!!(project.hierarchy||hRoot)});
+        const visual=next.instances.find(i=>i.id===target.id)?.module===instance.module;
+        commit(()=>{project=next;},editorText('已修改圖上名稱','Display name changed'),
+          {scope:'top',label:editorText('修改圖上名稱','Rename block on drawing'),presentationOnly:visual,command:drawingActions.label});
+      },
+      close(reason){field.remove();if(reason!=='leave'&&handle.isConnected)handle.focus({preventScroll:true});}
     });
-    field.addEventListener('blur',()=>finish(false));
-    document.body.appendChild(field);field.focus({preventScroll:true});field.select();
   }
   function graphCommand(command){if(command==='inside'&&graphObject?.kind==='instance'&&graphActive())return hEnter(graphObject.id);if(command==='copy')return copyGraphSelection();if(command==='paste')return pasteGraphSelection();if(command==='duplicate'){if(copyGraphInstance())pasteGraphInstance();return;}if(command==='cut'){const id=graphObject?.kind==='instance'&&graphObject.id,owner=project.workbook.projectId;if(id)return copyGraphSelection().then(done=>{if(done&&graphActive()&&project.workbook.projectId===owner)actions['instance-delete']({dataset:{id}});});return;}if(command==='delete'){if(graphObject?.kind==='instance')actions['instance-delete']({dataset:{id:graphObject.id}});else if(graphNetFocus.size===1){const n=project.nets.find(n=>n.name===[...graphNetFocus][0]);if(n)actions['net-delete']({dataset:{id:n.id}});}return;}if(command==='edit'&&graphObject?.kind==='instance')instanceForm(graphObject.id);}
   window.WIUGraphFind={open:openGraphFind,close:closeGraphFind,isOpen:graphFindVisible,next:nextGraphFind,refresh:refreshGraphFind};
@@ -668,7 +651,7 @@
   function closeObjectMenu(){if(objectMenu)objectMenu.hidden=true;}
   shell.addEventListener('contextmenu',e=>{if(!graphActive())return;const block=e.target.closest('.wb-block'),handle=e.target.closest('[data-graph-drag]')||block?.querySelector('[data-graph-drag]');if(!handle)return;e.preventDefault();selectGraphInstance(handle.dataset.graphDrag);
     if(!objectMenu){objectMenu=document.createElement('div');objectMenu.id='r111-object-menu';objectMenu.setAttribute('aria-label','所選方塊操作');document.body.append(objectMenu);objectMenu.addEventListener('click',e=>{const b=e.target.closest('[data-command]');if(b){closeObjectMenu();safe(()=>graphCommand(b.dataset.command));}});}
-    objectMenu.innerHTML=[['inside',editorText173('進入內部 / 建立子圖','Open / create subdiagram')],['edit','編輯 · F2'],['copy','複製 · Ctrl+C'],['cut','剪下 · Ctrl+X'],['paste','貼上 · Ctrl+V'],['duplicate','建立副本 · Ctrl+D'],['delete','刪除 · Delete']].map(([key,label])=>'<button type="button" data-command="'+key+'">'+label+'</button>').join('');objectMenu.hidden=false;objectMenu.style.left=Math.max(8,Math.min(e.clientX,window.innerWidth-210))+'px';objectMenu.style.top=Math.max(8,Math.min(e.clientY,window.innerHeight-240))+'px';objectMenu.querySelector('button').focus();
+    objectMenu.innerHTML=[['inside',editorText('進入內部 / 建立子圖','Open / create subdiagram')],['edit','編輯 · F2'],['copy','複製 · Ctrl+C'],['cut','剪下 · Ctrl+X'],['paste','貼上 · Ctrl+V'],['duplicate','建立副本 · Ctrl+D'],['delete','刪除 · Delete']].map(([key,label])=>'<button type="button" data-command="'+key+'">'+label+'</button>').join('');objectMenu.hidden=false;objectMenu.style.left=Math.max(8,Math.min(e.clientX,window.innerWidth-210))+'px';objectMenu.style.top=Math.max(8,Math.min(e.clientY,window.innerHeight-240))+'px';objectMenu.querySelector('button').focus();
   });
   window.addEventListener('pointerdown',e=>{if(!e.target.closest?.('#r111-object-menu'))closeObjectMenu();},true);
   window.addEventListener('keydown',e=>{if(e.target.closest?.('.wiu-deck'))return;if(e.key==='Escape')closeObjectMenu();},true);
@@ -751,15 +734,19 @@
     if(graphStart){finishGraphConnection();refreshGraphConnection();}else applyGraphNetFocus();
   }
   function locateGraphInstance(id){
-    if(!project.instances.some(i=>i.id===id))return;
-    go('graph');selectGraphInstance(id);
-    const b=window.WIUTopScene.create(project).placed.find(x=>x.instance.id===id),sc=$('.wb-canvas-scroll',shell);
-    if(b&&sc){
+    if(!finishEdit()||!project.instances.some(i=>i.id===id))return;
+    const source=project;go('graph');
+    // Use the queued pin canvas's preview or cache, never route just to locate a block.
+    window.WIUInteractionR128.paint('pin-location',()=>{
+      if(project!==source||!graphActive())return;
+      const b=window.WIUTopScene.peek(project)?.placed.find(x=>x.instance.id===id),sc=$('.wb-canvas-scroll',shell);
+      if(!b||!sc)return;
+      selectGraphInstance(id);
       previousGraphView={zoom:graphZoom,pan:{...graphPan}};
       graphZoom=Math.max(Math.min(1,(sc.clientWidth-64)/b.width),graphZoom||1);sc.scrollLeft=0;sc.scrollTop=0;
       graphViewportAuto=false;graphPan={x:sc.clientWidth/2-(b.x+b.width/2)*graphZoom,y:Math.min(80,sc.clientHeight/4)-b.y*graphZoom};applyGraphZoom();
       $$('[data-graph-drag]',shell).find(h=>h.dataset.graphDrag===id)?.focus({preventScroll:true});
-    }
+    });
   }
   function showGroupPorts(){
     const scene=window.WIUTopScene.create(project),sections=[];
@@ -771,11 +758,12 @@
     if(sections.length)openDialog('選取分組的接腳',sections.join(''));
   }
   function removeGraphInstance(id){
-    W.removeInstanceWithLayout(project,id);
+    if(project.hierarchy||hRoot){W.removeInstanceWithLayout(project,id);project.orgEdited=true;}
+    else project=drawingActions.remove(project,{blocks:[id],keepDefinitions:true}).project;
     const owns=key=>String(key||'').startsWith(id+'::');
     if(graphObject?.id===id||graphObject?.id.startsWith(id+'::'))graphObject=null;
     if(owns(graphStart))finishGraphConnection();
-    selected.clear();instanceFilter='';project.orgEdited=true;
+    selected.clear();instanceFilter='';
   }
   function followSelectedNet(destination){
     if(tab!=='graph'||!navigationNet())return false;
@@ -814,7 +802,7 @@
     }
     if(tab==='connections'){
       if(connectionView==='cards'&&mode==='table'){connectionView='table';if(!graphTableOrigin?.pinKey)instanceFilter='';render();return;}
-      if(connectionView==='multi'&&mode==='table'&&$('.pt-grid',shell)?.finishPortEdit?.()!==false&&!hPending){connectionView='table';render();}
+      if(connectionView==='multi'&&mode==='table'&&finishEdit()&&!hPending){connectionView='table';render();}
       return;
     }
     if(mode==='table'&&!data.pin&&!data.id&&followSelectedNet('table'))return;
@@ -1125,12 +1113,6 @@
     const edit=e.target.closest('[data-branch-edit]');if(edit){e.preventDefault();e.stopImmediatePropagation();editBranch(edit.dataset.branchEdit,edit);return;}
     const hit=e.target.closest('[data-wire-hit]');if(hit){branchAt(hit,e);e.preventDefault();e.stopImmediatePropagation();selectGraphNet(hit.dataset.wireHit,e.ctrlKey||e.metaKey);return;}
     if((graphObject||graphNetFocus.size||graphGroupFocus.size||graphPinSelection.size)&&e.target.closest('.wb-canvas')&&!e.target.closest('button,input,[data-graph-drag],[data-top-drag]'))clearGraphNetFocus();
-  },true);
-  shell.addEventListener('dblclick',e=>{
-    const title=e.target.closest?.('[data-graph-drag]');
-    // Pins and wire labels keep their own double-click behavior.
-    if(!title||!graphActive()||graphSuppressClick||e.button!==0||e.ctrlKey||e.shiftKey||e.altKey||e.metaKey)return;
-    e.preventDefault();e.stopImmediatePropagation();safe(()=>editGraphTitle(title));
   },true);
   shell.addEventListener('dblclick',e=>{const hit=e.target.closest?.('[data-wire-hit]');if(hit){e.preventDefault();e.stopImmediatePropagation();branchAt(hit,e);selectGraphNet(hit.dataset.wireHit);editBranch('label');return;}
     const label=e.target.closest?.('[data-wire-name]');
@@ -1494,6 +1476,7 @@ function practiceImport(){
     }
   },true);
   function presentDrawing(){
+    if(!finishEdit())return;
     const presentation=window.WIUPresentation;
     if(presentation?.isOpen()){presentation.fit();return true;}
     const nativeDialog=['quickHelp','rtlImportBackdrop','r74-find'].some(id=>{const panel=document.getElementById(id);return panel&&!panel.hidden;});
@@ -1586,7 +1569,7 @@ function practiceImport(){
       if(e.target!==document.body&&!e.target.closest?.('[data-group-picture]'))return;
       if(e.repeat||e.isComposing||e.key===' '||!(e.key.length===1||['Delete','Backspace','F2'].includes(e.key)))return;
     }
-    toast(editorText173('唯讀圖不能改名或接線. 請補齊 RTL 後重新匯入.','Read-only drawing. Import complete RTL to rename or reconnect.'));
+    toast(editorText('唯讀圖不能改名或接線. 請補齊 RTL 後重新匯入.','Read-only drawing. Import complete RTL to rename or reconnect.'));
   }
   shell.addEventListener('dblclick',readOnlyAttempt,true);
   window.addEventListener('keydown',readOnlyAttempt,true);
@@ -1707,25 +1690,30 @@ function practiceImport(){
     try{
       fn();
       if(!historyOptions?.newDocument&&previous.readOnlyDiagram&&previous.workbook.projectId===project.workbook?.projectId&&!historyOptions?.presentationOnly)throw Error('唯讀圖只允許修改排版.');
-      project=W.normalize(project,previous);
-      if(!historyOptions?.presentationOnly&&project.workbook?.sketchLinks?.length)window.WIUArchitectureActions.reconcile(project);
-      if(!historyOptions?.newDocument&&!historyOptions?.presentationOnly&&!project.readOnlyDiagram&&!hRoot&&!project.hierarchy){
-        window.WIUArchitectureFlow.refreshFixed(project,previous,{
-          anchor:historyOptions?.anchor||groupUI.placementAnchor?.(),layer:groupUI.currentLayer?.()||window.WIUArchitectureFlow.defaultLayer(project)
-        });
+      // The checked command returns the final workbook. Do not derive a
+      // second layout or an unrelated electrical change after validation.
+      if(![drawingActions.label,drawingActions.updateSketch,drawingActions.useRTLWidth,drawingActions.remove,connection].includes(historyOptions?.command)){
+        project=W.normalize(project,previous);
+        if(!historyOptions?.presentationOnly&&project.workbook?.sketchLinks?.length)window.WIUArchitectureActions.reconcile(project);
+        if(!historyOptions?.newDocument&&!historyOptions?.presentationOnly&&!project.readOnlyDiagram&&!hRoot&&!project.hierarchy){
+          window.WIUArchitectureFlow.refreshFixed(project,previous,{
+            anchor:historyOptions?.anchor||groupUI.placementAnchor?.(),layer:groupUI.currentLayer?.()||window.WIUArchitectureFlow.defaultLayer(project)
+          });
+        }
+        if(!hRoot&&project.hierarchy){
+          if(project.workbook.projectId===previous.workbook?.projectId)H.sync(project,previous);else H.assertTree(project);
+        }
+        if(!historyOptions?.presentationOnly&&!graphNeedsPrepare)window.WIUTopScene.deferConnections(previous,project);
+        // Record graph capture in the same action as a source/port edit, so Undo
+        // restores routing metadata as well as the renamed RTL and connections.
+        // Editing a table must not run the hidden Top router. It can take minutes
+        // on a dense design. Preserve saved positions; route when the graph opens.
+        if(!historyOptions?.presentationOnly&&!graphNeedsPrepare&&window.WIUTopScene.peek(project)&&!window.WIUTopScene.peek(project).previewOnly)project.workbook.graphAutoR99=window.WIUTopScene.capture(project);
       }
-      if(!hRoot&&project.hierarchy){
-        if(project.workbook.projectId===previous.workbook?.projectId)H.sync(project,previous);else H.assertTree(project);
-      }
-      if(!historyOptions?.presentationOnly&&!graphNeedsPrepare)window.WIUTopScene.deferConnections(previous,project);
-      // Record graph capture in the same action as a source/port edit, so Undo
-      // restores routing metadata as well as the renamed RTL and connections.
-      // Editing a table must not run the hidden Top router. It can take minutes
-      // on a dense design. Preserve saved positions; route when the graph opens.
-      if(!historyOptions?.presentationOnly&&!graphNeedsPrepare&&window.WIUTopScene.peek(project)&&!window.WIUTopScene.peek(project).previewOnly)project.workbook.graphAutoR99=window.WIUTopScene.capture(project);
       if(hRoot&&before!==JSON.stringify(project))return hCommit(previous,project,msg,historyOptions);
     }catch(e){project=previous;throw e;}
     if(before!==JSON.stringify(project)){
+      revision++;
       remember(before,historyOptions||{});stash();
       if(L.isLearning(project)&&L.tasks(project).some(t=>t.id===lessonTask&&t.done))lessonTask='';
     }
@@ -1738,16 +1726,16 @@ function practiceImport(){
     }
     if(graphObject?.kind==='instance'&&!project.instances.some(i=>i.id===graphObject.id))graphObject=null;
   }
-  function undo(){saveState();if(pendingField){toast('目前正在輸入：Ctrl+Z 先復原文字；Enter 套用或 Esc 取消後再復原設計。');return;}const index=historyIndex(past);if(index<0)return;const prior=project,entry=past[index];let next;try{next=window.WIUHistory.apply(whole(),entry,true);}catch(e){toast(e.message);return;}past.splice(index,1);future.push(entry);if(entry.newDocument)snapshotBeforeSwitch();
+  function undo(){if(editSession.active?.kind==='pin'&&!finishEdit())return;saveState();if(pendingField){toast('目前正在輸入：Ctrl+Z 先復原文字；Enter 套用或 Esc 取消後再復原設計。');return;}const index=historyIndex(past);if(index<0)return;const prior=project,entry=past[index];let next;try{next=window.WIUHistory.apply(whole(),entry,true);}catch(e){toast(e.message);return;}past.splice(index,1);future.push(entry);if(entry.newDocument)snapshotBeforeSwitch();
     if(entry.drawingCamera!==undefined&&tab==='groupGraph')entry.redoCamera=groupUI.getCamera();
-    hApplyHistory(next);
+    hApplyHistory(next);revision++;
     if(entry.drawingCamera!==undefined&&tab==='groupGraph')groupUI.restoreEditCamera(entry.drawingCamera);
     if(entry.parentCamera&&tab==='graph'){
       graphZoom=entry.parentCamera.zoom;graphPan={...entry.parentCamera.pan};
       graphReadablePending=graphViewportAuto=false;
     }
     reconcileHistorySelection();reconcileHistoryView();stash();render();refreshSheet();showHistoryEffect(entry,prior);toast('已復原：'+entry.label+'。');}
-  function redo(){saveState();if(pendingField){toast('請先 Enter 套用或 Esc 取消目前輸入，再重做設計。');return;}const index=historyIndex(future);if(index<0)return;const prior=project,entry=future[index];let next;try{next=window.WIUHistory.apply(whole(),entry,false);}catch(e){toast(e.message);return;}future.splice(index,1);past.push(entry);if(entry.newDocument)snapshotBeforeSwitch();hApplyHistory(next);
+  function redo(){if(editSession.active?.kind==='pin'&&!finishEdit())return;saveState();if(pendingField){toast('請先 Enter 套用或 Esc 取消目前輸入，再重做設計。');return;}const index=historyIndex(future);if(index<0)return;const prior=project,entry=future[index];let next;try{next=window.WIUHistory.apply(whole(),entry,false);}catch(e){toast(e.message);return;}future.splice(index,1);past.push(entry);if(entry.newDocument)snapshotBeforeSwitch();hApplyHistory(next);revision++;
     if(entry.redoCamera!==undefined&&tab==='groupGraph')groupUI.restoreEditCamera(entry.redoCamera);
     reconcileHistorySelection();reconcileHistoryView();stash();render();refreshSheet();showHistoryEffect(entry,prior);toast('已重做：'+entry.label+'。');}
 
@@ -1824,7 +1812,7 @@ function practiceImport(){
     download(filename()+'-design.zip',B.zip(list),'application/zip');
     toast('已下載工作包：包含 FPGA／ASIC 雙分支 RTL、子模組、org 與英文 README；附設定好的 C-shell 執行腳本。');
   }
-  function constantForm(keys=selected,value="1'b0"){const rows=selectedRows(keys);if(rows.some(r=>r.port.direction==='output'))throw Error('輸出不能接常數，請接到線或刻意不接 NC。');openDialog('接到固定值','<p>依接腳用途選擇閒置值。例如 ready 可能接 1；位寬要與接腳一致。可輸入已定義的數值巨集，例如 <code>`IDLE_VAL<\/code>；無值旗標不能當常數。<\/p><label>常數<input id="a-constant" value="'+esc(value)+'" spellcheck="false"><\/label>','預覽接線',()=>{const expr=$('#a-constant',dialog).value.trim();C.parseExpression(C.expandDefines(expr,project));changePlan('預覽常數接線',rows.map(r=>({instance:r.instance,port:r.port.name,expr})));});}
+  function constantForm(keys=selected,value="1'b0",direct){const rows=selectedRows(keys);if(rows.some(r=>r.port.direction==='output'))throw Error('輸出不能接常數，請接到線或刻意不接 NC。');openDialog('接到固定值','<p>依接腳用途選擇閒置值。例如 ready 可能接 1；位寬要與接腳一致。可輸入已定義的數值巨集，例如 <code>`IDLE_VAL<\/code>；無值旗標不能當常數。<\/p><label>常數<input id="a-constant" value="'+esc(value)+'" spellcheck="false"><\/label>',direct?'套用':'預覽接線',()=>{const expr=$('#a-constant',dialog).value.trim();if(direct)return direct(expr);C.parseExpression(C.expandDefines(expr,project));changePlan('預覽常數接線',rows.map(r=>({instance:r.instance,port:r.port.name,expr})));});}
   function learningNext(button){
     const tasks=L.tasks(project),requested=button?.dataset?.id||lessonTask;
     const task=tasks.find(t=>t.id===requested)||tasks.find(t=>!t.done)||tasks[tasks.length-1];
@@ -1928,13 +1916,12 @@ function practiceImport(){
        if(before!==JSON.stringify(project))throw Error('專案已變動, 請重新開啟修改視窗.');
        const nc=$('#wiu-driver-nc',dialog)?.checked,value=nc?'':$('#wiu-driver-value',dialog).value.trim();
        if(!value&&!nc)throw Error('請輸入接線式'+(isAssign?'.':', 或勾選刻意空接.'));
-       const trial=A.clone(project);
+       const trial=isAssign?A.clone(project):connection.apply(project,[{instance:item.instance,port:item.port,expr:value}]).project;
        if(isAssign)trial.assigns.find(x=>x.id===item.id).target=value;
-       else A.applyConnections(trial,[{instance:item.instance,port:item.port,expr:value}]);
        trial.orgEdited=true;
        const check=C.validate(trial,{target:'all'}),bad=check.find(i=>i.severity==='error'&&(!original.has(key(i))||same(i)));
        if(bad)throw Error(window.WIUCheckDisplay.message(bad));
-       commit(()=>{project=trial;},'已修改 '+label+' · '+window.WIUCheckDisplay.counts(check).text,{scope:'top',label:'修改驅動端 '+label});
+       commit(()=>{project=trial;},'已修改 '+label+' · '+window.WIUCheckDisplay.counts(check).text,{command:isAssign?null:connection,scope:'top',label:'修改驅動端 '+label});
        dialog.close();
     });
     const nc=$('#wiu-driver-nc',dialog),field=$('#wiu-driver-value',dialog);
@@ -2030,6 +2017,7 @@ function practiceImport(){
   }
   const labels={system:'架構圖 · 系統與階層',pairGraph:'接線圖 · 雙端接線',groupGraph:'架構圖',graph:'Top 結構與接線',home:'首頁',start:'建立設計',setup:'建立設計',modules:'放入模組',lesson:'第一個 Top',bundle:'RTL 與外部工具工作包',connections:'接腳與連線',defines:'條件與位寬',ports:'Top 對外接腳',nets:'內部接線',assigns:'訊號運算',advanced:'進階 org',check:'檢查設計',export:'取得成果',sources:'來源檔案',help:'說明中心'};
   function go(next,tableMode){
+    if(!finishEdit())return;
     if(['bundle','export'].includes(next)&&project.workbook?.sketchLinks?.length){
       const rows=project.workbook.sketchLinks.map(s=>'<li>'+esc(s.label||s.name)+' · '+(s.width==null?(document.documentElement.lang==='en'?'Width not set':'位寬未填'):s.width+'b')+'</li>').join('');
       openDialog('草圖線尚未接好, 無法匯出 RTL','<p>下列線還缺實際接腳或接線. 在架構圖點線, 選「補上接腳」. 你仍可複製圖片或匯出 PNG、SVG.</p><ul>'+rows+'</ul>');
@@ -2059,7 +2047,7 @@ function practiceImport(){
     if(back&&tab==='graph'){const sc=$('.wb-canvas-scroll',shell);if(sc){sc.scrollLeft=back.scrollX;sc.scrollTop=back.scrollY;}}
   }
   function stepFooter(){return '';}
-  function render(){return window.WIUInteractionR128.paint('assembly',renderNow);}
+  function render(){return window.WIUInteractionR128.paint('assembly',()=>{renderNow();editSession.restore();});}
   function renderNow(){saveState();const drafts=[...fieldDrafts.values()].map(d=>({...d,value:d.element.value,invalid:d.element.getAttribute('aria-invalid'),readonly:d.element.readOnly}));renderMain();lesson169?.update();for(const d of drafts){if(d.element.isConnected)continue;const next=$$('input,textarea,select').find(el=>window.WIUInteractionR128.key(el)===d.domKey);if(next){next.value=d.value;next.readOnly=d.readonly;if(d.invalid)next.setAttribute('aria-invalid',d.invalid);const saved=fieldDrafts.get(d.key);if(saved)saved.element=next;}} if(graphFindVisible())refreshGraphFind();else closeGraphFind();refreshIssueQueue();refreshSaveStatus();}
   function renderMain(){
     if(project.readOnlyDiagram){currentView='assembly';tab='groupGraph';activeModule='top';rtlOpen=false;}
@@ -2117,7 +2105,7 @@ function practiceImport(){
   function renderPanel(rows,all){
     if(tab==='system')return topViewTabs('system')+'<div class="wiu-system"></div>';
     if(tab==='pairGraph')return pairUI.render();
-    if(tab==='groupGraph')return renderGroupPanel();
+    if(tab==='groupGraph')return groupUI.render(false);
     if(tab==='graph'){
       const scene=backgroundScene();
       return V.graph(project,graphStart,{scene,multi:hasRepeatedModules(),routingStatus:backgroundStatus(scene),viewport:graphWindow(scene),artwork:graphArtwork,focus:graphFocus,groups:graphGroupPanel,connectMode:graphConnectMode});
@@ -2249,16 +2237,15 @@ function practiceImport(){
   function mountPorts(){
     const host=$('.pt-sheet',shell);
     if(!host)return;
-    window.WIUPortTableUI.mount(host,{project,preferred:instanceFilter,toast,openDialog,dialog,esc,
-      commit:changes=>commit(()=>{
-        A.applyConnections(project,changes);project.orgEdited=true;
-      },changes.length>1?'已更新 '+changes.length+' 格，可一次復原。':'',{scope:'top',label:'並排接線 '+changes.length+' 格'})
+    window.WIUPortTableUI.mount(host,{project,preferred:instanceFilter,toast,openDialog,dialog,esc,shell,
+      session:editSession,save:saveProject,getProject:()=>project,parallel:pinEditors.parallel,
+      commit:changes=>applyPins(connection.apply(project,changes).project,'並排接線 '+changes.length+' 格',changes.length>1?'已更新 '+changes.length+' 格，可一次復原。':'')
     });
   }
   const sketchTable=window.WIUSketchTable170?.create({
-    shell,project:()=>project,commit:(next,label)=>{
+    shell,session:editSession,project:()=>project,commit:(next,label,command)=>{
       if((next.workbook.sketchLinks?.length||0)<(project.workbook.sketchLinks?.length||0))groupUI.showAll();
-      commit(()=>{project=next;graphNeedsPrepare=true;},label,{label,scope:'top'});
+      commit(()=>{project=next;if(!command)graphNeedsPrepare=true;},label,{label,scope:'top',command,presentationOnly:!!command,deferRender:!!command});
     },
     render,undo,redo,toast,nav:()=>topViewTabs('table')
   });
@@ -2367,7 +2354,11 @@ function practiceImport(){
         from=lo;to=hi;
         // A focused or uncommitted input is never recycled, even on scrollbar jumps.
         const keep=new Set();for(let i=from;i<to;i++)keep.add(i);
-        for(const [i,tr] of nodes)if(tr===pin||tr.querySelector('[data-r118-editing=true]'))keep.add(i);
+        if(editSession.active?.field==='expression'){
+          const index=m.shown.findIndex(r=>r.key===editSession.active.id);
+          if(index>=0)keep.add(index);
+        }
+        for(const [i,tr] of nodes)if(tr===pin||tr.contains(editSession.field))keep.add(i);
         for(const [i,tr] of nodes)if(!keep.has(i)){tr.remove();nodes.delete(i);}
         for(const spacer of body.querySelectorAll('.wiu-pad'))spacer.remove();
         const order=Array.from(keep).sort((a,b)=>a-b);
@@ -2416,7 +2407,7 @@ function practiceImport(){
     const fresh=$('.r146-context',partial);if(!fresh){render();return;}
     let tail=old;while(tail){const next=tail.nextElementSibling;tail.remove();tail=next;}
     while(partial.firstElementChild!==fresh)partial.firstElementChild.remove();
-    host.append(...partial.children);mountWindow();
+    host.append(...partial.children);mountWindow();editSession.restore();
   }
   // Connect a native datalist only to the editor being used. Thousands of
   // list observers on a single option collection stall Chromium on each repaint.
@@ -2811,14 +2802,14 @@ function arrImportChanges(changes){return changes?.length?'<ul>'+changes.map(c=>
     };$$('[data-param-name]',dialog).forEach(input=>input.addEventListener('input',preview));preview();
   }
   function selectedRows(keys=selected){return A.pinRows(project).filter(r=>keys.has(r.key));}
-  function changePlan(title,changes,newNets=[]){if(!changes.length){toast('没有符合條件的接腳。');return;}const before=JSON.stringify(project),trial=A.clone(project);trial.nets.push(...newNets);A.applyConnections(trial,changes);const review=C.validate(trial).filter(i=>i.severity==='error');openDialog(title,'<p>將更新 '+changes.length+' 個接腳'+(newNets.length?'，新增 '+newNets.length+' 個宣告':'')+'。'+(changes.some(c=>project.connections.some(x=>x.instance===c.instance&&x.port===c.port))?'其中包含已有設定的接腳，套用會取代原設定。':'')+'<\/p><div class="a-tablebox"><table class="a-table"><thead><tr><th>接腳<\/th><th>新設定<\/th><\/tr><\/thead><tbody>'+changes.map(c=>'<tr><td>'+esc(project.instances.find(i=>i.id===c.instance)?.name+'.'+c.port)+'<\/td><td class="a-mono">'+esc(c.expr===null?'未設定':c.expr===''?'刻意不接 NC':c.expr)+'<\/td><\/tr>').join('')+'<\/tbody><\/table><\/div>'+(newNets.length?'<p>新增宣告：'+newNets.map(n=>'<code>'+esc(n.direction+' '+n.range+' '+n.name)+'<\/code>').join('、')+'<\/p>':'')+(L.isLearning(project)&&tab==='lesson'?'<div class="a-note">這一步完成後，還有 '+A.pinRows(trial).filter(r=>r.expr==null).length+' 個接腳待設定。下一步會繼續帶你完成。<\/div>':review.length?'<div class="a-note a-warn">套用後仍有 '+review.length+' 項需修正。可先保存未完成接線，正式匯出前須修正。<\/div>':''),'套用這些變更',()=>{if(JSON.stringify(project)!==before)throw Error('專案已變更，請重新預覽。');commit(()=>{project.nets.push(...newNets);A.applyConnections(project,changes);project.orgEdited=true;selected.clear();});dialog.close();});}
+  function changePlan(title,changes,newNets=[]){if(!changes.length){toast('没有符合條件的接腳。');return;}const before=JSON.stringify(project),trial=connection.apply(project,changes.map(({instance,port,expr,portId})=>({instance,port,expr,portId})),{nets:newNets}).project;const review=C.validate(trial).filter(i=>i.severity==='error');openDialog(title,'<p>將更新 '+changes.length+' 個接腳'+(newNets.length?'，新增 '+newNets.length+' 個宣告':'')+'。'+(changes.some(c=>project.connections.some(x=>x.instance===c.instance&&x.port===c.port))?'其中包含已有設定的接腳，套用會取代原設定。':'')+'<\/p><div class="a-tablebox"><table class="a-table"><thead><tr><th>接腳<\/th><th>新設定<\/th><\/tr><\/thead><tbody>'+changes.map(c=>'<tr><td>'+esc(project.instances.find(i=>i.id===c.instance)?.name+'.'+c.port)+'<\/td><td class="a-mono">'+esc(c.expr===null?'未設定':c.expr===''?'刻意不接 NC':c.expr)+'<\/td><\/tr>').join('')+'<\/tbody><\/table><\/div>'+(newNets.length?'<p>新增宣告：'+newNets.map(n=>'<code>'+esc(n.direction+' '+n.range+' '+n.name)+'<\/code>').join('、')+'<\/p>':'')+(L.isLearning(project)&&tab==='lesson'?'<div class="a-note">這一步完成後，還有 '+A.pinRows(trial).filter(r=>r.expr==null).length+' 個接腳待設定。下一步會繼續帶你完成。<\/div>':review.length?'<div class="a-note a-warn">套用後仍有 '+review.length+' 項需修正。可先保存未完成接線，正式匯出前須修正。<\/div>':''),'套用這些變更',()=>{if(JSON.stringify(project)!==before)throw Error('專案已變更，請重新預覽。');selected.clear();applyPins(trial,title);dialog.close();});}
   function newNetForm(kind='wire',keys,preset={}){const rows=keys?selectedRows(keys):[],first=rows[0],guided=tab==='lesson'&&L.isLearning(project)&&!!preset.name;let range='';try{if(first)range=effectiveRange(first);}catch{}openDialog(rows.length?'接到線／建立命名接線':'新增 '+(kind==='wire'?'內部線':'Top port'),(rows.length?'<p>連接：'+rows.map(r=>'<code>'+esc(r.instanceName+'.'+r.port.name)+'<\/code>').join(' ↔ ')+'<\/p>':'')+(guided?'<p class="a-note">這個練習使用固定線名與位寬，方便對照右側圖。完成後可切換「自由編輯」修改自己的設計。<\/p>':'')+'<div class="a-grid2"><label>接線名稱<input id="a-net-name" '+(guided?'readonly':'')+' value="'+esc(preset.name??first?.port.name??'')+'" list="a-dialog-nets" placeholder="例如 txd_lane" spellcheck="false"><\/label><label>方向<select id="a-net-direction" '+(guided?'disabled':'')+'>'+['wire','input','output','inout'].map(d=>'<option value="'+d+'" '+(d===kind?'selected':'')+'>'+({wire:'wire · 只在 Top 內部',input:'input · 從 Top 外部輸入',output:'output · 送到 Top 外部',inout:'inout · 雙向介面'}[d])+'<\/option>').join('')+'<\/select><\/label><\/div><label>範圍<input id="a-net-range" '+(guided?'readonly':'')+' value="'+esc(preset.range??range)+'" placeholder="純量留空；[127:0] 或 [`DATA_W-1:0]"><\/label><label>備註<input id="a-net-comment"><\/label><datalist id="a-dialog-nets">'+project.nets.map(n=>'<option value="'+esc(n.name)+'">'+esc(n.range)+'<\/option>').join('')+'<\/datalist><div class="a-note">'+(rows.length?'已選 '+rows.length+' 個接腳。若使用既有線，沿用它的宣告；若需要切片，建立後可在連線欄輸入線[63:0]。':'中間線用 wire；只有 input／output／inout 會出現在 Top 介面。')+'<\/div>',rows.length?'預覽接線':'建立宣告',()=>{const name=$('#a-net-name',dialog).value.trim(),r=$('#a-net-range',dialog).value.trim(),d=$('#a-net-direction',dialog).value,comment=$('#a-net-comment',dialog).value;if(guided&&(name!==preset.name||r!==preset.range||d!==kind))throw Error('練習請使用圖上的 '+preset.name+' 與預設方向／位寬；自訂接線請切換自由編輯。');if(!C.validName(name))throw Error('請輸入有效的線名稱。');const exists=project.nets.find(n=>n.name===name);if(exists&&!rows.length)throw Error('這個名稱已存在。');if(exists&&(exists.direction!==d||String(exists.range||'').replace(/\s/g,'')!==r.replace(/\s/g,'')))throw Error('既有 '+name+' 的宣告為 '+exists.direction+' '+(exists.range||'1 bit')+'。請選擇相符方向／範圍，或換一個名稱；不會默默忽略你的設定。');if(!exists)C.parseRange(C.expandDefines(r,project),topContext());const ns=exists?[]:[{id:uid(),name,range:r,direction:d,signed:false,comment,group:''}];if(rows.length)changePlan('預覽命名接線',rows.map(x=>({instance:x.instance,port:x.port.name,expr:name})),ns);else{commit(()=>{project.nets.push(...ns);project.orgEdited=true;});dialog.close();if(tab==='groupGraph')toast('已新增 '+name+(r?' '+r:'')+'. 到接線表指定接腳');}});}
   function expose(){const rows=selectedRows();const changes=[],ns=[],names=new Set(project.nets.map(n=>n.name));for(const r of rows){let name=r.port.name;if(names.has(name))name=r.instanceName+'_'+r.port.name;let base=name,n=1;while(names.has(name))name=base+'_'+n++;names.add(name);ns.push({id:uid(),name,range:effectiveRange(r),direction:r.port.direction,signed:!!r.port.signed,comment:r.port.comment||'',group:r.instanceName});changes.push({instance:r.instance,port:r.port.name,expr:name});}changePlan('預覽提升為 Top ports',changes,ns);}
   function slicePlan(){const rows=selectedRows();if(!rows.length)return;let order=rows.map(r=>r.key);
     openDialog('批次分配 bus 切片','<div class="r119-grid3"><label>Bus 名稱<input id="a-slice-name" value="data_bus"></label><label>起始 bit<input id="a-slice-start" type="number" min="0" value="0"></label><label>分配方向<select id="r119-slice-direction"><option value="up">由低位往高位</option><option value="down">由高位往低位</option></select></label></div><p>可調整接腳順序。依有效位寬連續分配，下一步核對每筆切片與宣告範圍。</p><div id="r119-slice-order"></div>','預覽切片',()=>{const plan=R119.slices(project,order,{name:$('#a-slice-name',dialog).value.trim(),start:Number($('#a-slice-start',dialog).value),direction:$('#r119-slice-direction',dialog).value});changePlan('核對切片順序與範圍',plan.changes,plan.nets);});
     function draw(){const host=$('#r119-slice-order',dialog);host.innerHTML=order.map((key,n)=>{const row=rows.find(r=>r.key===key);return '<div class="r119-preview-order"><code>'+esc(row.instanceName+'.'+row.port.name)+'</code><span>'+esc(pinRange(row))+'</span><button type="button" data-r119-up="'+n+'" '+(!n?'disabled':'')+' aria-label="上移 '+esc(row.port.name)+'">↑</button><button type="button" data-r119-down="'+n+'" '+(n===order.length-1?'disabled':'')+' aria-label="下移 '+esc(row.port.name)+'">↓</button></div>';}).join('');host.querySelectorAll('button').forEach(b=>b.onclick=()=>{const n=Number(b.dataset.r119Up??b.dataset.r119Down),to=n+(b.dataset.r119Up!==undefined?-1:1);[order[n],order[to]]=[order[to],order[n]];draw();});}draw();
   }
-  function saveProject(){if(groupUI.finishLabel()===false)return false;if($('.pt-grid',shell)?.finishPortEdit?.()===false||hPending)return false;if(branchEditor&&!branchEditor.finish())return false;if(dialog.open){const message='尚未送出專案下載：請先套用或關閉目前視窗，再按 Ctrl+S。';const error=$('#a-dialog-error',dialog);if(error){error.textContent=message;error.hidden=false;}else toast(message);return false;}
+  function saveProject(){if(!finishEdit())return false;if(hPending)return false;if(branchEditor&&!branchEditor.finish())return false;if(dialog.open){const message='尚未送出專案下載：請先套用或關閉目前視窗，再按 Ctrl+S。';const error=$('#a-dialog-error',dialog);if(error){error.textContent=message;error.hidden=false;}else toast(message);return false;}
     const field=$('.r132-review-table input[data-connection]:focus',shell);
     const caret=field&&{key:field.dataset.connection,start:field.selectionStart,end:field.selectionEnd};
     document.activeElement?.blur();saveState();if(pendingField&&!pendingField.element.isConnected){tab=pendingField.tab;view(pendingField.currentView);render();}if(pendingField?.element?.id==='r124-name'){toast('名稱尚未套用；請修正紅色欄位，或 Esc 取消，再儲存專案。');pendingField.element.focus({preventScroll:true});return false;}if(pendingField?.element?.dataset.wireName){toast('線名尚未套用；請修正後按 Enter，或 Esc 取消，再儲存專案。');pendingField.element.focus({preventScroll:true});return false;}if(pendingField){toast('尚未儲存：請先修正紅色欄位，或按 Esc 取消。');pendingField.element?.focus({preventScroll:true});return false;}if(window.WIUBridge?.prepareSave?.()===false||hPending)return false;const data=workbookSnapshot(),name=(sessionKind==='practice'?'practice-':'')+(hRoot?window.WIUArchitectureActions.filename(hRoot):filename())+'.wiu.json';download(name,asciiJson(data),'application/json');saved=JSON.stringify(whole());downloadState.project=saved;Object.assign(saveRecord(),{downloadAt:new Date().toISOString(),downloadName:name});render();
@@ -2831,7 +2822,7 @@ function arrImportChanges(changes){return changes?.length?'<ul>'+changes.map(c=>
   shell.addEventListener('change',e=>{
     if(!e.target.matches('[data-table169]'))return;
     const to=e.target.value;
-    if(connectionView==='multi'&&$('.pt-grid',shell)?.finishPortEdit?.()===false){e.target.value='multi';return;}
+    if(!finishEdit()){e.target.value=connectionView;return;}
     if(connectionView==='cards'&&to!=='cards'&&!graphTableOrigin?.pinKey)instanceFilter='';
     if(['table','cards','multi'].includes(to)){
       if(tab!=='connections'){go('connections',to);return;}
@@ -2864,6 +2855,13 @@ function arrImportChanges(changes){return changes?.length?'<ul>'+changes.map(c=>
   function renderSources(){const files=sourceFiles();return E.heading('來源','來源檔案','完整 RTL、include 與目前 Defines。')+'<div class="a-toolbar"><button data-action="import-rtl">＋ 匯入／補齊材料</button><button data-tab="defines">編輯 Defines</button><button data-action="config-profiles">切換具名組態</button></div><div class="a-tablebox"><table class="a-table r119-source-list"><thead><tr><th>路徑</th><th>用途</th><th>使用者／依賴</th><th>大小</th><th></th></tr></thead><tbody>'+files.map((f,n)=>{const users=project.modules.filter(m=>(m.sourceFilename||m.filename)===f.path||(m.includeDependencies||[]).some(x=>(typeof x==='string'?x:x.name||x.path)===f.path));return '<tr><td><code>'+esc(f.path)+'</code>'+(project.workbook.guiEditedSources?.[f.path]?'<small>GUI 已修改介面</small>':'')+'</td><td>'+f.role+'</td><td>'+esc(users.map(m=>m.name).join(', ')||'組態／輔助來源')+'</td><td>'+new TextEncoder().encode(f.text).length+' B</td><td><button data-action="source-preview" data-id="'+n+'">查看／複製</button></td></tr>';}).join('')+'</tbody></table></div>'+issueList(issues().filter(i=>/INCLUDE|PREPROCESS|DEFINE/.test(i.code)));}
   function sourcePreview(index){const files=sourceFiles();flowUI.showFiles(files,Number(index)||0);}
   const wireText=(zh,en)=>document.documentElement.lang==='en'?en:zh;
+  function applyPins(next,label,message,inline=false){
+    if(next===project)return;
+    commit(()=>{project=next;},message,{label,scope:'top',command:connection,deferRender:inline});
+    if(inline)refreshMeta();
+  }
+  const pinEditors=window.WIUEditSession.pinTable({session:editSession,shell,project:()=>project,openDialog,dialog,esc,
+    save:saveProject,apply:applyPins,remember:rememberEdit,binding:HF.bindingKind,rows:A.pinRows,translate:wireText});
   function pasteConnections(text=''){
     const row=A.pinRows(project).find(r=>r.port.direction==='input')||A.pinRows(project)[0],net=project.nets.find(n=>n.direction==='input')||project.nets[0];
     const example=row?row.instanceName+'.'+row.port.name+'\t'+(net?.name||"1'b0"):'example_inst.enable\t1\'b1';
@@ -2872,11 +2870,6 @@ function arrImportChanges(changes){return changes?.length?'<ul>'+changes.map(c=>
   }
   function reviewPastedConnections(text,directions=new Map()){
     const t=wireText;
-    const tooMany=String(text).split(/\r?\n/).findIndex(line=>line.trim()&&line.split('\t').length>2);
-    if(tooMany>=0){
-      pasteConnections(text);
-      throw Error(t('第 '+(tooMany+1)+' 行超過兩欄, 請只保留方塊.接腳 與連線.','Row '+(tooMany+1)+' has extra columns. Keep only block.pin and expression.'));
-    }
     const before=JSON.stringify(project),plan=R119.pastedConnections(project,text,{create:true,directions});
     if(!plan.rows.length)throw Error(t('沒有可套用的接線, 請貼上方塊.接腳 與線名.','No connections found. Paste block.pin and wire names.'));
     const added=plan.nets.filter(n=>n.direction!=='wire').length,changed=plan.rows.filter(r=>r.replaces).length;
@@ -2913,7 +2906,7 @@ function arrImportChanges(changes){return changes?.length?'<ul>'+changes.map(c=>
       const revised=drafts.map(r=>r.name+'\t'+r.raw).join('\n');
       if(dirty||plan.errors.length){reviewPastedConnections(revised,chosen);return;}
       dialog.close();
-      commit(()=>{project=plan.project;project.orgEdited=true;},t('已整批套用接線, 可一次復原.','Connections applied. Undo restores the entire batch.'),{scope:'top',label:t('批次接線 '+plan.changes.length+' 列','Paste '+plan.changes.length+' connections')});
+      applyPins(plan.project,t('批次接線 '+plan.changes.length+' 列','Paste '+plan.changes.length+' connections'),t('已整批套用接線, 可一次復原.','Connections applied. Undo restores the entire batch.'));
     });
     const content=$('.a-dialog-content',dialog);
     content.oninput=event=>{
@@ -3034,6 +3027,7 @@ function arrImportChanges(changes){return changes?.length?'<ul>'+changes.map(c=>
   const drawnTitle=(p,i)=>p.workbook.displayNames?.blocks?.[i.id]||(i.name===i.module+'_inst'?i.module:i.name);
   function changeArchitecture(kind,...args){
     if(project.readOnlyDiagram||hRoot||project.hierarchy)throw Error('此圖只可調整排版.');
+    if(kind==='remove')args[0]={...args[0],layer:groupUI.currentLayer?.()};
     const fn=window.WIUArchitectureActions[kind==='rename'?'label':kind],result=fn(project,...args);
     const next=result.project,id=result.id;
     const block=next.instances.find(i=>i.id===id),link=next.workbook.sketchLinks?.find(x=>x.id===id);
@@ -3044,23 +3038,20 @@ function arrImportChanges(changes){return changes?.length?'<ul>'+changes.map(c=>
       title:'Drawing renamed',add:'Added '+title,copy:'Duplicated as '+title,label:'Renamed to '+title,rename:'Renamed to '+title,
       remove:'Deleted '+[removed.length===1?what:removed.length?removed.length+' blocks':'',count?count+' wire'+(count===1?'':'s'):''].filter(Boolean).join(' and '),
       quick:'Connected '+String(args[0]||'').split(/\s+/)[1],sketch:(args[3]?'Updated':'Drew')+' sketch wire'+((link?.label??link?.name)?' '+(link.label??link.name):''),
-      connect:'Pins connected',top:'Added external pin '+args[0],renameNet:'Wire renamed',renameEdge:'Grouping renamed',rtl:'RTL name updated',wireEdit:'Wire updated',wireReverse:'Wire reversed',wireBoth:'Arrowheads updated',addFrame:'Frame added',removeFrame:'Frame removed'
+      connect:'Pins connected',top:'Added external pin '+args[0],renameNet:'Wire renamed',renameEdge:'Grouping renamed',rtl:'RTL name updated',useRTLWidth:'Using RTL width',wireEdit:'Wire updated',wireReverse:'Wire reversed',wireBoth:'Arrowheads updated',addFrame:'Frame added',removeFrame:'Frame removed'
     }[kind]):{title:'修改圖名',add:'新增 '+title,copy:'複製為 '+title,label:'改名為 '+title,rename:'改名為 '+title,
       remove:'刪除 '+(removed.length?what+(count?' 和 '+count+' 條線':''):count?count+' 條線':'對外接腳'),
       quick:'接好 '+String(args[0]||'').split(/\s+/)[1],
       sketch:(args[3]?'修改':'畫好')+'草圖線'+((link?.label??link?.name)?' '+(link.label??link.name):''),connect:'補上接腳並接線',
-      top:'新增對外接腳 '+args[0],renameNet:'修改圖上名稱',renameEdge:'修改分組名稱',rtl:'更新 RTL 名稱',wireEdit:'修改線名或位寬',wireReverse:'反轉方向',wireBoth:'切換雙向箭頭',addFrame:'加上外框',removeFrame:'移除外框'}[kind];
-    // Visual edits must not materialize an automatic layout or write a
-    // pin-routing snapshot into an imported design. A first block name
-    // can still change an owned RTL module and needs the normal commit.
-    const presentationOnly=['rename','label','renameNet','renameEdge','addFrame','removeFrame','wireEdit','wireBoth'].includes(kind)&&
+      top:'新增對外接腳 '+args[0],renameNet:'修改圖上名稱',renameEdge:'修改分組名稱',rtl:'更新 RTL 名稱',useRTLWidth:'改用 RTL 位寬',wireEdit:'修改線名或位寬',wireReverse:'反轉方向',wireBoth:'切換雙向箭頭',addFrame:'加上外框',removeFrame:'移除外框'}[kind];
+    const presentationOnly=result.command===drawingActions.updateSketch||['rename','label','renameNet','renameEdge','addFrame','removeFrame','useRTLWidth','wireEdit','wireBoth'].includes(kind)&&
       ['top','instances','modules','connections','nets','assigns'].every(k=>JSON.stringify(next[k])===JSON.stringify(project[k]));
     const drawingCamera=kind==='remove'&&tab==='groupGraph'?groupUI.getCamera():undefined;
-    commit(()=>{project=next;if(!presentationOnly)graphNeedsPrepare=true;},null,{label,scope:kind==='title'?'project':'top',anchor:kind==='copy'?args[0]:null,deferRender:true,presentationOnly,drawingCamera});
+    commit(()=>{project=next;if(!presentationOnly)graphNeedsPrepare=true;},null,{label,scope:kind==='title'?'project':'top',anchor:kind==='copy'?args[0]:null,deferRender:true,presentationOnly,drawingCamera,command:result.command??fn});
     if(dialog.open)dialog.close();
     activeModule='top';railQuery='';railUsage='all';
     if(tab!=='groupGraph'){tab='groupGraph';view('assembly');}
-    if(!['rtl','title','wireEdit','wireReverse','wireBoth','addFrame','removeFrame'].includes(kind))groupUI.reveal(kind==='sketch'?null:id,kind==='sketch'?id:null,kind);
+    if(!['rtl','title','useRTLWidth','wireEdit','wireReverse','wireBoth','addFrame','removeFrame'].includes(kind))groupUI.reveal(kind==='sketch'?null:id,kind==='sketch'?id:null,kind);
     render();stash();
     if(document.documentElement.lang==='en')toast(label+(kind==='remove'?'':'. '+({add:'Type a name and press Enter.',copy:'Pins are shared. Double-click to rename.',sketch:'Click the wire to add pins, or choose the next source.',connect:'Use Review to check wiring.',quick:'Ready for another quick link.'}[kind]||'Press A to connect.')));
     else toast('已'+label+(kind==='remove'?'':'. '+({add:'直接輸入名稱, Enter 確認',copy:'共用原方塊的接腳. 雙擊改名',sketch:'點線可補上接腳, 或再點來源',connect:'可用接線檢查確認',quick:'可繼續快速接線'}[kind]||'按 A 連線')));
@@ -3079,11 +3070,6 @@ function arrImportChanges(changes){return changes?.length?'<ul>'+changes.map(c=>
     input.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();e.stopPropagation();$('[data-dialog="apply"]',dialog).click();}});
     input.select();update();
   }
-  shell.addEventListener('dblclick',e=>{
-    if(tab!=='groupGraph'||hRoot||project.hierarchy||project.readOnlyDiagram||dialog.open||!e.target.closest?.('[data-group-picture]'))return;
-    if(e.target.closest('button,input,select,[data-arch-node],[data-arch-label],[data-arch-edge],[data-arch-port],[data-arch-junction],[data-arch-resize],text'))return;
-    if(e.target.matches('[data-group-picture],svg,.new-architecture,rect:not([data-arch-contact])'))quickLink();
-  });
   const lesson169=window.WIULearn169?.create({
     getProject:()=>project,begin:p=>beginPractice(p,'groupGraph'),
     leave:endPractice,dialog,openDialog,action:k=>actions[k](),toast
@@ -3094,14 +3080,14 @@ function arrImportChanges(changes){return changes?.length?'<ul>'+changes.map(c=>
     'arch-add':()=>changeArchitecture('add'),
     'arch-top':()=>groupUI.addTop(),
     'view-output':b=>{
-      const format=b.dataset.output;
-      b.closest('details')?.removeAttribute('open');
-      if(!['copy','png','svg','slide','visio','visioAll','vbs'].includes(format))return;
-      if(format==='visioAll'&&!$('.r141-architecture',shell)&&tab!=='system')return drawingVSDX(null,true);
+      if(!finishEdit())return;
+      const format=b.dataset.output; b.closest('details')?.removeAttribute('open');
+      if(!['copy','png','svg','slide','visio','visioAll','visioImage','visioImageAll','vbs'].includes(format))return;
+      if(format==='visioAll'&&!$('.r141-architecture',shell)&&tab!=='system')return drawingVSDX(null,format);
       if($('.r141-architecture',shell))return groupUI.output(format);
       if(tab==='system'){
         const el=$('svg.sys-art',shell);
-        if((format==='visio'||format==='visioAll')&&el)return drawingVSDX(new XMLSerializer().serializeToString(el),format==='visioAll');
+        if(format.startsWith('visio')&&el)return drawingVSDX(new XMLSerializer().serializeToString(el),format);
         if(format==='vbs'&&el)return drawingVBS(new XMLSerializer().serializeToString(el));
         const button=$('[data-sys="'+format+'"]',shell);
         if(button)return button.click();
@@ -3168,10 +3154,10 @@ function arrImportChanges(changes){return changes?.length?'<ul>'+changes.map(c=>
     'bar-pin-side':b=>{const e=window.WIUGraphWiring.endpoints(project).find(e=>e.key===b.dataset.id);if(!e?.port)return;const cfg=window.WIUInstanceLayout.settings(project,e.instance);changeInstanceLayout(e.instance,{pinSides:{...cfg.pinSides,[e.port.id]:b.dataset.side}});},
     'graph-select-instance':b=>selectGraphInstance(b.dataset.id),
     'graph-lock-current':toggleLayoutLock,
-    'graph-locate-instance':b=>locateGraphInstance(b.dataset.id),
+    'graph-locate-instance':b=>currentView==='assembly'&&tab==='groupGraph'&&rail.contains(b)?groupUI.locateInstance(b.dataset.id):locateGraphInstance(b.dataset.id),
     'graph-group-ports':showGroupPorts,
     'graph-group-batch':()=>{const keys=window.WIUWorkflowR118.groupPinKeys(project,window.WIUTopScene.create(project),[...graphGroupFocus]);if(!keys.length){toast('此分組沒有可批次設定的方塊接腳。');return;}openGraphTable({});selected=new Set(keys);render();toast('已帶入 '+keys.length+' 個組內接腳；請選接線、常數或刻意不接。');},
-    'pin-quick-constant':b=>{const row=A.pinRows(project).find(r=>r.key===b.dataset.id);if(!row||row.port.direction==='output')return;const width=C.parseRange(effectiveRange(row),{}).width,value=b.dataset.value==='1'?'1':'0',expr=width+"'d"+value;const trial=A.clone(project);A.applyConnections(trial,[{instance:row.instance,port:row.port.name,expr}]);commit(()=>{project=trial;project.orgEdited=true;},row.instanceName+'.'+row.port.name+' 已接 '+value,{label:'設定 '+row.instanceName+'.'+row.port.name+' 常數',scope:'top'});},
+    'pin-quick-constant':b=>{const row=A.pinRows(project).find(r=>r.key===b.dataset.id);if(!row||row.port.direction==='output')return;const width=C.parseRange(effectiveRange(row),{}).width,value=b.dataset.value==='1'?'1':'0',expr=width+"'d"+value;changePlan('確認接到固定值',[{instance:row.instance,port:row.port.name,expr}]);},
     'interface-impact':()=>{const x=lastInterfaceImpact;if(!x)return;openDialog('共用介面修改影響',interfaceImpactBody(x)+'<button data-action="review">檢查受影響接線</button>');},
     'graph-start-at-pin':b=>{const key=b.dataset.id;if(!window.WIUGraphWiring.endpoints(project).some(e=>e.key===key))return;clearGraphNetFocus();graphQuickConnect=!graphConnectMode;graphConnectMode=true;graphStart=key;refreshGraphConnection();},
     'graph-instance-params':()=>{const id=$('#r95-instance-select',shell)?.value||project.instances[0]?.id;if(id)instanceForm(id);},
@@ -3235,7 +3221,7 @@ function arrImportChanges(changes){return changes?.length?'<ul>'+changes.map(c=>
     'ux-delivery':b=>{exportTab='verilog';go(b.dataset.kind==='company'?'bundle':'export');},
     'pin-connect':b=>connectionChooser(b.dataset.id),
     'connection-expression':b=>actions['connection-choice']({dataset:{id:b.dataset.id,kind:'advanced'}}),
-    'connection-choice':b=>{const key=b.dataset.id,row=A.pinRows(project).find(r=>r.key===key),keys=new Set([key]);if(!row)return;if(b.dataset.kind==='expression'){candidateForm(key);return;}if(b.dataset.kind==='advanced')openDialog('接線式 · '+esc(row.instanceName+'.'+row.port.name),'<label>線或接線式<input id="r77-expression" list="r77-net-list" spellcheck="false" value="'+esc(row.expr||'')+'" placeholder="例如 payload[31:0] 或 {hi, lo}"><\/label><datalist id="r77-net-list">'+project.nets.map(n=>'<option value="'+esc(n.name)+'">'+esc(n.direction+' '+n.range)+'<\/option>').join('')+'<\/datalist><p>可直接輸入切片／拼接，不需使用連線表。套用前檢查方向、位寬與多重驅動。<\/p>','套用接線',()=>{const expr=$('#r77-expression',dialog).value.trim();if(!expr)throw Error('請輸入接線式；留空請用「刻意不接 NC」');const trial=A.clone(project);A.applyConnections(trial,[{instance:row.instance,port:row.port.name,expr}]);const prior=new Set(C.validate(project).filter(i=>i.severity==='error').map(i=>JSON.stringify(i))),added=C.validate(trial).filter(i=>i.severity==='error'&&!prior.has(JSON.stringify(i)));if(added.length)throw Error(added.map(i=>i.message).join('；'));commit(()=>{project=trial;project.orgEdited=true;});dialog.close();});else if(b.dataset.kind==='peer')pairForm(key);else if(b.dataset.kind==='external')newNetForm(row.port.direction,keys);else if(b.dataset.kind==='internal')newNetForm('wire',keys);else if(b.dataset.kind==='constant')constantForm(keys);else changePlan('預覽刻意不接 NC',[{instance:row.instance,port:row.port.name,expr:''}]);},
+    'connection-choice':b=>{const key=b.dataset.id,row=A.pinRows(project).find(r=>r.key===key),keys=new Set([key]);if(!row)return;if(b.dataset.kind==='expression'){candidateForm(key);return;}if(b.dataset.kind==='advanced')openDialog('接線式 · '+esc(row.instanceName+'.'+row.port.name),'<label>線或接線式<input id="r77-expression" list="r77-net-list" spellcheck="false" value="'+esc(row.expr||'')+'" placeholder="例如 payload[31:0] 或 {hi, lo}"><\/label><datalist id="r77-net-list">'+project.nets.map(n=>'<option value="'+esc(n.name)+'">'+esc(n.direction+' '+n.range)+'<\/option>').join('')+'<\/datalist><p>可直接輸入切片／拼接，不需使用連線表。套用前檢查方向、位寬與多重驅動。<\/p>','套用接線',()=>{const expr=$('#r77-expression',dialog).value.trim();if(!expr)throw Error('請輸入接線式；留空請用「刻意不接 NC」');const trial=connection.apply(project,[{key:row.key,portId:row.port.id,expr}]).project;const prior=new Set(C.validate(project).filter(i=>i.severity==='error').map(i=>JSON.stringify(i))),added=C.validate(trial).filter(i=>i.severity==='error'&&!prior.has(JSON.stringify(i)));if(added.length)throw Error(added.map(i=>i.message).join('；'));if(row.expr&&row.expr!==expr)changePlan('確認取代接線',[{instance:row.instance,port:row.port.name,expr}]);else{applyPins(trial,'套用接線');dialog.close();}});else if(b.dataset.kind==='peer')pairForm(key);else if(b.dataset.kind==='external')newNetForm(row.port.direction,keys);else if(b.dataset.kind==='internal')newNetForm('wire',keys);else if(b.dataset.kind==='constant')constantForm(keys);else changePlan('預覽刻意不接 NC',[{instance:row.instance,port:row.port.name,expr:''}]);},
     workflow:b=>{if(b.dataset.stage==='0'){if(!project.modules.length){tab='start';render();}else{tab='connections';resetFilters();render();$('.a-sidebar',shell)?.scrollTo?.(0,0);}}else{tab=b.dataset.stage==='1'?'connections':'export';render();}},
     'clear-filters':()=>{if(graphTableOrigin)delete graphTableOrigin.pinKey;connectionScope=null;filter='';instanceFilter='';onlyUnbound=false;render();},
     'clear-connection-scope':()=>{connectionScope=null;render();},
@@ -3279,12 +3265,12 @@ function arrImportChanges(changes){return changes?.length?'<ul>'+changes.map(c=>
         '<p><code>'+esc(i.module)+'</code> 另外有 '+other+' 顆方塊。可按 Ctrl+Z 復原此次移除。</p>';
       confirmAction('從 Top 移除 '+i.name+'？',details,'從 Top 移除此顆',()=>{
         if(JSON.stringify(project)!==before)throw Error('專案已變更，請重新確認移除操作。');
-        commit(()=>removeGraphInstance(id),'已移除 '+i.name+' 與相關接線，可按 Ctrl+Z 復原。');
+        commit(()=>removeGraphInstance(id),'已移除 '+i.name+' 與相關接線，可按 Ctrl+Z 復原。',{command:hRoot||project.hierarchy?null:drawingActions.remove});
       });
     },
     'module-view':b=>{const m=project.modules.find(m=>m.name===b.dataset.id);openDialog('Module / '+m.name,'<div class="a-tablebox"><table class="a-table"><thead><tr><th>PORT<\/th><th>方向<\/th><th>範圍<\/th><\/tr><\/thead><tbody>'+m.ports.map(p=>'<tr><td>'+esc(p.name)+'<\/td><td>'+esc(p.direction)+'<\/td><td>'+esc(p.range||'1 bit')+'<\/td><\/tr>').join('')+'<\/tbody><\/table><\/div>'+issueList(m.issues||[])+'<pre>'+esc(window.WIUBundle.moduleFile(project,m)?.text||'沒有已保存的 RTL 來源檔。')+'<\/pre>');},
     'net-add':b=>newNetForm(b.dataset.kind),'batch-net':()=>newNetForm('wire',selected),'pin-net':b=>newNetForm('wire',new Set([b.dataset.id])),
-    'net-delete':b=>{const plan=A.planRemoveNets(project,[b.dataset.id]),before=JSON.stringify(project);if(plan.blockers.length)throw Error(plan.blockers.join('\n'));confirmAction('刪除宣告與相關設定？',removalBody(plan),'刪除並清理相關設定',()=>{if(JSON.stringify(project)!==before)throw Error('專案已變更，請重新預覽。');commit(()=>A.removeNets(project,plan.ids),undefined,{scope:'top',label:'刪除 '+plan.nets.length+' 個接腳及相關設定'});});},
+    'net-delete':b=>{const plan=A.planRemoveNets(project,[b.dataset.id]),before=JSON.stringify(project);if(plan.blockers.length)throw Error(plan.blockers.join('\n'));confirmAction('刪除宣告與相關設定？',removalBody(plan),'刪除並清理相關設定',()=>{if(JSON.stringify(project)!==before)throw Error('專案已變更，請重新預覽。');commit(()=>{if(project.hierarchy||hRoot)A.removeNets(project,plan.ids);else project=drawingActions.remove(project,{nets:plan.ids}).project;},undefined,{command:hRoot||project.hierarchy?null:drawingActions.remove,scope:'top',label:'刪除 '+plan.nets.length+' 個接腳及相關設定'});});},
     'repair-driver':b=>repairDriver(b.dataset),
     'net-inspect':b=>{const n=project.nets.find(n=>n.id===b.dataset.id),rows=A.pinRows(project).filter(r=>r.expr&&new RegExp('(^|[^A-Za-z0-9_$])'+n.name.replace(/[$]/g,'\\$&')+'([^A-Za-z0-9_$]|$)').test(r.expr));openDialog(n.name+' · 連線端點','<p><code>'+esc(n.direction+' '+n.range+' '+n.name)+'<\/code><\/p>'+issues().filter(i=>i.code==='MULTIPLE_DRIVERS'&&i.ref?.id===n.id).map(i=>window.WIUCheckDisplay.driverButtons(i,esc)).join('')+rows.map(r=>'<div class="a-card"><b>'+esc(r.instanceName+'.'+r.port.name)+'<\/b> '+badge(r.port.direction)+' → <code>'+esc(r.expr)+'<\/code><\/div>').join('')+'<p>Assign：'+esc(project.assigns.filter(a=>(a.target+' '+a.expr).includes(n.name)).map(a=>a.target+' = '+a.expr).join('; ')||'無')+'<\/p>');},
     'batch-expose':expose,'batch-slices':slicePlan,'batch-open':()=>changePlan('預覽刻意不接 NC',selectedRows().map(r=>({instance:r.instance,port:r.port.name,expr:''}))),
@@ -3338,10 +3324,10 @@ function arrImportChanges(changes){return changes?.length?'<ul>'+changes.map(c=>
     'system-example':()=>{beginPractice(window.WIUSystemDemo.create(),'system');graphConnectMode=false;},
     'rtl-example':()=>{const sample=window.WIUSystemDemo.nested();beginPractice(sample,'system');systems.restore({page:'rtl'});graphConnectMode=false;render();},
     'group-view':()=>{activeModule='top';go('groupGraph');},
-    'group-select-all':()=>selectGroups(true),
-    'group-select-none':()=>selectGroups(false),
-    'group-svg':()=>exportGroupPicture('svg'),
-    'group-png':()=>exportGroupPicture('png'),
+    'group-select-all':()=>groupUI.selectAll(true),
+    'group-select-none':()=>groupUI.selectAll(false),
+    'group-svg':()=>groupUI.exportPicture('svg'),
+    'group-png':()=>groupUI.exportPicture('png'),
     'wb-graph':()=>{window.WIUBridge?.finish();activeModule='top';go('graph');},
     'wb-open':b=>openSheet(b.dataset.id), 'wb-add':newSheet,
     'wb-start-design':()=>{activeModule='top';go('groupGraph');},
@@ -3352,12 +3338,12 @@ function arrImportChanges(changes){return changes?.length?'<ul>'+changes.map(c=>
       const active=issueQueue.querySelector('[aria-current=true]');
       if(active){const parent=active.closest('details');if(parent)parent.open=true;active.scrollIntoView({block:'nearest'});}
     },'nic-example':nicExample,'wb-practice-intro':practiceIntro,'wb-practice-exit':endPractice,
-    'wb-practice-save':()=>{if(hPending||$('.pt-grid',shell)?.finishPortEdit?.()===false)return;const p=W.asUser(whole());download(window.WIUArchitectureActions.filename(p)+'.wiu.json',asciiJson(W.envelope(p,{...workspace(),tab:p.hierarchy?tab:tab==='system'?'system':'graph',view:'assembly'},'user')),'application/json');toast('已另存為可自由編輯的專案；原本工作保持不變。');},
+    'wb-practice-save':()=>{if(hPending||!finishEdit())return;const p=W.asUser(whole());download(window.WIUArchitectureActions.filename(p)+'.wiu.json',asciiJson(W.envelope(p,{...workspace(),tab:p.hierarchy?tab:tab==='system'?'system':'graph',view:'assembly'},'user')),'application/json');toast('已另存為可自由編輯的專案；原本工作保持不變。');},
     'wb-recovered':b=>recoveredSheet(b.dataset.id),
     'discard-recovered':b=>{const entry=project.workbook.recovered.find(x=>x.id===b.dataset.id);if(!entry)return;
       confirmAction('捨棄舊版保留圖面？','<p>只移除「'+esc(entry.label)+'」這份尚未加入模組的保留圖面，可復原。</p>','捨棄圖面',()=>commit(()=>{project.workbook.recovered=project.workbook.recovered.filter(x=>x.id!==entry.id);},'已捨棄保留圖面，可復原。'));},
     'wb-child-rtl':downloadChildSource,
-    'graph-port-step':b=>graphPortStep(b.dataset.id,b.dataset.step),'graph-disconnect':b=>{const row=A.pinRows(project).find(r=>r.key===b.dataset.id);if(row){finishGraphConnection();commit(()=>A.applyConnections(project,[{instance:row.instance,port:row.port.name,expr:null}]),'已取消接線；Ctrl+Z 復原');}},'wb-pin':(b,e)=>graphPin(b.dataset.id,e,b.hasAttribute('data-graph-wire-pad')),'wb-pin-cancel':()=>{finishGraphConnection();refreshGraphConnection();},'graph-connect-mode':()=>{graphConnectMode=!graphConnectMode;graphQuickConnect=false;graphStart='';clearGraphNetFocus();refreshGraphConnection();},
+    'graph-port-step':b=>graphPortStep(b.dataset.id,b.dataset.step),'graph-disconnect':b=>{const row=A.pinRows(project).find(r=>r.key===b.dataset.id);if(row){finishGraphConnection();applyPins(connection.apply(project,[{key:row.key,expr:null}]).project,'取消接線','已取消接線；Ctrl+Z 復原');}},'wb-pin':(b,e)=>graphPin(b.dataset.id,e,b.hasAttribute('data-graph-wire-pad')),'wb-pin-cancel':()=>{finishGraphConnection();refreshGraphConnection();},'graph-connect-mode':()=>{graphConnectMode=!graphConnectMode;graphQuickConnect=false;graphStart='';clearGraphNetFocus();refreshGraphConnection();},
     'wb-tour':showTour,'wb-tour-prev':()=>{tourStep=Math.max(0,tourStep-1);showTour();},
     'wb-tour-next':()=>{if(tourStep===tourStops.length-1)closeTour();else{tourStep++;showTour();}},'wb-tour-close':closeTour,
     'flow-module-interface':newSheet,
@@ -3370,8 +3356,8 @@ function arrImportChanges(changes){return changes?.length?'<ul>'+changes.map(c=>
   window.WIUProjectHost={snapshot:workbookSnapshot,read:raw=>W.read(raw),load:previewWorkbook,loadLegacy:readLegacyDiagram,
     save:saveProject,historyState,saveState,openHistory,toggleIssueQueue,issueCount:()=>orderedIssues().length,
     findInModule:mode=>{
+      if(!finishEdit())return false;
       if(mode==='find'&&!dialog.open&&!window.WIUManualOpen&&currentView==='assembly'&&tab==='connections'&&$('.pt-search',shell)){
-        if($('.pt-grid',shell).finishPortEdit()===false)return false;
         const input=$('.pt-search',shell);input.focus();input.select();return true;
       }
       if(dialog.open||window.WIUManualOpen){toast('請先關閉目前視窗，再尋找／取代模組訊號。');return false;}if(currentView==='diagram')return window.WIUFindReplace?.open(mode);
@@ -3482,7 +3468,7 @@ function arrImportChanges(changes){return changes?.length?'<ul>'+changes.map(c=>
       const cells=e.clipboardData.getData('text/plain');
       if(/^\s*(?:[\w$]+\.[\w$]+|pin|接腳)\t/.test(cells)){
         e.preventDefault();
-        if(R119.dirtyField(e.target)){toast('請先按 Enter 套用或 Esc 取消目前輸入，再貼上兩欄接線。');return;}
+        if(!finishEdit())return;
         safe(()=>reviewPastedConnections(cells));return;
       }
     }
@@ -3552,6 +3538,10 @@ function arrImportChanges(changes){return changes?.length?'<ul>'+changes.map(c=>
   shell.addEventListener('dragstart',e=>{if(e.target.closest?.('.wb-canvas'))e.preventDefault();});
   shell.addEventListener('pointerdown',e=>{
     const handle=e.target.closest('[data-graph-drag]');if(!handle||e.button!==0)return;
+    if(graphActive()&&!project.readOnlyDiagram){
+      const field=e.target.closest('[data-instance-caption]')?'instance':'label';
+      editSession.claim(editSession.target('block',handle.dataset.graphDrag,field),editGraphTitle);
+    }
     const block=handle.closest('.wb-block');graphDrag={id:handle.dataset.graphDrag,pointer:e.pointerId,startX:e.clientX,startY:e.clientY,x:parseFloat(block.style.left),y:parseFloat(block.style.top),zoom:Number($('.wb-canvas',shell)?.style?.zoom)||1,preview:null,moved:false};
     handle.focus();e.preventDefault();handle.setPointerCapture(e.pointerId);
   });
@@ -3586,7 +3576,7 @@ function arrImportChanges(changes){return changes?.length?'<ul>'+changes.map(c=>
       }
     }
   });
-  function finishGraphDrag(cancel=false){const d=graphDrag;if(!d)return;graphDrag=null;try{shell.querySelector('[data-graph-drag="'+CSS.escape(d.id)+'"]')?.releasePointerCapture(d.pointer);}catch{}if(d.moved){graphSuppressClick=true;setTimeout(()=>{graphSuppressClick=false;},0);if(cancel)render();else{const p=d.preview.workbook.graphPositions[d.id],sc=$('.wb-canvas-scroll',shell),sx=sc?.scrollLeft||0,sy=sc?.scrollTop||0;commit(()=>window.WIUGraphLayout.move(project,d.id,p.x,p.y));const next=$('.wb-canvas-scroll',shell);if(next){next.scrollLeft=sx;next.scrollTop=sy;}}}}
+  function finishGraphDrag(cancel=false){const d=graphDrag;if(!d)return;graphDrag=null;try{shell.querySelector('[data-graph-drag="'+CSS.escape(d.id)+'"]')?.releasePointerCapture(d.pointer);}catch{}if(d.moved){graphSuppressClick=true;setTimeout(()=>{graphSuppressClick=false;},0);if(cancel)render();else{const p=d.preview.workbook.graphPositions[d.id],sc=$('.wb-canvas-scroll',shell),sx=sc?.scrollLeft||0,sy=sc?.scrollTop||0;commit(()=>window.WIUTopScene.moveBlock(project,d.id,p.x,p.y));const next=$('.wb-canvas-scroll',shell);if(next){next.scrollLeft=sx;next.scrollTop=sy;}}}}
   shell.addEventListener('pointerup',()=>finishGraphDrag());
   shell.addEventListener('pointercancel',()=>finishGraphDrag(true));
   shell.addEventListener('lostpointercapture',()=>finishGraphDrag(true));
@@ -3595,14 +3585,14 @@ function arrImportChanges(changes){return changes?.length?'<ul>'+changes.map(c=>
     const h=e.target.closest?.('[data-graph-drag]');
     if(h&&e.key==='Enter'&&!e.repeat&&graphActive()&&!e.isComposing&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&!e.shiftKey&&
        !e.target.matches('input,textarea,select,[contenteditable=true]')){
-      e.preventDefault();e.stopImmediatePropagation();safe(()=>editGraphTitle(h));return;
+      e.preventDefault();e.stopPropagation();safe(()=>editGraphTitle(editSession.target('block',h.dataset.graphDrag,'label')));return;
     }
     if(!h||!e.key.startsWith('Arrow'))return;
     const delta={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];if(!delta)return;
     e.preventDefault();e.stopImmediatePropagation();const id=h.dataset.graphDrag,b=h.closest('.wb-block'),step=e.shiftKey?20:4;
     const x=parseFloat(b.style.left)+delta[0]*step,y=parseFloat(b.style.top)+delta[1]*step;
     const scroll=$('.wb-canvas-scroll',shell),sx=scroll?.scrollLeft,sy=scroll?.scrollTop;
-    commit(()=>window.WIUGraphLayout.move(project,id,x,y));
+    commit(()=>window.WIUTopScene.moveBlock(project,id,x,y));
     const next=$('.wb-canvas-scroll',shell);if(next){next.scrollLeft=sx;next.scrollTop=sy;}
     [...shell.querySelectorAll('[data-graph-drag]')].find(n=>n.dataset.graphDrag===id)?.focus({preventScroll:true});
   },true);
@@ -3679,7 +3669,8 @@ function arrImportChanges(changes){return changes?.length?'<ul>'+changes.map(c=>
     if(actions[action])return actions[action](b);
   }
   dialog.addEventListener('click',e=>safe(()=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.toolTab){dialog.close();go(b.dataset.toolTab);return;}if(b.dataset.toolAction){if(b.dataset.toolScope==='layout')e.stopImmediatePropagation();return runTool(b);}if(b.dataset.dialog==='close')dialog.close();if(b.dataset.dialog==='apply'){
-      if(dialogBusy)return;const action=modalAction,generation=dialogGeneration;dialogBusy=true;b.disabled=true;
+      if(dialogBusy)return;if(editSession.confirmation===dialog)return modalAction?.();
+      const action=modalAction,generation=dialogGeneration;dialogBusy=true;b.disabled=true;
       const status=document.createElement('p');status.setAttribute('role','status');status.textContent='處理中，請稍候…';$('.a-dialog-foot',dialog).prepend(status);
       return new Promise(resolve=>setTimeout(resolve,24)).then(()=>{if(generation===dialogGeneration&&dialog.open)return action?.();}).finally(()=>{if(generation===dialogGeneration){dialogBusy=false;b.disabled=false;status.remove();}});
     }if(b.dataset.dialogFile)pick(b.dataset.dialogFile,b.dataset.moduleTarget||'');if(b.dataset.action&&actions[b.dataset.action])return actions[b.dataset.action](b);}));
@@ -3694,11 +3685,10 @@ function arrImportChanges(changes){return changes?.length?'<ul>'+changes.map(c=>
     const ordered=[...list.children].sort((a,b)=>rank(a)-rank(b)||Number(a.dataset.toolOrder)-Number(b.dataset.toolOrder));
     list.replaceChildren(...ordered);list.scrollTop=0;
     $('#fg-tool-empty',dialog).hidden=found>0;});
-  function setPendingField(el){if(el.value===el.defaultValue){clearPendingField(el);const note=el.closest('td')?.querySelector('[data-r118-edit-status]');if(note)note.textContent='與目前設定相同';return;}const label=el.dataset.connection?(A.pinRows(project).find(r=>r.key===el.dataset.connection)?.instanceName+'.'+el.dataset.connection.split('::')[1]):el.dataset.wireName?'線名 '+el.dataset.wireName:el.id==='r124-name'?'模組名稱':'Top 名稱';const domKey=window.WIUInteractionR128.key(el),key=project.workbook.projectId+'::'+domKey;pendingField={element:el,label,key,domKey,projectId:project.workbook.projectId,tab,currentView};fieldDrafts.set(key,pendingField);el.dataset.r118Editing='true';el.setAttribute('aria-description','編輯中；Enter 或 Tab 套用，Esc 取消。');const note=el.closest('td')?.querySelector('[data-r118-edit-status]');if(note)note.textContent='編輯中 · Enter／Tab 套用 · Esc 取消';notifySaveState();}
+  function setPendingField(el){if(el.value===el.defaultValue){clearPendingField(el);const note=el.closest('td')?.querySelector('[data-r118-edit-status]');if(note)note.textContent='與目前設定相同';return;}const label=el.dataset.wireName?'線名 '+el.dataset.wireName:el.id==='r124-name'?'模組名稱':'Top 名稱';const domKey=window.WIUInteractionR128.key(el),key=project.workbook.projectId+'::'+domKey;pendingField={element:el,label,key,domKey,projectId:project.workbook.projectId,tab,currentView};fieldDrafts.set(key,pendingField);el.dataset.r118Editing='true';el.setAttribute('aria-description','編輯中；Enter 或 Tab 套用，Esc 取消。');const note=el.closest('td')?.querySelector('[data-r118-edit-status]');if(note)note.textContent='編輯中 · Enter／Tab 套用 · Esc 取消';notifySaveState();}
   function clearPendingField(el){delete el.dataset.r118Editing;for(const [key,d] of fieldDrafts)if(d.element===el)fieldDrafts.delete(key);if(pendingField?.element===el)pendingField=null;notifySaveState();}
-  function handleInput(e){if(e.target.dataset.connection||e.target.dataset.wireName||e.target.dataset.net||e.target.dataset.assign||e.target.id==='a-top-name'){if(e.target.dataset.wireName)e.target.removeAttribute('aria-invalid');setPendingField(e.target);if(e.target.id==='a-top-name')inlineTop();return;}if(e.target.id==='ux-help-search'){helpQuery=e.target.value;clearTimeout(searchTimer);searchTimer=setTimeout(()=>{if(tab!=='help')return;const pos=e.target.selectionStart;render();const input=$('#ux-help-search',shell);input?.focus();input?.setSelectionRange?.(pos,pos);},180);return;}if(e.target.id!=='a-filter')return;if(graphTableOrigin)delete graphTableOrigin.pinKey;filter=e.target.value;clearTimeout(searchTimer);searchTimer=setTimeout(()=>{if(tab!=='connections')return;const focused=document.activeElement?.id==='a-filter',start=e.target.selectionStart,end=e.target.selectionEnd;if(!e.target.isConnected)return;filterTable();if(focused){const input=$('#a-filter',shell);input.focus();input.setSelectionRange?.(start,end);}},85);}
+  function handleInput(e){if(e.target.dataset.wireName||e.target.dataset.net||e.target.dataset.assign||e.target.id==='a-top-name'){if(e.target.dataset.wireName)e.target.removeAttribute('aria-invalid');setPendingField(e.target);if(e.target.id==='a-top-name')inlineTop();return;}if(e.target.id==='ux-help-search'){helpQuery=e.target.value;clearTimeout(searchTimer);searchTimer=setTimeout(()=>{if(tab!=='help')return;const pos=e.target.selectionStart;render();const input=$('#ux-help-search',shell);input?.focus();input?.setSelectionRange?.(pos,pos);},180);return;}if(e.target.id!=='a-filter')return;if(graphTableOrigin)delete graphTableOrigin.pinKey;filter=e.target.value;clearTimeout(searchTimer);searchTimer=setTimeout(()=>{if(tab!=='connections')return;const focused=document.activeElement?.id==='a-filter',start=e.target.selectionStart,end=e.target.selectionEnd;if(!e.target.isConnected)return;filterTable();if(focused){const input=$('#a-filter',shell);input.focus();input.setSelectionRange?.(start,end);}},85);}
   for(const el of [shell,switchbar])el.addEventListener('input',handleInput);
-  window.addEventListener('keydown',e=>{if(e.target.closest?.('.wiu-deck'))return;const el=e.target;if(e.isComposing||e.keyCode===229||!(el?.dataset?.connection||el?.dataset?.net||el?.dataset?.assign||el?.id==='a-top-name'))return;if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();el.value=el.defaultValue;clearPendingField(el);window.WIUTextEditing?.reset(el);const note=el.closest('td')?.querySelector('[data-r118-edit-status]');if(note)note.textContent='已取消輸入';el.blur();inlineTop();}else if(e.key==='Enter'&&!el.matches('.r132-review-table input[data-connection]')){e.preventDefault();e.stopImmediatePropagation();el.blur();}},true);
   window.addEventListener('fullscreenchange',()=>{if(window.WIUPresentation?.isOpen())return;document.body.classList.toggle('r82-fullscreen',!!document.fullscreenElement);const button=$('[data-action="graph-fullscreen"]',shell);if(button)button.textContent='⛶ 全螢幕看圖 F5';const exit=$('[data-fullscreen-exit]',shell);if(exit)exit.hidden=!(document.fullscreenElement||graphFocus);applyGraphZoom();});
   function applyWireField(el){
     if(el.value===el.defaultValue){el.removeAttribute('aria-invalid');clearPendingField(el);el.readOnly=true;delete el.dataset.wireEditing;return true;}
@@ -3706,44 +3696,6 @@ function arrImportChanges(changes){return changes?.length?'<ul>'+changes.map(c=>
   }
   function cancelWireField(el){el.value=el.defaultValue;el.removeAttribute('aria-invalid');clearPendingField(el);window.WIUTextEditing?.reset(el);el.readOnly=true;delete el.dataset.wireEditing;el.blur();}
   shell.addEventListener('keydown',e=>{if(e.isComposing||e.keyCode===229||!e.target.matches('[data-wire-name]')||e.target.readOnly)return;if(e.key==='Escape'){e.preventDefault();cancelWireField(e.target);e.stopImmediatePropagation();}if(e.key==='Enter'||e.key==='Tab'){if(e.key==='Enter')e.preventDefault();if(applyWireField(e.target))e.target.blur();else e.preventDefault();e.stopImmediatePropagation();}},true);
-  function applyCellBinding(el){
-    if(el.value===el.defaultValue){clearPendingField(el);return;}
-    const r=A.pinRows(project).find(row=>row.key===el.dataset.connection);
-    if(!r)return;
-    const expr=el.value.trim()||null,pin=r.instanceName+'.'+r.port.name,t=wireText;
-    let net;
-    try{if(expr&&r.expr!==expr)net=R119.newWire(project,expr,r);}
-    catch(error){el.setAttribute('aria-invalid','true');throw Error(pin+' · '+R119.wiringMessage({code:'PASTE_RANGE',message:error.message}));}
-    const similar=net&&R119.similarName(project.nets,expr);
-    const kind=net?.direction==='input'?'Top input':net?.direction==='inout'?'Top inout':t('內部線','internal wire');
-    const submit=()=>{
-      rememberEdit(r.key);
-      commit(()=>{
-        if(net)project.nets.push(net);
-        A.applyConnections(project,[{instance:r.instance,port:r.port.name,expr}]);project.orgEdited=true;
-      },net?t('已建立 '+kind+' '+net.name+net.range+'. Ctrl+Z 可復原.','Created '+kind+' '+net.name+net.range+'. Ctrl+Z to undo.'):null,{label:(net?t('新增 '+net.name+' 並接到 ','Connect new '+net.name+' to '):t('修改接線 ','Edit connection '))+pin});
-      if(net)$('#a-net-list',shell)?.replaceChildren();
-    };
-    clearPendingField(el);
-    const note=el.closest('td')?.querySelector('[data-r118-edit-status]');
-    if(net&&(similar||r.expr!=null||/^(NC|UNSET)$/i.test(expr))){
-      const before=JSON.stringify(project);
-      el.value=el.defaultValue;window.WIUTextEditing?.reset(el);if(note)note.textContent='';
-      openDialog(t('確認建立','Create ')+kind, '<p><code>'+esc(pin)+'</code> '+(net.direction==='input'?'←':net.direction==='inout'?'↔':'→')+' <b>'+esc(net.name+net.range)+'</b></p>'+
-        (similar?'<p>'+t('已有相近線名 ','Similar name ')+'<b>'+esc(similar)+'</b>. '+t('若為拼字錯誤, 請關閉後改用既有線名.','Close this dialog to use the existing net instead.')+'</p>':'')+
-        (r.expr!=null?'<p>'+t('將取代原設定 ','This replaces ')+'<code>'+esc(r.expr||'NC')+'</code>.</p>':'')+
-        (/^(NC|UNSET)$/i.test(expr)?'<p>'+t('此處會建立同名線. 要刻意不接請用左側選單, 清除設定請留空.','This creates a new net. Select NC to leave open, or clear the field to unset.')+'</p>':''),t('建立 '+kind+' 並接線','Create and connect'),()=>{
-          if(JSON.stringify(project)!==before)throw Error(t('專案已變更, 請重新輸入.','Project changed. Enter the connection again.'));
-          dialog.close();submit();
-        });
-      dialogOpener=el;return;
-    }
-    if(r.expr!==expr)submit();
-    el.defaultValue=el.value;window.WIUTextEditing?.reset(el);
-    if(note)note.textContent=expr===null?t('未設定 (非 NC)','Unset (not NC)'):t('已套用','Applied');
-    const mode=el.closest('td')?.querySelector('[data-binding-mode]');if(mode)mode.value=HF.bindingKind(expr);
-  }
-
   function handleChange(e){safe(()=>{const el=e.target;
     if(el.dataset.layoutWidth){const width=Number(el.value);if(!Number.isFinite(width)||width<580||width>20000)throw Error('寬度需介於 580 與 20000。');changeInstanceLayout(el.dataset.layoutWidth,{width});return;}
     if(el.id==='r95-instance-select'){selectGraphInstance(el.value);return;}
@@ -3751,15 +3703,14 @@ function arrImportChanges(changes){return changes?.length?'<ul>'+changes.map(c=>
     if(el.dataset.groupColor){commit(()=>{const st=window.WIUDiagramStyle.settings(project);st.colors={...st.colors,[el.dataset.groupColor]:el.value};project.workbook.topStyle=st;});return;}
     if(el.dataset.wireName){applyWireField(el);return;}
 
-    quietEdit=!!(el.dataset.connection||el.dataset.net||el.dataset.assign||el.dataset.format||['a-top-name','a-advanced','a-prelude'].includes(el.id));try{
+    quietEdit=!!(el.dataset.net||el.dataset.assign||el.dataset.format||['a-top-name','a-advanced','a-prelude'].includes(el.id));try{
     if(el.id==='a-top-name'){const value=el.value.trim();clearPendingField(el);if(project.top!==value)commit(()=>{project.top=value;project.orgEdited=true;},null,{label:'Top 改名：'+project.top+' → '+value});el.defaultValue=value;if(currentView==='diagram')refreshSheet();}
     else if(el.id==='a-filter'){filter=el.value;}
     else if(el.id==='a-instance-filter'){if(graphTableOrigin?.pinKey){delete graphTableOrigin.pinKey;filter='';}instanceFilter=el.value;if($('#a-filter',shell))$('#a-filter',shell).value=filter;filterTable();}
     else if(el.id==='a-unbound'){onlyUnbound=el.checked;filterTable();}
     else if(el.id==='a-select-all'){const keys=filteredKeys();keys.forEach(k=>el.checked?selected.add(k):selected.delete(k));updateConnectionSelection();}
     else if(el.dataset.pinSelect){el.checked?selected.add(el.dataset.pinSelect):selected.delete(el.dataset.pinSelect);if(el.checked)focusedPin=el.dataset.pinSelect;updateConnectionSelection();}
-    else if(el.dataset.connection)applyCellBinding(el);
-    else if(el.dataset.bindingMode){const r=A.pinRows(project).find(r=>r.key===el.dataset.bindingMode);if(!r)return;const mode=el.value;el.value=HF.bindingKind(r.expr);if(mode==='net'){$('[data-connection="'+CSS.escape(r.key)+'"]',shell)?.focus();toast('輸入線或運算式；Enter／Tab 套用，Esc 取消。');return;}if(mode==='constant'){constantForm(new Set([r.key]),HF.bindingKind(r.expr)==='constant'?r.expr:"1'b0");return;}const expr=mode==='open'?'':null;if(expr===r.expr)return;rememberEdit(r.key);if(mode==='open'&&r.port.direction==='input'){changePlan('確認刻意浮接輸入',[{instance:r.instance,port:r.port.name,expr}]);return;}commit(()=>{A.applyConnections(project,[{instance:r.instance,port:r.port.name,expr}]);project.orgEdited=true;},mode==='open'?'已設為刻意不接；可復原。':'已取消設定；此接腳仍待處理。',{label:(mode==='open'?'刻意不接 ':'取消設定 ')+r.instanceName+'.'+r.port.name});}
+    else if(el.dataset.bindingMode){const r=A.pinRows(project).find(r=>r.key===el.dataset.bindingMode);if(!r)return;const mode=el.value;el.value=HF.bindingKind(r.expr);if(mode==='net'){$('[data-connection="'+CSS.escape(r.key)+'"]',shell)?.focus();toast('輸入線或運算式；Enter／Tab 套用，Esc 取消。');return;}if(mode==='constant'){constantForm(new Set([r.key]),HF.bindingKind(r.expr)==='constant'?r.expr:"1'b0",r.expr?null:pinEditors.constant(r));return;}const expr=mode==='open'?'':null;if(expr===r.expr)return;rememberEdit(r.key);if(mode==='open'&&r.expr){changePlan(r.port.direction==='input'?'確認刻意浮接輸入':'確認刻意不接 NC',[{instance:r.instance,port:r.port.name,expr}]);return;}applyPins(connection.apply(project,[{key:r.key,portId:r.port.id,expr}]).project,(mode==='open'?'刻意不接 ':'取消設定 ')+r.instanceName+'.'+r.port.name,mode==='open'?'已設為刻意不接；可復原。':'已取消設定；此接腳仍待處理。',true);const field=$('input[data-connection="'+CSS.escape(r.key)+'"]',shell);if(field)field.value=field.defaultValue='';el.value=mode;}
     else if(el.dataset.net){if(el.type!=='checkbox'&&el.value===el.defaultValue){clearPendingField(el);return;}const n=project.nets.find(n=>n.id===el.dataset.net);try{commit(()=>{if(el.dataset.field==='name')A.renameNet(project,n.id,el.value.trim());else n[el.dataset.field]=el.type==='checkbox'?el.checked:el.value.trim();project.orgEdited=true;});el.defaultValue=el.value;el.removeAttribute('aria-invalid');clearPendingField(el);window.WIUTextEditing?.reset(el);}catch(err){el.setAttribute('aria-invalid','true');setPendingField(el);throw err;}}
     else if(el.dataset.assign){if(el.value===el.defaultValue){clearPendingField(el);return;}commit(()=>{project.assigns.find(a=>a.id===el.dataset.assign)[el.dataset.field]=el.value.trim();project.orgEdited=true;});el.defaultValue=el.value;clearPendingField(el);window.WIUTextEditing?.reset(el);}
     else if(el.dataset.format)commit(()=>{project.formats=el.checked?[...new Set(project.formats.concat(el.dataset.format))]:project.formats.filter(f=>f!==el.dataset.format);project.orgEdited=true;});
@@ -3772,22 +3723,8 @@ function arrImportChanges(changes){return changes?.length?'<ul>'+changes.map(c=>
   for(const el of [shell,switchbar])el.addEventListener('change',handleChange);shell.addEventListener('focusout',e=>{if(e.target.dataset.wireName&&e.target.dataset.wireEditing==='true'&&e.target.getAttribute('aria-invalid')!=='true')applyWireField(e.target);});
   fileInput.addEventListener('change',async()=>{try{const files=[...fileInput.files];if(!files.length)return;if(files.some(f=>f.size>12*1024*1024))throw Error('單一檔案請小於 12 MB。');if(fileMode==='rtl'){const result={modules:[],issues:[],sources:[]};for(const f of files){const parsed=P.parseRtl(await f.text(),{config:project.defineConfig,filename:f.name});result.sources.push(...parsed.sources);parsed.modules.forEach(m=>m.filename=f.name);result.modules.push(...parsed.modules);result.issues.push(...parsed.issues);}importRtl(result,fileInput.dataset.moduleTarget||'');return;}const file=files[0];if(fileMode==='defines'){defineUI.imported(await file.text(),file.name);return;}if(fileMode==='define-include'){defineUI.includeEdit(null,await file.text(),file.name);return;}if(fileMode==='org'){previewOrg(await file.text(),file.name);return;}if(/\.(v|sv)$/i.test(file.name)){const result=P.parseRtl(await file.text(),{config:project.defineConfig,filename:file.name});result.modules.forEach(m=>m.filename=file.name);importRtl(result);return;}if(!/\.json$/i.test(file.name)&&!/^\s*\{/.test(await file.slice(0,512).text())){dialog.close();await window.__WSS_TEST__.loadProjectFile(file);return;}const data=JSON.parse(await file.text());if(data.format==='WrapItfUp-assembly'||data.schemaVersion!==undefined)previewWorkbook(data);else readLegacyDiagram(data);}catch(e){toast('載入失敗：'+e.message);}});
   // Capture before legacy shortcuts; only consume keys handled here, so native text editing survives.
-  window.addEventListener('keydown',e=>{if(e.target.closest?.('.wiu-deck'))return;if(e.isComposing||e.keyCode===229||window.WIUManualOpen||e.target.closest?.('.sketch170 input,#wiu-graph-title-editor,#r111-find,.wire-inline-editor,.wiu-create-module,#fg-tool-search,.fg-tool-row,#wiu-link-expr'))return;if(tourStep>=0&&e.key==='Escape'){closeTour();return;}if(currentView!=='assembly'&&!dialog.open)return;const mod=e.ctrlKey||e.metaKey,k=e.key.toLowerCase(),editing=/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName);if(e.target.closest?.('.pt-sheet')&&!(mod&&['s','o','z','y'].includes(k)))return;if((e.altKey&&e.target.closest?.('[data-top-drag]'))||(e.key.startsWith('Arrow')&&e.target.closest?.('[data-wire-route]')))return;if(!mod&&e.target.closest?.('.r141-architecture,.r145-pair,.wiu-system'))return;e.stopImmediatePropagation();if(dialog.open)return;if(rowKeyAction(e)){e.preventDefault();return}if(e.key==='Escape'&&graphStart){finishGraphConnection();refreshGraphConnection();return;}if(e.target.matches('.r132-review-table input[data-connection]')&&!mod&&!e.altKey){
-      const field=e.target,row=field.closest('tr');
-      
-      if(e.key==='Tab'||e.key==='Enter'){
-        const adjacent=e.shiftKey?row.previousElementSibling:row.nextElementSibling;
-        const next=e.key==='Tab'?adjacent?.querySelector('input[data-connection]'):row.querySelector(e.shiftKey?'[data-binding-mode]':'[data-action=pin-connect]');
-        if(next){
-          e.preventDefault();const key=next.closest('tr').dataset.rowKey,selector=e.key==='Tab'?'input[data-connection]':e.shiftKey?'[data-binding-mode]':'[data-action=pin-connect]';
-          field.blur();
-          if(dialog.open||field.getAttribute('aria-invalid')==='true')return;
-          const to=next.isConnected?next:shell.querySelector('tr[data-row-key="'+CSS.escape(key)+'"] '+selector);
-          to?.focus();if(to?.tagName==='INPUT')to.select();return;
-        }
-      }
-    }
-    if(e.target.dataset.wireName&&e.key==='Escape'){e.preventDefault();cancelWireField(e.target);return;}if(e.key==='Enter'&&editing&&e.target.tagName!=='TEXTAREA'){e.preventDefault();if(e.target.dataset.wireName&&!applyWireField(e.target))return;e.target.blur();return;}if(mod&&k==='s'){e.preventDefault();saveProject();}else if(mod&&k==='o'){e.preventDefault();pick('project');}else if(mod&&!editing&&(k==='z'||k==='y')){e.preventDefault();k==='y'||e.shiftKey?redo():undo();}},true);
+  window.addEventListener('keydown',e=>{if(e.target.closest?.('.wiu-deck'))return;if(e.defaultPrevented||e.isComposing||e.keyCode===229||window.WIUManualOpen||e.target.closest?.('.sketch170 input,[data-session-input],#r111-find,.wire-inline-editor,.wiu-create-module,#fg-tool-search,.fg-tool-row,#wiu-link-expr'))return;if(tourStep>=0&&e.key==='Escape'){closeTour();return;}if(currentView!=='assembly'&&!dialog.open)return;const mod=e.ctrlKey||e.metaKey,k=e.key.toLowerCase(),editing=/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName);if(e.target.closest?.('.pt-sheet')&&!(mod&&['s','o','z','y'].includes(k)))return;if((e.altKey&&e.target.closest?.('[data-top-drag]'))||(e.key.startsWith('Arrow')&&e.target.closest?.('[data-wire-route]')))return;if(!mod&&e.target.closest?.('.r141-architecture,.r145-pair,.wiu-system'))return;e.stopImmediatePropagation();if(dialog.open)return;if(rowKeyAction(e)){e.preventDefault();return}if(e.key==='Escape'&&graphStart){finishGraphConnection();refreshGraphConnection();return;}
+    if(e.target.dataset.wireName&&e.key==='Escape'){e.preventDefault();cancelWireField(e.target);return;}if(e.key==='Enter'&&editing&&e.target.tagName!=='TEXTAREA'){e.preventDefault();if(e.target.dataset.wireName&&!applyWireField(e.target))return;e.target.blur();return;}if(mod&&k==='s'){e.preventDefault();saveProject();}else if(mod&&k==='o'){e.preventDefault();if(finishEdit())pick('project');}else if(mod&&!editing&&(k==='z'||k==='y')){e.preventDefault();k==='y'||e.shiftKey?redo():undo();}},true);
   window.addEventListener('beforeunload',e=>{if(saveTimer)writeDraft();if(dirty()||practiceReturn&&JSON.stringify(practiceReturn.project)!==practiceReturn.saved){e.preventDefault();e.returnValue='';}});
   window.WIUWorkspaceUI={selectionContext:()=>{const o=graphObject;if(!o)return null;const i=o.kind==='instance'&&project.instances.find(i=>i.id===o.id),m=i&&project.modules.find(m=>m.name===i.module);return {...o,name:i?.name||o.id,moduleId:m?.id,moduleName:m?.name,count:graphNetFocus.size};},dispatch:(button,event)=>safe(()=>button.dataset.tab?go(button.dataset.tab):actions[button.dataset.action]?.(button,event)),context:()=>UI.tabs(tab==='connections'?'table':tab,!!connectionScope),moduleContext:()=>diagramBar.hidden?'':diagramBar.innerHTML,zoom:setGraphZoom};
   window.__WIU_ASSEMBLY__={getProject:()=>A.clone(project),loadProject:p=>{graphNeedsPrepare=true;graphNetFocus.clear();graphDirectNetFocus.clear();graphGroupFocus.clear();graphObject=null;graphTableOrigin=null;graphPinHint='';graphStart='';graphConnectMode=false;graphQuickConnect=false;return commit(()=>{project=W.normalize(p);resetFilters();focusedPin='';lessonTask='';tab=L.isLearning(project)?'lesson':'connections';});},render,view,issues,getSession:()=>({kind:sessionKind,activeModule,workspace:workspace()}),openSheet,snapshot:workbookSnapshot,learningTasks:()=>L?.tasks(project)||[]};

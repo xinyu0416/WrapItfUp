@@ -1,3 +1,11 @@
+# WrapItfUp r175.6
+
+[網站 / Live app](https://xinyu0416.github.io/WrapItfUp/) · [離線版 / Offline](README.md#offline) · [驗證 / Verification](docs/VERIFICATION-r175.6.md)
+
+- 網站和單檔版為 r175.6, MCP 與 npm 套件版號為 0.175.6. 離線檔名為 `WrapItfUp-r175.6-offline.html`.
+- 沿用 r175.6 的編輯和匯出方式. 與 r173 相比, 對外線可分側設定名稱和箭頭, 主要路徑優先降低交叉. 接線表可連續輸入並檢查運算式, 方塊清單可在原圖定位.
+- The site and offline file use r175.6. The matching MCP package version is 0.175.6. This release keeps the reviewed r175.6 export formats. Since r173, boundary names and arrows are independent, main paths reduce crossings, table edits support continuous entry and the module list selects blocks in place.
+
 # WrapItfUp r173 · 2026-12-28
 
 [開啟網站 / Live app](https://xinyu0416.github.io/WrapItfUp/) · [離線版 / Offline](README.md#offline) · [驗證與限制 / Verification](docs/VERIFICATION-r173.md)

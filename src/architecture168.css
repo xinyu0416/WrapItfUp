@@ -17,6 +17,21 @@ body .a-panel .r141-architecture.work168{display:grid;grid-template-rows:42px mi
 body .work168 .r141-toolbar{flex-wrap:nowrap;overflow:visible;z-index:5;position:relative;min-height:0;border-bottom:1px solid #d4dfe2}
 .work168 .tools168,.work168 .modes168,.work168 .slides-dock,.work168 .files168{display:flex;align-items:center;gap:2px;flex:none}
 .work168 .tools168{margin-left:auto}
+/* The path itself stays clickable. Keep just one one-level-up button on the drawing. */
+body:has(.work168 .hierarchy-nav) .wiu-main .h-path [data-action=h-up]{display:none}
+.work168 .hierarchy-nav{display:flex;align-items:center;gap:2px;flex:none;padding-right:6px;border-right:1px solid #d9e2e5}
+.work168 .hierarchy-nav>span{display:flex}
+.work168 .r141-toolbar .hierarchy-nav button{display:inline-flex;justify-content:center;align-items:center;gap:5px;min-width:32px;height:30px;padding:0 5px;color:#19495a}
+.work168 .r141-toolbar .hierarchy-nav button:disabled{opacity:1;color:#94a3ae;pointer-events:none}
+.work168 .hierarchy-nav button:enabled:hover{background:#e3f3ef;color:#00675e}
+.work168 .hierarchy-nav svg{display:block;pointer-events:none}
+.work168 .hierarchy-nav button span{display:none}
+@container (min-width:900px){
+ .work168 .r141-toolbar:not(:has(.modes168)) .hierarchy-nav button span{display:inline}
+}
+@container (min-width:1340px){
+ .work168 .hierarchy-nav button span{display:inline}
+}
 .work168 .modes168{padding-right:6px;border-right:1px solid #d9e2e5}
 .work168 .modes168 button{min-width:66px}
 .work168 kbd{font:600 11px/1.3 ui-monospace,Consolas,monospace;color:#486275;background:#f3f6f8;border:1px solid #dce4e8;padding:0 3px;border-radius:3px}
@@ -51,15 +66,18 @@ body .work168 .r141-toolbar{flex-wrap:nowrap;overflow:visible;z-index:5;position
 .work168 .draft168 label{display:grid;gap:4px;color:#35505e;overflow-wrap:anywhere}
 .work168 .draft168 input{width:100%;min-width:0}
 .readonly168 .r141-architecture :is([data-arch-action="table"],[data-arch-action="settings"],[data-arch-action="bundle"],[data-arch-action="pair"]){display:none!important}
-@container (max-width:1100px){
+@container (max-width:1190px){
  .work168 .r141-toolbar{gap:2px!important;padding-inline:4px!important}
- .work168 .r141-toolbar button,.work168 .more168>summary{padding-inline:5px!important;font-size:12px!important}
+ body .fg-shell .a-panel .work168 .r141-toolbar :is(button,.more168>summary,.layer-menu>summary){padding-inline:var(--toolbar-padding,4px)!important;font-size:12px!important}
  .work168 .modes168 button{min-width:54px}
 }
-@container (max-width:930px){
- .work168 .r141-toolbar [data-duplicate168],.work168 .r141-toolbar>button svg,.work168 [data-action=quick-link]{display:none}
+@container (max-width:1080px){
+ .work168 .r141-toolbar .modes168 kbd,.work168 .r141-toolbar>button svg{display:none}
+ .work168 .r141-toolbar .modes168 button{min-width:36px}
+ .work168 .r141-toolbar{--toolbar-padding:3px}
+ body .fg-shell .a-panel .work168 .r141-toolbar .slides-dock{gap:0;padding-inline:2px}
 }
-@container (max-width:800px){
+@container (max-width:929px){
  .work168 .r141-toolbar{overflow-x:auto!important;scrollbar-width:thin}
  .work168 .arch-foot168{padding-inline:3px;gap:2px}
  .work168 .arch-foot168 button{padding-inline:4px;font-size:12px}

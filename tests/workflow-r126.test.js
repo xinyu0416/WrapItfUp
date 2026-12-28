@@ -24,9 +24,45 @@ test('adding 10 pins is one candidate project and preserves existing wiring',()=
 test('paste accepts Tab and unambiguous whitespace, preserves expressions and reports exact editable rows',()=>{const p=five();p.nets.push({id:'bus',name:'bus',range:'[7:0]',direction:'input'});const r=R.pastedConnections(p,"ChannelPort_inst0.req\tbus\nChannelPort_inst1.req  bus\nChannelPort_inst2.req  {bus[3:0], bus[3:0]}\nmissing.req\tbus");assert.equal(r.changes.length,3);assert.equal(r.rows[3].line,4);assert.match(r.rows[3].errors[0],/找不到/);assert.equal(r.errors.length,1);assert.equal(p.connections.length,0);});
 test('paste consolidates malformed formats and identifies unknown signal names',()=>{const p=five(),r=R.pastedConnections(p,'bad\nbad2\nChannelPort_inst0.req\tmissing_bus');assert.equal(r.errors.filter(e=>/格式不完整/.test(e)).length,1);assert.match(r.rows[2].errors[0],/^找不到線名 missing_bus$/);});
 test('independent instance overrides survive save/reload and both org and RTL exports',()=>{const p=five();p.instances[0].parameters.WIDTH='16';p.instances[1].parameters.WIDTH='32';for(const row of A.pinRows(p))p.connections.push({id:row.key.replace('::','_'),instance:row.instance,port:row.port.name,expr:row.port.direction==='input'?(row.instance==='port0'?"16'd0":row.instance==='port1'?"32'd0":row.instance.startsWith('port')?"8'd0":"1'b0") :''});const q=W.read(W.envelope(p)).project;assert.equal(q.instances[0].parameters.WIDTH,'16');assert.equal(q.instances[1].parameters.WIDTH,'32');assert.equal(C.instanceParameterRows(q,q.instances[2])[0].source,'default');assert.equal(C.instanceParameterRows(q,q.instances[0])[0].source,'override');assert.match(C.exportVerilog(q),/\.WIDTH\(16\)/);assert.match(C.exportVerilog(q),/\.WIDTH\(32\)/);assert.match(C.exportOrg(q),/16/);assert.match(C.exportOrg(q),/32/);assert.deepEqual(K.files(q).filter(f=>/\.v\.org$|\.v$|\.cfg$/.test(f.path)),K.files(p).filter(f=>/\.v\.org$|\.v$|\.cfg$/.test(f.path)));});
-test('18 files transfer through real bash receiver in three batches of 15 total segments with hashes verified',async()=>{
+// Use the generated receiver on Windows too. Only the Python executable
+// and the POSIX output directory need translating to their native paths.
+function receiveWindows(transfer,dir,input){
+ const python=require('./fixtures/host-python.cjs');
+ const run=(args,data)=>execFileSync(python,args,{input:data,encoding:'utf8',windowsHide:true,timeout:15000});
+ const args=JSON.parse(run(['-c','import json,shlex,sys; print(json.dumps(shlex.split(sys.stdin.read())))'],transfer.command));
+ assert.equal(args.length,7);
+ assert.deepEqual(args.slice(0,3),['python3','-u','-c']);
+ assert.deepEqual(args.slice(4),[transfer.target,transfer.id,'15']);
+ const leaf='wiu-'+transfer.id.slice(0,16);
+ assert.equal(transfer.directory,transfer.target+'/'+leaf);
+ args[4]=dir;
+ return {log:run(args.slice(1),input),local:{...transfer,directory:path.join(dir,leaf)}};
+}
+const windows=process.platform==='win32';
+test('18 files transfer through real '+(windows?'Windows Python':'bash')+' receiver in three batches of 15 total segments with hashes verified',async()=>{
  let seed=123456789;const random=()=>{seed^=seed<<13;seed^=seed>>>17;seed^=seed<<5;return (seed>>>0).toString(36);};let files,transfer;
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'wiu-transfer-'));
- try{for(let size=1800;size<2700;size+=50){seed=123456789;files=Array.from({length:18},(_,i)=>({path:'public_'+i+'.txt',text:Array.from({length:size},()=>random()).join('').slice(0,size)}));transfer=await T.prepare(files,dir);if(transfer.chunks.length===15)break;}assert.equal(transfer.chunks.length,15);const batches=[];for(let i=0;i<15;i+=5)batches.push(transfer.chunks.slice(i,i+5).join('\n'));assert.equal(batches.length,3);const log=execFileSync('bash',['-c',transfer.command],{input:batches.join('\n')+'\nCHECK\n',encoding:'utf8',timeout:15000});assert.ok(T.receipt(transfer,log).verified);for(const f of files)assert.equal(fs.readFileSync(path.join(transfer.directory,f.path),'utf8'),f.text);assert.equal(T.receipt(transfer,log).generation,'unverified');assert.equal(T.receipt(transfer,'COMPLETE: '+transfer.directory).verified,false);assert.equal(T.receipt(transfer,'COMPLETE: /tmp/wrong').received,false);
+ const target=windows?'/wiu-output':dir;
+ try{
+  for(let size=1800;size<2700;size+=50){
+   seed=123456789;
+   files=Array.from({length:18},(_,i)=>({path:'public_'+i+'.txt',text:Array.from({length:size},()=>random()).join('').slice(0,size)}));
+   transfer=await T.prepare(files,target);
+   if(transfer.chunks.length===15)break;
+  }
+  assert.equal(transfer.target,target);
+  assert.equal(transfer.chunks.length,15);
+  const batches=[];
+  for(let i=0;i<15;i+=5)batches.push(transfer.chunks.slice(i,i+5).join('\n'));
+  assert.equal(batches.length,3);
+  const input=batches.join('\n')+'\nCHECK\n';
+  const {log,local}=windows?receiveWindows(transfer,dir,input):{
+   log:execFileSync('bash',['-c',transfer.command],{input,encoding:'utf8',timeout:15000}),local:transfer
+  };
+  assert.ok(T.receipt(local,log).verified);
+  for(const f of files)assert.equal(fs.readFileSync(path.join(local.directory,f.path),'utf8'),f.text);
+  assert.equal(T.receipt(local,log).generation,'unverified');
+  assert.equal(T.receipt(local,'COMPLETE: '+local.directory).verified,false);
+  assert.equal(T.receipt(local,'COMPLETE: /tmp/wrong').received,false);
  }finally{fs.rmSync(dir,{recursive:true,force:true});}
 });

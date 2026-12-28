@@ -20,7 +20,10 @@ test('presentation export preserves Top labels, wires, native arrow outlines and
   for(const n of p.nets)if(n.direction!=='wire')n.group='介面';
   const m=D.model(p,N.index(p)),{svg}=A.draw(m,p),source=script(svg,p.top);
   assert.match(source,/CreateObject\("Visio.Application"\)/);
-  assert.match(source,/Top_晶片/);assert.match(source,/TOP IN/);
+  assert.match(source,/Top_晶片/);assert.doesNotMatch(source,/TOP (?:IN|OUT)\b/);
+  // Two boundary arrows and two internal arrows, including their actual edge labels.
+  assert.equal((source.match(/^stage = "WIU_Arrow/gm)||[]).length,4);
+  assert.equal((source.match(/介面\s+8b/g)||[]).length,2);
   assert.match(source,/介面/);assert.match(source,/WIU_Arrow/);
   assert.match(source,/DrawRectangle/);assert.match(source,/DrawLine/);
   assert.match(source,/Geometry1.X1/);assert.match(source,/Microsoft JhengHei/);

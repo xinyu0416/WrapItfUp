@@ -1,7 +1,7 @@
-# WrapItfUp r173 工作區 / Workspace
+# WrapItfUp r175.6 工作區 / Workspace
 
 1. 畫圖後用 S 選取兩個方塊, 右鍵「加外框」, 輸入名稱並按 Enter. 拖曳框的空白處即可移動整組. 選中外框按 Delete 只會移除框.
-2. 在線上按右鍵可反轉或切換雙向箭頭. 右側改顯示名稱與位寬. 草圖以實線輸出, 圖片不顯示接腳進度.
+2. 在線上按右鍵可反轉或切換雙向箭頭. 右側可改顯示名稱和草圖線位寬. 草圖以實線輸出, 圖片不顯示接腳進度.
 3. 上方「草圖待接」可開表格補位寬與接腳. 切回「圖」仍可見控制線. 正式線的圖面修改不改電氣方向或位寬.
 
 Press S and select at least two blocks. Right-click, choose Add frame and type a title. Drag a frame to move its members. Delete removes the selected frame only. Right-click a wire to reverse it or toggle arrows at both ends. Presentation arrows do not create RTL inout ports. Sketches draw as solid lines. Complete their pins in the table before exporting RTL.
@@ -20,5 +20,5 @@ Press S and select at least two blocks. Right-click, choose Add frame and type a
 
 - 滑鼠雙擊方塊標題改圖上名稱, 右鍵使用可用的階層命令. 雙擊草圖線的位寬只修改位寬.
 - 在接線表點位寬、方向和狀態只會選取. 請在可編輯的線名欄編輯, 或選取單格後按 F2.
-- 圖面覆寫和電氣宣告可能不同. 位寬輸入後按 Enter 核對. 請參考[驗證與限制](VERIFICATION-r173.md).
+- 正式線的位寬由接腳決定. 若舊標示與 RTL 不同, 可以選擇「改用 RTL 位寬」. 詳見[驗證與限制](VERIFICATION-r175.6.md).
 - [English quick start](../README.md#english) · [r160 guide](https://github.com/xinyu0416/WrapItfUp/blob/2211c33f55044820e23166af5df8d5d5adb409a9/docs/WORKSPACE.md)

@@ -48,20 +48,55 @@ test('offline worker code reuses embedded dependencies, and source build uses ob
 test('export diagnostics never certify or export cached quick geometry',()=>{
  const p=f(1,1);assert.equal(S.create(p,{fast:true}).previewOnly,true);const result=S.exportDrawing(p,{mode:'fixed'});assert.ok(result.vbs.length);assert.equal(S.peek(p).previewOnly,false);
 });
-test('saved drawing snapshot is attached to a copy and cannot invalidate scoped undo/redo',()=>{
+test('worker drawing snapshot is attached to a copy and cannot invalidate scoped undo/redo',()=>{
  const H=require('../src/history'),p=f(2,2),before=clone(p);p.top='PerfTopEdited';const entry={patch:H.changes(before,p)};
- const scene=S.create(p,{full:true}),saved=S.withDrawingSnapshot(p);assert.notEqual(saved,p);assert.equal(p.workbook.graphAutoR99,undefined);assert.equal(Object.keys(saved.workbook.graphAutoR99.routes).length,scene.edges.length);
+ const scene=S.create(p,{full:true}),saved=S.withDrawingSnapshot(p,{forWorker:true});assert.deepEqual(S.withDrawingSnapshot(p),p);assert.notEqual(saved,p);assert.equal(p.workbook.graphAutoR99,undefined);assert.equal(Object.keys(saved.workbook.graphAutoR99.routes).length,scene.edges.length);
  assert.deepEqual(H.apply(p,entry,true),before);assert.deepEqual(H.apply(before,entry,false),p);
  assert.deepEqual(W.read(W.envelope(saved)).project,saved);
  const preview=f(3,3);S.create(preview,{fast:true});assert.equal(S.withDrawingSnapshot(preview),preview);assert.equal(preview.workbook.graphAutoR99,undefined);
+ assert.equal(S.withDrawingSnapshot(preview,{forWorker:true}),preview);
 });
 test('dense interactive worker and immediate VBS export preserve every route and RTL binding',async()=>{
  const p=f(8,16),text='module PerfCell('+p.modules[0].ports.map(v=>v.direction+' [7:0] '+v.name).join(', ')+'); '+Array.from({length:16},(_,i)=>'assign out_p'+i+' = in_p'+i+';').join(' ')+' endmodule';p.rtlSources=[{name:'PerfCell.v',text}];p.modules[0].sourceFilename='PerfCell.v';p.modules[0].originalSource=text;const before=clone(p),preview=S.create(p,{fast:true}),runner=B.createRunner({makeWorker:workerFactory,timeout:30000});
  const result=await runner.run({kind:'route',project:p});assert.equal(result.scene.previewOnly,false);assert.equal(result.scene.boundedRouting,true);
  assert.deepEqual(result.scene.edges.map(e=>[e.source,e.target,e.net]),preview.edges.map(e=>[e.source,e.target,e.net]));
  assert.ok(result.scene.routeQualityR98?.summary?.parallelSpacing);assert.deepEqual(p,before);
- S.prime(p,result.scene);const saved=S.withDrawingSnapshot(p);assert.equal(C.exportVerilog(saved),C.exportVerilog(before));assert.deepEqual(K.files(saved),K.files(before));
+ S.prime(p,result.scene);assert.deepEqual(S.withDrawingSnapshot(p),before);const saved=S.withDrawingSnapshot(p,{forWorker:true});assert.equal(C.exportVerilog(saved),C.exportVerilog(before));assert.deepEqual(K.files(saved),K.files(before));
  const output=await runner.run({kind:'export',project:before,options:{mode:'fixed'}});assert.ok(output.vbs.length>1000);assert.deepEqual(p,before);assert.equal(Object.keys(saved.workbook.graphAutoR99.routes).length,preview.edges.length);
+});
+test('viewing a pin diagram preserves absent and historical snapshots and every route on reopen',()=>{
+ const original=f(3,4),G=S.snapshotScene(original,S.create(original,{full:true}));
+ for(const prior of [null,{...G,autoSize:{...G.autoSize,active:true}},{...G,autoSize:{...G.autoSize,active:false,manual:true}}]){
+  const p=clone(original);
+  if(prior)p.workbook.graphAutoR99=clone(prior);
+  const before=clone(p),shown=S.create(p,{full:true});
+  const saved=S.withDrawingSnapshot(p);
+  const reopened=W.read(JSON.parse(JSON.stringify(W.envelope(saved)))).project;
+  assert.deepEqual(p,before);assert.deepEqual(saved,before);assert.deepEqual(reopened,before);
+  assert.equal(Object.hasOwn(reopened.workbook,'graphAutoR99'),!!prior);
+  if(prior)assert.deepEqual(reopened.workbook.graphAutoR99,prior);
+  // Force a cold rebuild rather than accepting the original cached object.
+  for(let i=0;i<6;i++){const other=f(1,1);other.top='Other'+i;S.create(other);}
+  const built=S.snapshotScene(reopened,S.create(reopened,{full:true}));
+  const expected=S.snapshotScene(before,shown);
+  assert.deepEqual(built.placed,expected.placed);
+  assert.deepEqual(built.routes,expected.routes);
+  assert.deepEqual(reopened,before);
+ }
+});
+test('a worker gets every visible path while a normal save preserves only authored data',async()=>{
+ const p=f(2,3),before=clone(p),scene=S.create(p,{full:true});
+ const payload=S.withDrawingSnapshot(p,{forWorker:true});
+ assert.deepEqual(payload.workbook.graphAutoR99.routes,S.snapshotScene(p,scene).routes);
+ const runner=B.createRunner({makeWorker:workerFactory,timeout:30000});
+ const exported=await runner.run({kind:'export',project:payload,options:{mode:'fixed'}});
+ assert.ok(exported.vbs.length>1000);
+ // A separate geometry pass using those frozen points must reproduce the drawing.
+ const loaded=S.snapshotScene(payload,S.create(payload,{full:true}));
+ assert.deepEqual(loaded.placed,payload.workbook.graphAutoR99.placed);
+ assert.deepEqual(loaded.routes,payload.workbook.graphAutoR99.routes);
+ assert.deepEqual(p,before);assert.deepEqual(S.withDrawingSnapshot(p),before);
+ assert.equal(C.exportVerilog(payload),C.exportVerilog(p));
 });
 test('explicit repair grows congested drawing space, preserves electrical data and supports one undo/redo',async()=>{
  const H=require('../src/history'),p=f(16,16),before=clone(p),runner=B.createRunner({makeWorker:workerFactory,timeout:30000});

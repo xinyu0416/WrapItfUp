@@ -132,9 +132,7 @@ function wireEdit(p,c){
   const n=next.nets.find(t=>t.id===w.id);
   if(c.op==='deleteWire'){
     if(n.direction!=='wire')throw Error('This is a Top pin. Select the sketch ID instead.');
-    A.removeNets(next,[n.id]);
-    if(next.workbook.displayNames?.nets)delete next.workbook.displayNames.nets[n.id];
-    next.orgEdited=true;
+    return {...X.remove(p,{nets:[n.id]}),id:n.id};
   }else{
     if(c.bidirectional!==undefined){
       const edges=branches(next).filter(e=>e.nets.has(n.name));
@@ -290,11 +288,14 @@ function frameLayout(previous,next,commands,preview,layer){
 function batch(project,commands,schemaErrors=[],activeLayer){
   const errors=[...schemaErrors],skip=new Set(errors.map(e=>e.index));
   const changes=[],additions=[];
-  let next=W.normalize(project);
-  const previous=next;
   if(!Array.isArray(commands)||!commands.length){
     return {ok:false,project,errors:[{index:0,op:null,message:'Provide at least one drawing command.'}],changes:[]};
   }
+  // Field edits preserve the browser command's exact write set. Layout
+  // preparation would create workbook.groupDiagram on an imported design.
+  const fieldsOnly=commands.every(c=>['renameBlock','editWire','deleteBlock','deleteWire'].includes(c?.op));
+  let next=fieldsOnly?project:W.normalize(project);
+  const previous=next;
   for(const [index,c] of commands.entries()){
     if(skip.has(index))continue;
     const op=c?.op??null;
@@ -311,7 +312,7 @@ function batch(project,commands,schemaErrors=[],activeLayer){
   }
   let warnings;
   if(changes.length)try{
-    place(previous,next,additions,errors,activeLayer);
+    if(!fieldsOnly)place(previous,next,additions,errors,activeLayer);
     if(!errors.length)warnings=frameWarnings(next,activeLayer);
   }
   catch(e){

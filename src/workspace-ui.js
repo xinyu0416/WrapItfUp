@@ -55,6 +55,9 @@ function tabs(active,scoped=false,multi=false){
  }
  return '<nav class="wiu-top-tabs" aria-label="圖面檢視"><div class="wiu-segment">'+command('group-view','架構圖','','',selected(active==='groupGraph'))+command('graph-table','接線表')+'</div>'+range+'</nav>';
 }
+function pictureVisio(all){
+ return command('view-output',all?'Visio · 圖片版 (全部階層)':'Visio · 圖片版','','','data-output="'+(all?'visioImageAll':'visioImage')+'"');
+}
 function drawingCommands(view){
  if(view!=='groupGraph'&&view!=='system')return '';
  return [['copy','複製圖片'],['png','PNG'],['svg','SVG'],['visio','Visio · .vsdx']].map(([k,t])=>command('view-output',t,'','','data-output="'+k+'"')).join('');
@@ -85,7 +88,7 @@ function header(o){
  const engineering=command('delivery-org','org')+command('delivery-empty','Empty')+command('bundle-open','Linux 工作包');
  const slides=command('view-output','簡報 16:9','','','data-output="slide"');
  const visioAdvanced=(o.hasBodies?command('view-output','Visio · 全部階層 (.vsdx)','','','data-output="visioAll"'):'')+
-   (drawing?command('view-output','Visio · VBS','','','data-output="vbs"')+slides:'');
+   (drawing?pictureVisio(!!o.hasBodies)+command('view-output','Visio · VBS','','','data-output="vbs"')+slides:'');
  const output=o.readOnly?menu('匯出',current+advanced(visioAdvanced),'wiu-output-menu'):menu('匯出',current+command('delivery-rtl','RTL')+
     advanced(visioAdvanced+engineering+files),'wiu-output-menu');
  const alert=save.draftStatus==='failed'?'草稿暫存失敗':save.pendingEdit?'欄位待套用':'';
@@ -99,6 +102,6 @@ function graphToolbar({add,connect,groupOptions,multi,layout,instanceSelect,rout
  '<strong>追蹤</strong>'+groupOptions+command('group-match','分組接腳配對')+instanceSelect+command('graph-instance-params','名稱與參數覆寫')+command('workspace-focus','專注編輯');
  return `<div class="wb-canvas-head r82-toolbar wiu-graph-tools" data-r120="1">${tabs('graph',false,multi)}${add}${command('graph-find','找訊號','search','wiu-search','title="搜尋目前的圖 Ctrl+F"')}${connect}<i class="work-separator"></i>${command('graph-optimize','自動走線','route','wiu-auto-route','title="先預覽自動走線結果，確認後才套用"')}${layout}${command('rtl-preview-toggle','RTL 預覽')}${menu('更多',options)}${command('workspace-present','','fit','wiu-symbol','title="展示目前畫面 F5" aria-label="全螢幕展示"')}${routingStatus||''}</div>`;
 }
-root.WIUWorkspaceView={drawingCommands,header,tabs,destinations,designNav,finder,graphToolbar,command,icon};
+root.WIUWorkspaceView={drawingCommands,pictureVisio,header,tabs,destinations,designNav,finder,graphToolbar,command,icon};
 if(typeof module==='object')module.exports=root.WIUWorkspaceView;
 })(globalThis);

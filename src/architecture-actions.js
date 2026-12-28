@@ -3,10 +3,11 @@
 (function(root,factory){
   'use strict';
   const api=factory(root.WIUCore||require('./assembly-core'),root.WIUWorkbook||require('./workbook'),
-    root.WIUActions||require('./assembly-actions'),root.WIUGraphWiring||require('./graph-wiring'));
+    root.WIUActions||require('./assembly-actions'),root.WIUGraphWiring||require('./graph-wiring'),
+    typeof module==='object'&&module.exports?require('./commands/remove'):root.WIUCommands);
   if(typeof module==='object'&&module.exports)module.exports=api;
   root.WIUArchitectureActions=api;
-})(globalThis,function(C,W,A,G){
+})(globalThis,function(C,W,A,G,commands){
   'use strict';
   const uid=()=> 'arch_'+Math.random().toString(36).slice(2,12);
   const text=x=>String(x??'').trim();
@@ -174,21 +175,7 @@
     let n=1;while(taken.has(prefix+n))n++;
     return prefix+n;
   }
-  // The first name of an owned, unshared block can seed the module name.
-  // Imported modules and later aliases never rewrite source or instance IDs.
-  function label(project,id,value){
-    let p=editable(project);
-    const name=text(value),i=instance(p,id),m=definition(p,i);
-    if(!name)throw Error('請輸入方塊名稱。');
-    if(name===(p.workbook.displayNames?.blocks?.[id]??title(i)))return {project:p,id};
-    if(!Object.hasOwn(p.workbook.displayNames?.blocks||{},id)&&i.nameBinding.mode==='module'
-        &&ownedSource(p,m)&&p.instances.filter(j=>j.module===m.name).length===1){
-      const generated=identifier(p,name,m.name,true,i);
-      if(generated!==m.name)p=W.renameModule(p,m.id,generated);
-    }
-    display(p,'blocks',id,name);
-    return {project:p,id};
-  }
+  const label=commands.createBlockRename(W,{ownedSource,identifier,title}).apply;
   function renameNet(project,id,value){
     const p=editable(project),n=netById(p,id);
     display(p,'nets',n.id,value);
@@ -235,6 +222,12 @@
     const unit=/(?:^|\s+)(\d+)\s*(?:b|bits?)$/i.exec(value);
     const bare=legacy&&/^\S+\s+\d+$/.test(value)&&/\s+(\d+)$/.exec(value);
     const part=bracket||unit||bare;
+    // Reject malformed explicit widths without mistaking names such as AXI 4
+    // or "APB" for a width. Dedicated label fields do not use this parser.
+    if(!part&&/(?:^|\s)(?:[+-]?(?:\d[\d.,_]*|\.\d+)\s*(?:b|bits?)|\[[^\[\]]*:[^\[\]]*\]?)$/i.test(value))
+      throw Error('位寬請填入正整數。');
+    if(bracket&&!bracket.slice(1).every(v=>Number.isSafeInteger(Number(v))))
+      throw Error('位寬超出 RTL 可表示的範圍，請確認數字。');
     const name=part?value.slice(0,part.index).trim():value;
     const width=bracket?Math.abs(Number(bracket[1])-Number(bracket[2]))+1:part?Number(part[1]):initial;
     if(width===null)return {name,width};
@@ -279,6 +272,13 @@
     else delete link.bidirectional;
   }
   function sketch(project,from,to,value,sketchId,displayOnly=false,bidirectional){
+    if(sketchId&&displayOnly){
+      const link=project.workbook.sketchLinks?.find(s=>s.id===sketchId);
+      if(!link||link.from!==from||link.to!==to)throw Error('找不到原本的草圖線，請重新選取。');
+      const part=parseLabel(value,link.width??null);
+      return updateSketch(project,sketchId,{label:part.name,bidirectional,
+        width:part.width===link.width?undefined:part.width});
+    }
     const p=editable(project),links=p.workbook.sketchLinks||(p.workbook.sketchLinks=[]);
     const pin=sketchPin(p,from,to,sketchId);
     const id=sketchId||uid(),old=links.find(s=>s.id===id);
@@ -288,7 +288,7 @@
     const part=parseLabel(value,bits??old?.width??null,!displayOnly),width=part.width;
     if(pin&&width!==bits)throw Error('此對外接腳為 '+bits+' bit，請使用相同位寬。');
     const label=part.name;
-    const keep=old&&(displayOnly||old.manualName||old.label!==undefined||label===old.name);
+    const keep=old&&(old.manualName||old.label!==undefined||label===old.name);
     const symbol=shortName(label);
     const reuse=C.validName(label)&&p.nets.some(n=>n.name===label);
     const name=pin?.name||(keep?old.name:reuse?symbol:identifier(p,label,unused(p,'wire_'),false,old));
@@ -305,32 +305,24 @@
     return {project:p,id};
   }
   function normalizeWidth(raw){
+    if(raw!=null&&!['string','number'].includes(typeof raw))throw Error('位寬請填入正整數。');
     if(raw==null||!text(raw))return null;
     const t=text(raw),bare=/^\d+$/.test(t);
     const parsed=parseLabel(bare?t+'b':t,null);
     if(parsed.name||!parsed.width)throw Error('位寬請填入正整數。');
     return parsed.width;
   }
+  function sketchWidth(p,s,raw){
+    const width=normalizeWidth(raw),endpoint=[s.from,s.to].find(external);
+    if(endpoint){
+      const bits=widthReader(p)(netById(p,endpoint));
+      if(!bits)throw Error('對外接腳位寬未知，請先核對接腳。');
+      if(bits!==width)throw Error('此對外接腳為 '+bits+' bit，請使用相同位寬。');
+    }
+    return width;
+  }
   function updateSketch(project,id,patch){
-    const p=editable(project),links=p.workbook.sketchLinks||[],s=links.find(l=>l.id===id);
-    if(!s)throw Error('找不到原本的草圖線，請重新選取。');
-    setBidirectional(s,patch.bidirectional);
-    if(patch.width!==undefined){
-      const width=normalizeWidth(patch.width);
-      const endpoint=[s.from,s.to].find(external);
-      if(endpoint){
-        const bits=widthReader(p)(netById(p,endpoint));
-        if(bits!==width)throw Error('此對外接腳為 '+bits+' bit，請使用相同位寬。');
-      }
-      s.width=width;
-    }
-    if(patch.label!==undefined){
-      const label=text(patch.label);
-      if(label&&links.some(l=>l!==s&&l.from===s.from&&l.to===s.to&&(l.label??l.name)===label))
-        throw Error(label+' 已在兩個方塊之間，請使用不同的名稱。');
-      s.label=label;
-    }
-    return {project:reconcile(p),id};
+    return {...commands.editSketch.apply(project,id,patch,sketchWidth),command:updateSketch};
   }
   // A drawing arrow is not an electrical direction. Keep metadata off RTL
   // declarations and assignments, even when a sketch becomes a physical wire.
@@ -342,10 +334,11 @@
     }
     if(!e?.key)throw Error('找不到這條線或接腳，請重新選取。');
     const net=e.nets?.size===1&&p.nets.find(n=>n.name===[...e.nets][0]);
-    const id=e.key,inherited=net?p.workbook.wireStyles?.[net.id]:undefined;
-    const style=p.workbook.wireStyles?.[id]??inherited;
-    const label=p.workbook.displayNames?.edges?.[e.key]??(net&&!e.logic?p.workbook.displayNames?.nets?.[net.id]:undefined)??e.label??'';
-    return {id,label,width:style?.width??e.width,bidirectional:!!style?.bidirectional,
+    const id=e.key,styles=p.workbook.wireStyles,names=p.workbook.displayNames;
+    const inherited=(e.baseKey&&e.baseKey!==id?styles?.[e.baseKey]:undefined)??(net?styles?.[net.id]:undefined);
+    const style=styles?.[id]??inherited;
+    const label=names?.edges?.[id]??names?.edges?.[e.baseKey]??(net&&!e.logic?names?.nets?.[net.id]:undefined)??e.label??'';
+    return {id,label,width:e.width,bidirectional:!!style?.bidirectional,
       reverse:!!style?.reverse,inherited};
   }
   function wireStyle(p,id,patch,inherited){
@@ -359,9 +352,9 @@
   }
   function wireEdit(project,e,patch){
     if(e.sketch)return updateSketch(project,e.sketch,patch);
-    const p=editable(project),{id,inherited}=wireData(p,e);
+    if(patch.width!==undefined)throw Error('實際位寬由接腳決定。');
+    const p=editable(project),{id}=wireData(p,e);
     if(patch.label!==undefined)display(p,'edges',id,patch.label);
-    if(patch.width!==undefined)wireStyle(p,id,{width:normalizeWidth(patch.width)},inherited);
     return {project:p,id};
   }
   function wireBoth(project,e){
@@ -515,131 +508,7 @@
     const src=findOrPlace(editable(project),a),dst=findOrPlace(src.project,b);
     return wireUp(dst.project,{from:src.id,to:dst.id,...label});
   }
-  // A Top output can double as a wire between two children. Disconnecting
-  // the external branch must keep that internal path electrically intact.
-  function retainInternalWire(p,n){
-    const port={...n},name=identifier(p,n.name+'_internal','internal');
-    A.renameNet(p,n.id,name);
-    p.nets[p.nets.indexOf(n)]=port;
-    p.nets.push({id:uid(),name,direction:'wire',range:port.range,signed:port.signed,group:port.group});
-    for(const s of p.workbook.sketchLinks||[])if(s.name===port.name&&!external(s.from)&&!external(s.to)){
-      s.label??=s.name;s.name=name;
-    }
-    p.orgEdited=true;
-  }
-  function outputAssignments(p,port,source){
-    // Trace aliases to the assignment feeding this particular output, including
-    // individual slices. Never disconnect a driver shared with another branch.
-    const names=A.identifierSet(source);
-    const assignments=p.assigns.map(a=>({a,targets:A.identifierSet(a.target),refs:A.identifierSet(a.expr)}));
-    const supplied=t=>[...t.refs].some(n=>names.has(n));
-    let before;
-    do{
-      before=names.size;
-      for(const t of assignments)if(!t.targets.has(port.name)&&supplied(t))
-        for(const n of t.targets)names.add(n);
-    }while(before!==names.size);
-    return assignments.filter(t=>t.targets.has(port.name)&&supplied(t)).map(t=>t.a);
-  }
-  // Remove only the selected branch. Other loads on a shared signal must
-  // keep their source. A compound destination is one indivisible binding.
-  function remove(project,selection={}){
-    let p=editable(project);
-    const blocks=new Set(selection.blocks||[]),sketches=new Set(selection.sketches||[]);
-    const pins=new Set(Array.from(selection.pins||[],id=>netById(p,id).id));
-    const edges=Array.from(selection.edges||[]),members=edges.flatMap(e=>e.members||[]);
-    const modules=new Set(Array.from(blocks,id=>instance(p,id).module));
-    const toOpen=new Set(),affected=new Set(),hits=new Set(),netNames=new Set(p.nets.map(n=>n.name));
-    const split=new Set(),dropAssignments=new Set();
-    const signal=e=>e?.port?.name||e?.pin||e?.net?.name;
-    const key=e=>e.instance+'::'+signal(e);
-    const remember=expr=>{for(const n of A.identifierSet(expr))if(netNames.has(n))affected.add(n);};
-    for(const row of p.connections)if(blocks.has(row.instance))remember(row.expr);
-    for(const e of edges){
-      if(e.sketch)sketches.add(e.sketch);
-      else if(e.members?.length)hits.add(e.key??e);
-    }
-    for(const end of [...members.map(m=>m.to?.top&&m.to.net?.id),...pins]){
-      if(!end||split.has(end))continue;
-      const n=p.nets.find(t=>t.id===end);
-      if(n?.direction!=='output')continue;
-      const usage=A.netUsage(p,n.name);
-      if(usage.sinks&&(pins.has(end)||usage.drivers===1)){
-        retainInternalWire(p,n);
-        split.add(end);
-      }
-    }
-    for(const m of members){
-      if(m.to?.top&&m.to.net?.direction==='output'){
-        if(split.has(m.to.net.id)||pins.has(m.to.net.id))continue;
-        const cuts=outputAssignments(p,m.to.net,m.from.top?m.from.net?.name:m.from.expr);
-        if(cuts.length){
-          for(const a of cuts){dropAssignments.add(a.id);remember(a.expr);}
-          continue;
-        }
-      }
-      const sink=m.to?.top?m.from:m.to;
-      if(sink&&!sink.top&&sink.instance&&signal(sink)){
-        toOpen.add(key(sink));
-        remember(sink.expr);
-      }
-      if(m.net&&netNames.has(m.net))affected.add(m.net);
-    }
-    const links=p.workbook.sketchLinks||[];
-    const incident=id=>blocks.has(id)||external(id)&&pins.has(id.slice(4));
-    for(const s of links)if(incident(s.from)||incident(s.to))sketches.add(s.id);
-    const sketchCount=links.filter(s=>sketches.has(s.id)).length;
-    if(sketchCount)p.workbook.sketchLinks=links.filter(s=>!sketches.has(s.id));
-    for(const n of p.nets)if(pins.has(n.id)){
-      const usage=A.netUsage(p,n.name);
-      if(usage.drivers||usage.sinks)affected.add(n.name);
-    }
-    const all=Array.from(selection.allEdges||[]);
-    for(const e of all){
-      if(!e.sketch&&e.members?.some(m=>[m.from,m.to].some(end=>end&&(blocks.has(end.instance)||end.top&&pins.has(end.net?.id)||!end.top&&toOpen.has(key(end))))))hits.add(e.key??e);
-    }
-    const lineCount=sketchCount+(all.length||edges.length?hits.size:affected.size);
-    if(dropAssignments.size){
-      p.assigns=p.assigns.filter(a=>!dropAssignments.has(a.id));
-      p.orgEdited=true;
-    }
-    if(toOpen.size){
-      p.connections=p.connections.filter(c=>!toOpen.has(c.instance+'::'+c.port));
-      p.orgEdited=true;
-    }
-    for(const id of blocks)W.removeInstanceWithLayout(p,id);
-    if(pins.size)A.removeNets(p,[...pins]);
-    // Clear the last orphan of an ordinary wire, but do not touch authored
-    // expressions, assigns, other loads or top-level ports.
-    const retire=[];
-    for(const name of affected){
-      const n=p.nets.find(n=>n.name===name);
-      if(!n||n.direction!=='wire')continue;
-      const usage=A.netUsage(p,name);
-      if(usage.sinks||usage.drivers>1||usage.driverPins.some(k=>k.kind!=='pin'))continue;
-      const plan=A.planRemoveNets(p,[n.id]);
-      if(plan.blockers.length||plan.assigns.length||plan.ties.length||plan.connections.some(c=>text(c.expr)!==name))continue;
-      retire.push(n.id);
-    }
-    if(retire.length)A.removeNets(p,retire);
-    for(const name of modules){
-      const m=p.modules.find(m=>m.name===name);
-      if(ownedSource(p,m)&&!p.instances.some(i=>i.module===name))p=W.retireModule(p,m.id).project;
-    }
-    const names=p.workbook.displayNames;
-    if(names){
-      for(const id of blocks)if(names.blocks)delete names.blocks[id];
-      if(names.nets)for(const id of Object.keys(names.nets))if(!p.nets.some(n=>n.id===id))delete names.nets[id];
-      if(names.edges)for(const key of hits)delete names.edges[key];
-    }
-    const styles=p.workbook.wireStyles;
-    if(styles){
-      for(const key of hits)delete styles[key];
-      for(const n of project.nets)if(styles[n.id]&&!p.nets.some(t=>t.id===n.id))delete styles[n.id];
-      if(!Object.keys(styles).length)delete p.workbook.wireStyles;
-    }
-    return {project:reconcile(W.normalize(p)),id:null,blockCount:blocks.size,lineCount};
-  }
+  const remove=commands.createRemoval(W,A,{identifier,ownedSource,external,instance}).apply;
   return {add,copy,addFrame,removeFrame,rename,label,renameNet,renameEdge,rtl,top,remove,quick,sketch,connect,reconcile,
-    title:setTitle,isImported,drawingTitle,filename,updateSketch,connectMany,wireData,wireEdit,wireBoth,wireReverse};
+    title:setTitle,isImported,drawingTitle,filename,updateSketch,connectMany,wireData,useRTLWidth:commands.useRTLWidth.apply,wireEdit,wireBoth,wireReverse};
 });

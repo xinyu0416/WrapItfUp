@@ -102,6 +102,9 @@ async function check(browser,width){
    await press('Escape');await same('keyboard navigation');
    await next.dblclick();assert.equal(await focus(),'u_npu1.apbs_pwdata');
    await page.keyboard.type('16');await same('single cell input pending');await press('Enter');await wait();
+   await first('dialog[open] [data-dialog=apply]').waitFor();
+   await same('changing an existing wire to a constant needs approval');
+   await first('dialog[open] [data-dialog=apply]').click();await wait();
    const expected=structuredClone(original);
    expected.connections.find(c=>c.instance==='rtl_i1'&&c.port==='apbs_pwdata').expr='16';
    const modified=await project();

@@ -12,6 +12,26 @@ const overlaps=(a,b,g=0)=>a.x<b.x+b.width+g&&a.x+a.width+g>b.x&&a.y<b.y+b.height
 // graph-wiring.endpoints already resolves module parameters, per-instance
 // overrides and the Top context. An unresolved declaration is not a scalar.
 const endpointWidth=d=>d.unknownWidth||d.port?.unknownWidth?null:Number.isInteger(d.width)&&d.width>0?d.width:null;
+// A projected member is one electrical path (possibly a slice), not a copy
+// of the bundle's largest width. Keep these values off the workbook.
+function realWidths(p,e,nets=new Map((p.nets||[]).map(n=>[n.name,n]))){
+  const rows=e.members.map(m=>({name:m.net,id:nets.get(m.net)?.id,span:m.span||'',width:m.rtlBits}));
+  const values=new Set(rows.map(row=>row.width));
+  const mixed=values.size>1,unknown=values.has(null)||!values.size;
+  const width=unknown?null:Math.max(...values);
+  // A group name on either endpoint identifies the interface, including
+  // project-specific protocols. Only ungrouped mixed wires need a qualifier.
+  const maximum=mixed&&!unknown&&e.a.unnamed&&e.b.unnamed&&e.type!=='bus'&&!e.handshake;
+  const actual=unknown?tr('位寬未知','Width unknown'):(maximum?tr('最大 ','max '):'')+width+'b';
+  // r173 stored a branch style, or inherited one for a single physical net.
+  // Preserve the scope of the annotation, even if it represented a bundle.
+  const styles=p.workbook?.wireStyles;
+  const key=styles?.[e.key]!=null?e.key:styles?.[e.baseKey]!=null?e.baseKey:e.nets?.size===1?rows[0]?.id:undefined;
+  const label=key&&styles?.[key]?.width;
+  const conflicts=Number.isSafeInteger(label)&&label>0&&(mixed||label!==width)?[{key,width:label}]:[];
+  const text=conflicts.length?tr('標示 ','Label ')+label+'b · RTL '+actual:actual;
+  return {rows,width,mixed,unknown,maximum,conflicts,text};
+}
 const payload=/^(?:(.*?)_)?(valid|ready|vld|rdy|data|payload|keep|last|sop|eop|strb|user|resp|err|id|dest)(?:_[io])?$/i;
 function streamRole(m){
   // The sender asserts valid, irrespective of which side has the wider bus.
@@ -91,7 +111,7 @@ function fragments(raw,individual){
         const fields=streams.get(lane);
         fields.add(match[2].toLowerCase());
         if((fields.has('valid')||fields.has('vld'))&&(fields.has('ready')||fields.has('rdy')))handshakes.add(lane);
-        if(!named)lanes.push({lane,stem:match[1]||'Stream',net:!d,owner:d?ownerOf(d):''});
+      lanes.push({lane,stem:match[1]||'Stream',net:!d,owner:d?ownerOf(d):''});
       }
       pool.push({e,m,proto,key,base,named,lanes});
     }
@@ -99,7 +119,8 @@ function fragments(raw,individual){
   const result=new Map();
   const hasFabric=busKeys.size>0||handshakes.size>0||[...classes.values()].includes('bus');
   const drivers=new Map();
-  for(const {m,lanes} of pool)for(const {lane} of lanes){
+  for(const {m,lanes,named} of pool)for(const {lane} of lanes){
+    if(named)continue;
     const source=streamRole(m);
     if(!source)continue;
     if(!drivers.has(lane))drivers.set(lane,new Set());
@@ -111,7 +132,7 @@ function fragments(raw,individual){
     const handshake=lanes.some(l=>handshakes.has(l.lane));
     const kind=e.logic?'path':timing?'clock':bus?'bus':named?classes.get(e):
       handshake?'path':statusSignal(m)||hasFabric&&scalar(m)?'aux':'path';
-    const match=lanes.filter(l=>handshake?handshakes.has(l.lane):streams.get(l.lane).size>1).sort((a,b)=>{
+    const match=!named&&lanes.filter(l=>handshake?handshakes.has(l.lane):streams.get(l.lane).size>1).sort((a,b)=>{
       const score=l=>l.net?0:drivers.get(l.lane)?.has(l.owner)?1:2;
       return streams.get(b.lane).size-streams.get(a.lane).size||score(a)-score(b)||a.owner.localeCompare(b.owner);
     })[0];
@@ -119,12 +140,14 @@ function fragments(raw,individual){
     // Two drawn lines named e.g. data 0 and data 1 are still distinct
     // after connecting real pins, even with a shared protocol or prefix.
     const lineId=e.logic?undefined:individual.get(m.net);
-    const id=JSON.stringify([e.key,kind,label,lineId]);
+    const outerDirection=m.from.top?m.from.direction:m.to.top?m.to.direction:undefined;
+    const id=JSON.stringify([e.key,kind,label,lineId,outerDirection]);
     let part=result.get(id);
     if(!part){
-      part={...e,members:[],kind,label,lineId,bus,forward:false,reverse:false,master:bus&&anchors.masters.size===1?[...anchors.masters][0]:''};
+      part={...e,members:[],kind,label,lineId,outerDirection,bus,forward:false,reverse:false,master:bus&&anchors.masters.size===1?[...anchors.masters][0]:''};
       result.set(id,part);
     }
+    if(handshake)part.handshake=true;
     part.members.push(m);
     const both=m.from.direction==='inout'&&m.to.direction==='inout';
     part.forward||=both||ownerOf(m.from)===e.a.owner;
@@ -215,10 +238,14 @@ function project(data,p,hide,focus,layer,system,expand){
     // Separate the two physical sides for independent IP instances.
     // All clocks and resets from the same source to the same block share a
     // footer entry. All individual nets remain inspectable through members.
-    const id=JSON.stringify(['flow',...[a,b].sort(),type,type==='clock'&&!io?'clock':outer&&!outer.unnamed?name:clean(name),...(outer&&topOnly?[outer.side]:[]),...(e.logic?[e.key]:[]),...(e.lineId?[e.lineId]:[])]);
+    const baseKey=JSON.stringify(['flow',...[a,b].sort(),type,type==='clock'&&!io?'clock':outer&&!outer.unnamed?name:clean(name),...(outer&&topOnly?[outer.side]:[]),...(e.logic?[e.key]:[]),...(e.lineId?[e.lineId]:[])]);
+    // The original shared key is read-only for boundary branches. Qualify
+    // both by port direction, independent of traversal order and arrow style.
+    const direction=e.outerDirection;
+    const id=outer&&direction?JSON.stringify([baseKey,direction]):baseKey;
     if(!pairs.has(id)){
       const endpoint=(g,k)=>({...g,owner:k,instance:by.get(k)?.title||g.instance});
-      pairs.set(id,{key:id,a:endpoint(e.a,a),b:endpoint(e.b,b),type,io,
+      pairs.set(id,{key:id,baseKey,outerDirection:direction,a:endpoint(e.a,a),b:endpoint(e.b,b),type,io,
         masters:new Set(),names:new Set(),groups:new Set(),nets:new Set(),members:[],forward:false,reverse:false,fw:0,bw:0});
     }
     const item=pairs.get(id),same=a===item.a.owner;
@@ -226,11 +253,11 @@ function project(data,p,hide,focus,layer,system,expand){
     if(e.logic){item.logic=true;item.expression=e.expression;}
     if(e.master&&!e.logic)item.masters.add(alias.get(e.master)||top);
     if(e.bus&&!e.logic)item.protocol=e.bus;
+    if(e.handshake)item.handshake=true;
     item.names.add(name);item.groups.add(e.key);
     for(const m of e.members){
       item.nets.add(m.net);
       const sliced=d=>m.span&&d.top?{...d,range:m.span}:d;
-      item.members.push({...m,from:sliced(m.from),to:sliced(m.to),interfaceKey:e.key});
       if(!e.bus&&!m.logic&&e.kind!=='clock'){
         const sender=streamRole(m);
         if(sender)item.masters.add(alias.get(sender)||top);
@@ -250,6 +277,8 @@ function project(data,p,hide,focus,layer,system,expand){
         if(!netWidth)item.unknownWidth=true;
       }
       const w=m.bitCount||netWidth||Math.max(aWidth||0,bWidth||0);
+      const rtlBits=m.bitCount||netWidth||(aWidth===null||bWidth===null?null:w);
+      item.members.push({...m,from:sliced(m.from),to:sliced(m.to),interfaceKey:e.key,rtlBits});
       if(same===(m.from.top?e.a.owner===top:e.a.owner===JSON.stringify(['instance',m.from.instance])))item.fw=Math.max(item.fw,w);
       else item.bw=Math.max(item.bw,w);
     }
@@ -287,7 +316,7 @@ function project(data,p,hide,focus,layer,system,expand){
       if(spans.size===1&&e.members.every(m=>m.span)&&(!e.logic||![...spans].includes('[0]')))e.label+=' '+[...spans][0];
     }
     const net=e.nets.size===1&&netByName.get([...e.nets][0]);
-    const custom=captionFor(captions.edges,e.key)??(net&&!e.logic?captionFor(captions.nets,net.id):undefined);
+    const custom=captionFor(captions.edges,e.key)??captionFor(captions.edges,e.baseKey)??(net&&!e.logic?captionFor(captions.nets,net.id):undefined);
     if(custom!==undefined)e.label=custom;
     const pin=net&&e.io&&!e.logic&&sidePins.get('top:'+net.id);
     if(pin){
@@ -312,10 +341,12 @@ function project(data,p,hide,focus,layer,system,expand){
       });
     }
     // Direction overrides are purely graphical. Keep the audited endpoints intact.
-    const style=p.workbook?.wireStyles?.[e.key]??(net&&p.workbook?.wireStyles?.[net.id]);
-    if(Number.isSafeInteger(style?.width)&&style.width>0){
-      e.width=style.width;e.widthOverride=true;e.unknownWidth=false;
-    }
+    const style=p.workbook?.wireStyles?.[e.key]??p.workbook?.wireStyles?.[e.baseKey]??(net&&p.workbook?.wireStyles?.[net.id]);
+    e.widthInfo=realWidths(p,e,netByName);
+    // Keep the existing scalar shorthand on partial and timing diagrams.
+    // A completed, editable sketch still prints an explicit 1b.
+    e.compactScalar=e.width===1&&(p.readOnlyDiagram||e.type==='clock'||e.logic)&&!e.widthInfo.conflicts.length;
+    if(e.widthInfo.conflicts.length)e.atPin=false;
     if(style?.bidirectional){e.layoutSource=e.master||(e.forward!==e.reverse?(e.forward?e.a.owner:e.b.owner):'');e.forward=e.reverse=true;e.master='';e.unknownDirection=false;}
     else if(style?.reverse){
       [e.forward,e.reverse]=[e.reverse,e.forward];
@@ -360,25 +391,34 @@ const logicColor='#954510';
 const logicDash='9 4 2 4',returnDash='5 4';
 const splitLine=e=>e.forward&&e.reverse&&!!e.master;
 const forwardLine=e=>e.master===e.a.owner;
-const widthText=e=>e.unknownWidth?tr('位寬未知','Width unknown'):e.width>1||(e.sketch||e.widthOverride)&&e.width===1?e.width+'b':'';
+function widthText(e){
+  if(e.sketch)return e.width?e.width+'b':'';
+  if(e.compactScalar)return '';
+  return e.widthInfo.text;
+}
 const widthNote=e=>widthText(e)?'  '+widthText(e):'';
 function portDir(e,n){
   if(e.unknownDirection)return '?';
   const a=e.a.owner===n.key;
   return e.forward&&e.reverse?'↔':a===e.forward?'→':'←';
 }
+// Narrow pin and reference rows put the qualifier at the right edge.
+const compactMixed=e=>e.widthInfo?.maximum&&!e.widthInfo.conflicts.length;
+const rowWidth=e=>compactMixed(e)?'  '+e.width+'b':widthNote(e);
 function portName(e,n){
-  if(e.logic&&!e.unknownDirection)return 'Top · '+e.label+widthNote(e);
-  return portDir(e,n)+' '+e.label+widthNote(e);
+  if(e.logic&&!e.unknownDirection)return 'Top · '+e.label+rowWidth(e);
+  return portDir(e,n)+' '+e.label+rowWidth(e);
 }
-function referenceLabel(e,n){return e.reference+' '+portDir(e,n)+' '+e.label+widthNote(e);}
+function referenceLabel(e,n){
+  return e.reference+' '+portDir(e,n)+' '+e.label+rowWidth(e);
+}
 function timingLabel(e,n,s){
  const peer=s.by.get(e.a.owner===n.key?e.b.owner:e.a.owner);
  return portDir(e,n)+' '+e.label+widthNote(e)+' · '+peer.title;
 }
 function externalLabel(e,n,s){
  const peer=s.by.get(e.a.owner===n.key?e.b.owner:e.a.owner);
- return e.io?portName(e,n)+' · IO':portDir(e,n)+' '+peer.title+((e.logic||e.type==='bus'||e.type==='aux'||n.links.length<3)?' ('+e.label+')':'')+(e.unknownWidth?widthNote(e):'');
+ return e.io?portName(e,n)+(compactMixed(e)?tr(' 最大',' max'):'')+' · IO':portDir(e,n)+' '+peer.title+((e.logic||e.type==='bus'||e.type==='aux'||n.links.length<3)?' ('+e.label+')':'')+(e.unknownWidth||e.widthInfo?.conflicts.length?widthNote(e):'');
 }
 // Rank a feed-forward graph by its electrical sources, not the order of
 // instances in the imported file. The return side of a handshaken link
@@ -700,25 +740,31 @@ function plan(s,data,layout){
   let x=side;
   const tallest=Math.max(1,...cols.map(c=>c.length));
   const dense=nodes.length>=6;
+  // With no link to a neighbouring column there is no internal caption
+  // to reserve space for. Boundary-only blocks still need their own stubs.
+  const boundaryLanes=!manual&&!free&&nodes.some(n=>n.external.length);
+  const standalone=c=>c.every(n=>n.external.length&&!n.links.length);
+  const compact=boundaryLanes&&!dense&&!s.system&&cols.some(standalone);
   for(const n of nodes){
     const user=layout[n.key]||{};
     n.sub=n.group?n.children.length+tr(' 個方塊',' blocks'):n.domain||((s.system||n.role)&&n.family!==n.module?n.family:n.customTitle||n.module===n.title?'':n.module);
     if(dual&&!n.domain&&n.sub&&n.title==='u_'+n.sub)n.sub='';
     if(n.unknownModule)n.sub=tr('缺少定義','Missing definition')+(n.inferred?tr(' · 方向推測',' · Inferred'):'');
     n.foot=n.inside.length?['↻ '+n.inside.reduce((c,e)=>c+e.groups.size,0)+' interfaces']:[];
-    n.lines=free?[]:n.external.concat(n.links.filter(e=>timing.has(e)));
+    n.lines=free?[]:n.links.filter(e=>timing.has(e));
     n.refRows=n.links.filter(e=>e.reference);
     if(s.system&&n.domain&&n.family!==n.module&&n.family!==n.title)n.desc=n.family;
     if(n.desc&&!n.unknownModule)n.sub=n.domain;
     n.left=[];n.right=[];
     for(const e of n.external){
       const side=(e.a.owner===top?e.a:e.b).side;
-      const out=free&&['left','right'].includes(side)?side==='right':splitLine(e)?e.master===n.key:portDir(e,n)==='→';
+      const out=free&&['left','right'].includes(side)?side==='right':
+        ['input','output'].includes(e.outerDirection)?e.outerDirection==='output':portDir(e,n)==='→';
       (out?n.right:n.left).push(e);
     }
     n.shape=user.shape||'box';
-    n.minWidth=Math.max(free?350:dense?192:230,len(n.title,18)+36,len(n.sub,15)+32,len(n.desc||'',15)+32,...n.lines.map(e=>len(timing.has(e)?timingLabel(e,n,s):portName(e,n),15)+52));
-    n.minHeight=Math.max(free?Math.max(n.left.length,n.right.length)*25+16:0,(n.desc?105:n.sub?80:60)+(n.lines.length+n.foot.length)*26);
+    n.minWidth=Math.max(free?350:dense||compact?192:230,len(n.title,18)+36,len(n.sub,15)+32,len(n.desc||'',15)+32,...n.lines.map(e=>len(timing.has(e)?timingLabel(e,n,s):portName(e,n),15)+52));
+    n.minHeight=Math.max(Math.max(n.left.length,n.right.length)*25+16,(n.desc?105:n.sub?80:60)+(n.lines.length+n.foot.length)*26);
     if(dual&&(!n.sub||n.unknownModule)&&!n.desc&&!n.lines.length&&!n.foot.length)n.minHeight=n.unknownModule?64:52;
     const parallel=lanes.get(n.key)||0;
     if(parallel>1)n.minHeight=Math.max(n.minHeight,parallel*59+12);
@@ -744,8 +790,10 @@ function plan(s,data,layout){
   // A framed manual diagram needs more horizontal routing room and less
   // empty vertical space on a slide. Saved coordinates still take priority.
   const framed=s.manual&&s.frameSpecs?.length&&dense&&cols.length<=tallest;
-  const gapX=dual?Math.max(services.length?486:324,...links.map(e=>len(e.label,16)+48)):Math.min(270,Math.max(framed?215:dense?156:235,...links.map(e=>len(e.label,16)+48)));
-  const gapY=dual?14:star&&dense?55:framed?110:dense?158:s.services.length?45:100;
+  // Use some of the broad inter-column channel for labels on the frame.
+  const gapX=dual?Math.max(services.length?486:boundaryLanes?235:324,...links.map(e=>len(e.label,16)+48)):Math.min(270,Math.max(framed?215:dense?156:235,...links.map(e=>len(e.label,16)+48)));
+  const crowded=boundaryLanes&&nodes.some(n=>n.external.length>=6);
+  const gapY=dual?14:crowded?145:star&&dense?55:framed?110:dense?(boundaryLanes&&!s.system&&nodes.filter(n=>n.external.length).length>2?126:158):s.services.length?45:100;
   const rowH=Array.from({length:tallest},(_,i)=>Math.max(0,...(dual?[cols[1]]:cols).map(c=>c[i]?.height||0)));
   const available=rowH.reduce((a,b)=>a+b,0)+(tallest-1)*(free?24:gapY);
   const pad=free?84:dense?122:108;
@@ -763,16 +811,18 @@ function plan(s,data,layout){
       n.y=v.y??Math.round(c.length===1?pad+(available-n.height)/2:y+(rowH[i]-n.height)/2);
       y+=rowH[i]+(free?24:gapY);
     });
-    x+=colW+gapX;
+    const next=cols[cols.indexOf(c)+1];
+    x+=colW+(compact&&next&&(standalone(c)||standalone(next))?76:gapX);
   }
-  let sx=side;let sy=Math.max(...nodes.map(n=>n.y+n.height))+30;
+  let sx=side;let sy=Math.max(...nodes.map(n=>n.y+n.height))+(boundaryLanes?72:30);
   const contentWidth=Math.max(...nodes.map(n=>n.x+n.width))-side;
   const timingOnly=n=>!n.behavior&&n.links.length&&n.links.every(e=>e.type==='clock');
   const serviceTitle=n=>n.title+(timingOnly(n)&&!/(?:clock|clk|rst|reset)/i.test(n.title)?' · CLK/RST':'')+(n.unknownModule?tr(' · 缺少定義',' · Missing definition')+(n.inferred?tr(' · 推測',' · Inferred'):''):'');
   const capW=Math.max(180,...services.map(n=>len(serviceTitle(n),17)+34));
   services.sort((a,b)=>Number(timingOnly(a))-Number(timingOnly(b)));
   for(const n of services){
-    const user=layout[n.key]||{};n.support=true;n.sub='';n.shape=user.shape||'box';n.foot=[];n.lines=[...n.external];
+    const user=layout[n.key]||{};n.support=true;n.sub='';n.shape=user.shape||'box';n.foot=[];n.lines=[];
+    n.left=n.external.filter(e=>e.outerDirection!=='output');n.right=n.external.filter(e=>e.outerDirection==='output');
     for(const e of n.links){
       const other=s.by.get(e.a.owner===n.key?e.b.owner:e.a.owner);
       // A timing distributor lists all of its destinations in the footer.
@@ -794,7 +844,7 @@ function plan(s,data,layout){
       n.coords.push({label,dx:col,dy,edge:e});col+=w;
       n.minWidth=Math.max(n.minWidth,n.capW+18+w);n.width=Math.max(n.width,n.minWidth);
     }
-    n.minHeight=dy+45;n.height=Math.max(user.height||0,n.minHeight);n.x=user.x??sx;n.y=user.y??sy;sy+=n.height+12;
+    n.minHeight=Math.max(dy+45,Math.max(n.left.length,n.right.length)*25+16);n.height=Math.max(user.height||0,n.minHeight);n.x=user.x??sx;n.y=user.y??sy;sy+=n.height+12;
   }
   s.free=free;s.side=side;s.pad=pad;
   if(manual){
@@ -1104,6 +1154,245 @@ function tip(p,q,c){
   const d=Math.sign(q.x-p.x),t=Math.sign(q.y-p.y);
   return '<path fill="'+c+'" d="M'+p.x+' '+p.y+' l'+(10*d+5*t)+' '+(10*t-5*d)+' l'+(-10*t)+' '+(10*d)+' Z"/>';
 }
+// In a crowded view a direct, L or Z route can be blocked on every row.
+// Search the remaining orthogonal channels from all four faces of the real
+// endpoint. The same exact collision and label checks still decide acceptance.
+function searchBoundary({boxes,labels,traces,node,dir,consider,found}){
+  const objects=boxes.concat(labels,traces);
+  const x0=Math.floor(Math.min(...objects.map(b=>b.x)))-40;
+  const y0=Math.floor(Math.min(...objects.map(b=>b.y)))-38;
+  const w=Math.ceil(Math.max(...objects.map(b=>b.x+b.width))-x0)+40;
+  const h=Math.ceil(Math.max(...objects.map(b=>b.y+b.height))-y0)+38;
+  const step=Math.max(7,Math.ceil(Math.max(w,h)/540));
+  const cols=Math.ceil(w/step)+1,rows=Math.ceil(h/step)+1,size=cols*rows;
+  const mask=new Uint8Array(size),prev=new Int32Array(size).fill(-1),tips=new Map(),queue=[];
+  function mark(b,g,bits){
+    const x=Math.max(0,Math.ceil((b.x-g-x0)/step)),right=Math.min(cols,1+Math.floor((b.x+b.width+g-x0)/step));
+    const y=Math.max(0,Math.ceil((b.y-g-y0)/step)),bottom=Math.min(rows,1+Math.floor((b.y+b.height+g-y0)/step));
+    for(let j=y;j<bottom;j++)for(let i=x;i<right;i++)mask[j*cols+i]|=bits;
+  }
+  for(const b of boxes)mark(b,10,3);
+  for(const b of labels)mark(b,6,3);
+  for(const b of traces)mark(b,11,b.width?1:2);
+  const point=i=>({x:x0+i%cols*step,y:y0+Math.floor(i/cols)*step});
+  function seed(i,tip){
+    if(mask[i]||prev[i]!==-1||traces.some(t=>overlaps({...tip,width:0,height:0},t,13)))return;
+    tips.set(i,tip);prev[i]=i;queue.push(i);
+  }
+  const n=node;
+  const l=Math.floor((n.x-11-x0)/step),r=Math.ceil((n.x+n.width+11-x0)/step);
+  const t=Math.floor((n.y-11-y0)/step),b=Math.ceil((n.y+n.height+11-y0)/step);
+  for(let j=t+1;j<b;j++){
+    const y=y0+j*step;if(y<n.y+14||y>n.y+n.height-14)continue;
+    seed(j*cols+l,{x:n.x,y});seed(j*cols+r,{x:n.x+n.width,y});
+  }
+  for(let k=l+1;k<r;k++){
+    const x=x0+k*step;if(x<n.x+14||x>n.x+n.width-14)continue;
+    seed(t*cols+k,{x,y:n.y});seed(b*cols+k,{x,y:n.y+n.height});
+  }
+  for(let head=0;head<queue.length;head++){
+    const i=queue[head],col=i%cols;
+    if(col===(dir===1?0:cols-1)){
+      const tail=[];
+      let k=i;
+      for(;prev[k]!==k;k=prev[k])tail.push(point(k));
+      tail.push(point(k),tips.get(k));
+      const turns=tail.filter((p,j)=>!j||j===tail.length-1||
+        !(tail[j-1].x===tail[j+1].x||tail[j-1].y===tail[j+1].y));
+      if(turns[0].y===turns[1].y)turns.shift();
+      consider(turns);
+      if(found())return;
+      continue;
+    }
+    // Within each breadth-first wave prefer continuing straight.
+    const straight=i-prev[i];
+    for(const delta of [straight,-dir,cols,-cols,dir]){
+      const next=i+delta;
+      if(prev[next]!==-1||Math.abs(delta)===1&&Math.abs(next%cols-col)!==1)continue;
+      if((mask[next]|mask[i])&(Math.abs(delta)===1?1:2))continue;
+      prev[next]=i;queue.push(next);
+    }
+  }
+}
+
+// The block-to-block routes already reserve the fabric. Connect each visible
+// interface to a side of its own frame, without moving a placed block. A path
+// starts at the frame in both directions, just like the single-column view.
+function routeBoundary(s,bounds){
+  s.boundaryRoutes=[];
+  if(s.free||!s.nodes.some(n=>n.external.length))return;
+  const boxes=s.nodes.concat(s.portals);
+  const labels=s.routes.filter(r=>!r.chosen.empty).map(r=>r.chosen.occupied||r.chosen);
+  labels.push(...s.frames.map(f=>f.titleBox));
+  const traces=s.routes.flatMap(r=>r.parts);
+  const minX=Math.min(...bounds.map(b=>b.x)),maxX=Math.max(...bounds.map(b=>b.x+b.width));
+  const minY=Math.min(...bounds.map(b=>b.y)),maxY=Math.max(...bounds.map(b=>b.y+b.height));
+  const sides=[{dir:1,x:minX-28},{dir:-1,x:maxX+28}];
+  const tasks=[];
+  for(const side of sides){
+    for(const node of s.nodes){
+      const edges=side.dir===1?node.left:node.right;
+      edges.forEach((edge,i)=>{
+        const label=(edge.unknownDirection?'? ':'')+edge.label+widthNote(edge);
+        const ideal=cy(node)+(i-(edges.length-1)/2)*26;
+        tasks.push({node,edge,side,ideal,label,width:Math.ceil(len(label,16))+12});
+      });
+    }
+  }
+  // Reserve clear short connections before searching the rows between blocks.
+  const offset=t=>t.side.dir===1?t.node.x-minX:maxX-t.node.x-t.node.width;
+  tasks.sort((a,b)=>offset(a)-offset(b)||a.ideal-b.ideal);
+  // Count interior intersections only. A close approach still pays clearance
+  // cost, but it must never outweigh a real crossing in the refinement pass.
+  const crosses=(h,v)=>h.width>0&&v.height>0&&h.x<v.x&&v.x<h.x+h.width&&v.y<h.y&&h.y<v.y+v.height;
+  function choose({node:n,edge,side,ideal,label,width},routes,obstacles,wires,limit){
+    const refine=!!limit;
+    let fewest=Infinity;
+    const d=side.dir,x=d===1?n.x:n.x+n.width;
+    let best=Infinity,choice=null;
+    function consider(tail){
+      const y=tail[0].y;
+      // On a short outer run, widen only the margin needed for this label.
+      const extra=Math.max(0,width+38-(tail[0].x-side.x)*d);
+      // A second pass may use empty tracks, never enlarge the fitted page.
+      if(refine&&(extra||y-11<limit.top||y+11>limit.bottom))return;
+      const start=side.x-extra*d;
+      const points=[{x:start,y},...tail],parts=segs(points);
+      const spill=Math.max(0,minY-y,y-maxY);
+      let cost=parts.reduce((sum,l)=>sum+l.width+l.height,0)+48*(parts.length-1)+
+        Math.abs(y-ideal)*.28+spill*.6+extra*.5;
+      let hits=0;
+      if((!refine||fewest===0)&&cost>=best)return;
+      for(const [i,line] of parts.entries()){
+        if(boxes.some(b=>!(b===n&&i===parts.length-1)&&overlaps(line,b,10)))return;
+        if(obstacles.some(b=>overlaps(line,b,6)))return;
+        for(const t of wires){
+          if(!overlaps(line,t,11))continue;
+          if(!!t.width===!!line.width)return;
+          // A crossing is never a connection. Keep crossings off arrowheads.
+          const end=tail.at(-1);
+          if(overlaps({...end,width:0,height:0},t,13))return;
+          if(line.width?crosses(line,t):crosses(t,line))hits++;
+          cost+=34;
+        }
+        if((refine&&hits>fewest)||((!refine||hits===fewest)&&cost>=best))return;
+      }
+      const run=parts[0].width-width;
+      for(const shift of [Math.min(38,run/2),run/2,run-18]){
+        const center=start+d*(shift+width/2);
+        const box={x:center-width/2,y:y-11,width,height:22};
+        if(boxes.some(b=>overlaps(box,b,6))||obstacles.some(b=>overlaps(box,b,5))||wires.some(t=>overlaps(box,t,5)))continue;
+        fewest=hits;
+        best=cost;choice={edge,node:n,points,parts,label,chosen:box,dir:d,crossings:hits};
+        break;
+      }
+    }
+    const ys=[ideal,cy(n),n.y+15,n.y+n.height-15];
+    for(let k=1;k<=Math.ceil(n.height/26);k++)ys.push(ideal-k*13,ideal+k*13);
+    const contacts=[...new Set(ys.filter(y=>y>=n.y+12&&y<=n.y+n.height-12))].sort((a,b)=>Math.abs(a-ideal)-Math.abs(b-ideal));
+    for(const y of contacts){
+      consider([{x,y}]);
+      if((!refine||!fewest)&&choice&&choice.points.length===2&&y===ideal&&best<width+65)break;
+    }
+    if(!choice||best>width+65||refine&&fewest>0){
+      const levels=new Set();
+      for(const b of boxes){
+        levels.add(b.y-26);levels.add(b.y+b.height+26);
+      }
+      for(const r of routes){
+        levels.add(r.points[0].y-28);levels.add(r.points[0].y+28);
+      }
+      const rows=[...levels].sort((a,b)=>Math.abs(a-ideal)-Math.abs(b-ideal));
+      const tryRow=y=>{
+        const above=y<n.y-13,below=y>n.y+n.height+13;
+        if(above||below){
+          for(const t of [.5,.25,.75,.12,.88]){
+            const col=n.x+n.width*t;
+            consider([{x:col,y},{x:col,y:above?n.y:n.y+n.height}]);
+          }
+        }
+        for(const gap of [26,50,82]){
+          const col=x-d*gap;
+          for(const target of contacts.slice(0,6)){
+            if(Math.abs(y-target)<15)continue;
+            consider([{x:col,y},{x:col,y:target},{x,y:target}]);
+          }
+        }
+      };
+      for(const y of rows)tryRow(y);
+      if(refine&&fewest>0){
+        // A label can close the vertical lane beside a stack of blocks.
+        // Change lanes in the gap between rows, clear of the label's ends.
+        const near=x-d*26;
+        const turns=new Set(boxes.flatMap(b=>[b.y-15,b.y+b.height+15]));
+        for(const b of obstacles){
+          if(near<b.x-6||near>b.x+b.width+6)continue;
+          const center=b.y+b.height/2;
+          const gaps=[...turns].filter(mid=>(mid-ideal)*(center-mid)>0)
+            .sort((a,b)=>Math.abs(a-center)-Math.abs(b-center)).slice(0,3);
+          if(!gaps.length)continue;
+          const exits=rows.filter(y=>(y-center)*(center-ideal)>0&&y-11>=limit.top&&y+11<=limit.bottom).slice(0,6);
+          for(const far of [b.x-14,b.x+b.width+14])for(const mid of gaps){
+            for(const y of exits)for(const target of contacts.slice(0,6)){
+              if((mid-target)*(y-mid)<=0||Math.abs(mid-target)<15)continue;
+              consider([{x:far,y},{x:far,y:mid},{x:near,y:mid},{x:near,y:target},{x,y:target}]);
+            }
+          }
+        }
+      }
+      if(!choice&&!refine){
+        for(const b of boxes)for(const gap of [15,40,58,79]){
+          tryRow(b.y-gap);tryRow(b.y+b.height+gap);
+        }
+      }
+      if(!choice&&!refine)for(let k=2;k<=Math.min(10,tasks.length+2)&&!choice;k++){
+        tryRow(minY-28*k);tryRow(maxY+28*k);
+      }
+    }
+    if(!choice&&!refine&&!s.warnings.some(w=>w.code==='BLOCK_OVERLAP'))
+      searchBoundary({boxes,labels:obstacles,traces:wires,node:n,dir:d,consider,found:()=>!!choice});
+    return choice;
+  }
+  function connect(limit){
+    const routes=[],obstacles=labels.slice(),wires=traces.slice();
+    let crossings=0;
+    for(const task of tasks){
+      const {side,edge,node:n}=task,choice=choose(task,routes,obstacles,wires,limit);
+      if(!choice){
+        if(limit)return null;
+        s.warnings.push({kind:'route',key:edge.key,message:edge.label+' · Top / '+n.name});
+        continue;
+      }
+      if(!limit)side.x=choice.points[0].x;
+      crossings+=choice.crossings;
+      if(limit&&crossings>=limit.crossings)return null;
+      routes.push(choice);obstacles.push(choice.chosen);wires.push(...choice.parts);
+    }
+    return {routes,crossings,obstacles,wires};
+  }
+  // Establish a complete fit first. Reassign exits together so an early
+  // detour cannot force a later signal off the page or add more crossings.
+  let result=connect();
+  if(s.active==='path'&&result.crossings&&result.routes.length===tasks.length){
+    const top=Math.min(minY,...result.routes.map(r=>r.chosen.y));
+    const bottom=Math.max(maxY,...result.routes.map(r=>r.chosen.y+r.chosen.height));
+    result=connect({top,bottom,crossings:result.crossings})||result;
+  }
+  s.boundaryRoutes=result.routes;
+  for(const r of s.boundaryRoutes){
+    // Align captions near their own edge once all margin widths are known.
+    const side=sides.find(t=>t.dir===r.dir);
+    const b=r.chosen,span=Math.abs(r.points[1].x-side.x);
+    const gap=Math.min(32,(span-b.width)/2);
+    const moved={...b,x:side.x+(r.dir>0?gap:-gap-b.width)};
+    if(!boxes.some(t=>overlaps(moved,t,7))&&!result.obstacles.some(t=>t!==b&&overlaps(moved,t,5))&&
+       !result.wires.some(t=>t!==r.parts[0]&&overlaps(moved,t,5)))b.x=moved.x;
+    bounds.push(b,...r.parts.slice(1));
+    // draw() adds a 38-unit page margin, of which 10 is outside the frame.
+    bounds.push({x:r.points[0].x+28*r.dir,y:r.points[0].y,width:0,height:0});
+  }
+}
+
 // Direct contacts on the current module boundary. Keep one entry per Top
 // group and direction. Pin counts must not count fan-out once per sink.
 function boundary(data,p,s,width){
@@ -1156,6 +1445,7 @@ function boundary(data,p,s,width){
     const list=ports.filter(t=>t.direction===dir),total=new Set(list.flatMap(t=>[...t.keys])).size;
     for(const t of list){
       t.total=total;
+      if(!t.extra)continue; // Connected ports are labelled directly on the frame wires.
       const label=t.name+(t.extra?'':' · '+t.keys.size);
       const w=Math.ceil(len(label,15))+26;
       if(!x||x+w>width-35){row++;x=167;t.first=true;}
@@ -1170,7 +1460,7 @@ function footer(s){
     s.references.length?s.references.length+tr(' 對跨圖標記',' cross-references'):''].filter(Boolean).join('  ·  ');
   // Use routed segments, not the original netlist, to build the legend.
   // An interface listed as a pin row has no line style to explain.
-  const shown=s.routes.map(r=>r.edge);
+  const shown=s.routes.concat(s.boundaryRoutes).map(r=>r.edge);
   if(s.free)for(const n of s.nodes)shown.push(...n.left,...n.right);
   const solid=shown.filter(e=>!e.logic&&!e.unknownDirection);
   const codes=[];
@@ -1219,6 +1509,7 @@ function draw(data,p,{hide=new Set(),focus,layer,system,expand,layout={},selecti
     }
   }
   const bounds=s.nodes.concat(s.portals,s.frames||[],s.routes.flatMap(r=>[r.chosen,...r.parts]));
+  routeBoundary(s,bounds);
   if(!bounds.length)bounds.push({x:68,y:100,width:684,height:0});
   const pad=s.free?s.side:38;
   const left=Math.min(...bounds.map(b=>b.x))-pad;
@@ -1232,13 +1523,13 @@ function draw(data,p,{hide=new Set(),focus,layer,system,expand,layout={},selecti
   let width=Math.ceil(Math.max(760,len(title,22)+len(caption,16)+110,contentWidth));
   const band=boundary(data,p,s,width);
   if(!s.nodes.length&&!band.ports.length&&!s.portals.length)return empty;
-  for(const t of band.ports)width=Math.max(width,t.x+t.width+36);
+  for(const t of band.ports)if(t.extra)width=Math.max(width,t.x+t.width+36);
   const {info,codes,total}=footer(s);
   width=Math.max(width,Math.ceil(len(info,15))+62,Math.ceil(total)+50);
   const hasIn=s.portals.some(t=>!t.output),hasOut=s.portals.some(t=>t.output);
   const x0=left-Math.floor((width-contentWidth)*(hasIn===hasOut ? .5 : hasOut ? 1 : 0));
   const extraRow=total&&info&&total+len(info,15)+70>=width?29:0;
-  const foot=info||codes.length?60:24;
+  const foot=info||codes.length?(s.boundaryRoutes?.length?54:60):24;
   const y0=Math.min(...bounds.map(b=>b.y))-77-band.height;
   const height=Math.ceil(Math.max(...bounds.map(b=>b.y+b.height))-y0+24+foot)+extraRow;
   const vb={x:x0,y:y0,width,height};
@@ -1265,6 +1556,12 @@ function draw(data,p,{hide=new Set(),focus,layer,system,expand,layout={},selecti
   // Only the interactive SVG needs field-level hit targets. Keep the export
   // text and geometry identical to a drawing without the editor.
   const field=(part,x,y,value,size,fill,weight,anchor)=>text(x,y,value,size,fill,weight,anchor,interactive?part:'');
+  function pinRow(x,y,label,tail,color){
+    if(!tail)return text(x,y,label,15,color,600,'start');
+    const name=label.slice(0,-tail.length);
+    return field('label',x,y,name,15,color,600,'start')+
+      field('width',x+len(name+'  ',15),y,tail.trim(),15,color,600,'start');
+  }
   function withSuffix(x,y,value,size,fill,weight,anchor,tail,part){
     if(!interactive||!tail)return text(x,y,value,size,fill,weight,anchor);
     return text(x,y,value.slice(0,-tail.length),size,fill,weight,anchor,part==='width'?'label':'',
@@ -1272,7 +1569,7 @@ function draw(data,p,{hide=new Set(),focus,layer,system,expand,layout={},selecti
   }
   if(band.height){
     out.push(rect(X+1,Y+44,W-2,band.height,'#f8fafc'),line(X,Y+44+band.height,X+W,Y+44+band.height,'#c5d2dd',1));
-    for(const t of band.ports){
+    for(const t of band.ports)if(t.extra){
       const x=X+t.x,y=Y+39+30*t.line;
       const active=t===chosen||t.bundleKeys.includes(selection?.key);
       const color=active?'#963e08':t.extra?amber:t.direction==='IN'?green:t.direction==='OUT'?blue:purple;
@@ -1309,6 +1606,34 @@ function draw(data,p,{hide=new Set(),focus,layer,system,expand,layout={},selecti
       out.push('<path d="M'+q.map(p=>p.x+' '+p.y).join(' L')+'" stroke="'+blue+'" stroke-width="1.6" stroke-dasharray="'+returnDash+'" fill="none"/>',arrow);
     }
     out.push('</g>');
+  }
+  // Place the caption on its first horizontal segment. Export the actual
+  // polyline and its label together so Visio can glue both ends to shapes.
+  const contacts=new Map();
+  for(const t of band.ports)for(const key of t.bundleKeys)contacts.set(key,t);
+  for(const r of s.boundaryRoutes){
+    const {edge:e,points:ps,chosen:b,node:n,dir,label}=r;
+    const c=picked(e)?'#b44d00':e.color,weight=picked(e)?4:e.kind==='data'?3:2;
+    const t=contacts.get(e.key);
+    ps[0].x=dir===1?X:X+W;
+    r.parts=segs(ps);
+    const d='M'+ps.map(p=>p.x+' '+p.y).join(' L');
+    const dash=e.unknownDirection?'3 4':e.logic?logicDash:e.type==='clock'?'8 4':'';
+    const arrow=portDir(e,n);
+    out.push(hit(e),'<path d="'+d+'" fill="none" stroke="#fff" stroke-width="'+(weight+5)+'"/>',
+      '<path data-group-wire="" d="'+d+'" fill="none" stroke="'+c+'" stroke-width="'+weight+'" stroke-linejoin="round"'+(dash?' stroke-dasharray="'+dash+'"':'')+'/>');
+    if(interactive)out.push('<path d="'+d+'" fill="none" stroke="transparent" stroke-width="16"/>');
+    if(!e.unknownDirection&&arrow!=='→')out.push(tip(ps.at(-1),ps.at(-2),c));
+    if(!e.unknownDirection&&arrow!=='←')out.push(tip(ps[0],ps[1],c));
+    out.push(rect(b.x,b.y,b.width,b.height,picked(e)?'#ffefd2':'#fff'),
+      field('label',mid(b),cy(b)+5,label,16,c,600));
+    if(interactive&&widthText(e)){
+      const bits=len(widthText(e),16)+6;
+      out.push('<g data-arch-part="width">',rect(b.x+b.width-bits-3,b.y,bits,b.height,'transparent'),'</g>');
+    }
+    out.push('</g>');
+    if(interactive&&t)out.push(start('port',t.key,t.instanceName+' / '+t.name+' · '+t.keys.size+tr(' 個接腳',' pins'),t.pinId),
+      rect(ps[0].x+(dir===1?0:-17),ps[0].y-10,17,20,'transparent'),'</g>');
   }
   for(const {chosen:b,edge:e} of s.routes){
     if(b.empty)continue;
@@ -1366,13 +1691,16 @@ function draw(data,p,{hide=new Set(),focus,layer,system,expand,layout={},selecti
     }
     n.lines.forEach((e,i)=>{
       const yy=y+labelHeight+20+26*i;
+      const timing=s.timing.has(e),mixed=!timing&&compactMixed(e);
       out.push(hit(e),rect(x+2,yy-16,w-4,24,picked(e)?'#fff1dc':'white'),
-        text(x+12,yy,s.timing.has(e)?timingLabel(e,n,s):portName(e,n),15,picked(e)?'#ad440a':e.color,600,'start'),field('note',x+w-13,yy,s.timing.has(e)?'':'IO',13,muted,600,'end'),'</g>');
+        pinRow(x+12,yy,timing?timingLabel(e,n,s):portName(e,n),timing?'':rowWidth(e),picked(e)?'#ad440a':e.color),
+        field(mixed?'width':'note',x+w-(mixed?7:13),yy,timing?'':mixed?tr('最大','max'):'IO',13,muted,600,'end'),'</g>');
     });
     n.refRows.forEach((e,i)=>{
       const yy=y+labelHeight+20+26*(i+n.lines.length);
       out.push(hit(e),rect(x+2,yy-16,w-4,24,picked(e)?'#ffecd7':'#edf3f8'),
-        text(x+12,yy,referenceLabel(e,n),15,picked(e)?'#ad440a':e.color,600,'start'),'</g>');
+        text(x+12,yy,referenceLabel(e,n),15,picked(e)?'#ad440a':e.color,600,'start'),
+        compactMixed(e)?field('width',x+w-8,yy,tr('最大','max'),13,muted,600,'end'):'','</g>');
     });
     if(n.inside.length)out.push(start('node',n.key,n.name),field('note',mid(n),y+h-13,n.foot[0],15,muted),'</g>');
   }
@@ -1398,6 +1726,6 @@ function draw(data,p,{hide=new Set(),focus,layer,system,expand,layout={},selecti
   out.push('</svg>');
   return {svg:out.join(''),width,height,count:s.count,scene:{...s,map:true,flow:true,ports:band.ports,viewBox:vb}};
 }
-const api={draw,project,classify,freeze,refreshFixed,defaultLayer,frameBoxes,frameConflicts,arrangedLayout};root.WIUArchitectureFlow=api;if(typeof module==='object')module.exports=api;
+const api={draw,project,classify,realWidths,freeze,refreshFixed,defaultLayer,frameBoxes,frameConflicts,arrangedLayout};root.WIUArchitectureFlow=api;if(typeof module==='object')module.exports=api;
 })(globalThis);
 

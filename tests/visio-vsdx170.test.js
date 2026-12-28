@@ -38,7 +38,7 @@ test('OPC package has only native XML parts, one page per selection and local re
   assert.ok(zip instanceof Uint8Array);
   assert.deepEqual(zip,V.export(list));
   const parts=unpack(zip);
-  assert.equal(parts.size,8);
+  assert.equal(parts.size,9);
   assert.match(parts.get('[Content_Types].xml'),/application\/vnd\.ms-visio\.drawing\.main\+xml/);
   assert.match(parts.get('_rels/.rels'),/Target="visio\/document\.xml"/);
   assert.match(parts.get('visio/_rels/document.xml.rels'),/Target="pages\/pages\.xml"/);
@@ -90,7 +90,8 @@ test('each connector owns editable text and formulas for both ends, including a 
     for(const [kind,fromPart,to] of [['Begin',9,edge.from],['End',12,edge.to]]){
       const ix=counters.get(to)||0;
       counters.set(to,ix+1);
-      assert.ok(shapes.get(to).includes('<Row IX="'+ix+'" T="Connection">'));
+      const points=shapes.get(to).match(/<Section N="Connection">([^]*?)<\/Section>/);
+      assert.ok(points&&points[1].includes('<Row IX="'+ix+'" T="Connection">'));
       const reference='PAR(PNT(Sheet.'+to+'!Connections.X'+(ix+1)+',Sheet.'+to+'!Connections.Y'+(ix+1)+'))';
       for(const axis of ['X','Y'])assert.ok(body.split('<Cell N="'+kind+axis+'"')[1].split('/>')[0].includes('F="'+reference+'"'));
       assert.ok(page.includes('<Connect FromSheet="'+edge.id+'" FromCell="'+kind+'X" FromPart="'+fromPart+
@@ -129,4 +130,105 @@ test('r171: enclosure is behind the blocks and a two-headed wire is one glued sh
   assert.match(xml,/N="BeginArrow" V="4"/);
   assert.match(xml,/N="EndArrow" V="4"/);
   assert.doesNotMatch(xml,/TextBkgnd|草圖/);
+});
+
+test('native Visio has a drawing window, local parts and no image fallback',()=>{
+  const zip=Buffer.from(V.export([{name:'CPU',svg:drawing()}]));
+  const parts=unpack(zip);
+  assert.deepEqual([...parts.keys()].slice(0,7),['[Content_Types].xml','_rels/.rels','visio/document.xml',
+    'visio/_rels/document.xml.rels','visio/windows.xml','visio/pages/pages.xml','visio/pages/_rels/pages.xml.rels']);
+  let central=zip.readUInt32LE(zip.length-6);
+  for(const key of parts.keys()){
+    const local=zip.readUInt32LE(central+42);
+    assert.equal(zip.readUInt16LE(central+8),0,key);
+    assert.equal(zip.readUInt16LE(local+6),0,key);
+    central+=46+zip.readUInt16LE(central+28)+zip.readUInt16LE(central+30)+zip.readUInt16LE(central+32);
+  }
+  assert.equal(central,zip.length-22);
+  const page=parts.get('visio/pages/page1.xml');
+  assert.doesNotMatch(page,/ForeignData|\*-/);
+  assert.match(page,/<Row IX="1" T="MoveTo">/);
+  assert.match(page,/<Connects>/);
+});
+test('picture export keeps all pages and uses Office image relationships only for the PNGs',async()=>{
+  const svg=drawing(),png=Uint8Array.from([137,80,78,71,13,10,26,10,0xff]);
+  const zip=Buffer.from(await V.picture([{name:'Top',svg},{name:'子圖',svg}],async src=>{
+    assert.equal(src,svg);return new Blob([png],{type:'image/png'});
+  }));
+  let pos=0;
+  const parts=new Map();
+  while(zip.readUInt32LE(pos)===0x04034b50){
+    const nameEnd=pos+30+zip.readUInt16LE(pos+26),name=zip.toString('utf8',pos+30,nameEnd);
+    const start=nameEnd+zip.readUInt16LE(pos+28);pos=start+zip.readUInt32LE(pos+18);
+    parts.set(name,zip.subarray(start,pos));
+  }
+  assert.equal(parts.size,12);
+  assert.match(String(parts.get('visio/pages/pages.xml')),/Name="子圖"/);
+  assert.match(String(parts.get('[Content_Types].xml')),/ContentType="image\/png"/);
+  for(const n of [1,2]){
+    assert.deepEqual(parts.get('visio/media/image'+n+'.png'),Buffer.from(png));
+    const rels=String(parts.get('visio/pages/_rels/page'+n+'.xml.rels'));
+    assert.ok(rels.includes('officeDocument/2006/relationships/image" Target="../media/image'+n+'.png"'));
+    const page=String(parts.get('visio/pages/page'+n+'.xml'));
+    assert.match(page,/<ForeignData ForeignType="Bitmap" CompressionType="PNG"><Rel r:id="rId1"\/>/);
+    assert.doesNotMatch(page,/<Connect |<Text>/);
+  }
+  await assert.rejects(V.picture([{name:'x',svg}],async()=>{throw Error('raster failed')}),/raster failed/);
+});
+
+test('a named boundary label is above one continuous native arrow, with two glue records',()=>{
+  const h=require('../src/hierarchy'),p=h.view(require('../src/hierarchy-demo').create(),['p0']);
+  const {svg}=require('../src/drawing-pages170').checked(p,{layer:'path'});
+  const scene=S.parse(svg),page=unpack(V.export([{name:'p0',svg}])).get('visio/pages/page1.xml');
+  const boundary=scene.connectors.filter(e=>scene.shapes.find(s=>s.id===e.from)?.role==='frame');
+  assert.equal(boundary.length,4);
+  for(const e of boundary){
+    const body=page.split('<Shape ID="'+e.id+'"')[1].split('</Shape>')[0];
+    assert.equal((body.match(/<Section N="Geometry"/g)||[]).length,1);
+    assert.equal((body.match(/T="MoveTo"/g)||[]).length,1);
+    assert.equal((body.match(/T="LineTo"/g)||[]).length,e.points.length-1);
+    assert.equal(body.includes('N="BeginArrow"'),e.startArrow);
+    assert.equal(body.includes('N="EndArrow"'),e.endArrow);
+    const textY=Number(body.match(/N="TxtPinY" V="([^"]+)"/)[1])*96;
+    assert.ok(textY>6,'Top caption must clear the line in Visio');
+    assert.equal(page.split('<Connect FromSheet="'+e.id+'"').length-1,2);
+  }
+});
+
+test('desktop Visio native sheets have complete connection points, shape identifiers and a window for the first page',()=>{
+  const P=require('../src/drawing-pages170');
+  const list=P.hierarchy(require('../src/hierarchy-demo').create());
+  assert.ok(list.length>=2);
+  const parts=unpack(V.export(list));
+  assert.match(parts.get('[Content_Types].xml'),/PartName="\/visio\/windows.xml" ContentType="application\/vnd.ms-visio.windows\+xml"/);
+  assert.match(parts.get('visio/_rels/document.xml.rels'),/relationships\/windows" Target="windows.xml"/);
+  assert.match(parts.get('visio/windows.xml'),/<Window [^>]*WindowType="Drawing"[^>]*Page="0"/);
+  assert.match(parts.get('visio/document.xml'),/<DocumentSheet NameU="TheDoc"/);
+  assert.equal(parts.get('visio/pages/pages.xml').split('<PageSheet LineStyle="0" FillStyle="0" TextStyle="0">').length-1,list.length);
+  let contacts=0;
+  for(let i=1;i<=list.length;i++){
+    const page=parts.get('visio/pages/page'+i+'.xml');
+    const ids=new Set();
+    for(const [,id,attrs] of page.matchAll(/<Shape ID="(\d+)"([^>]*)>/g)){
+      assert.ok(Number(id)>=5&&!ids.has(id));ids.add(id);
+      assert.equal(attrs.match(/ NameU="([^"]+)"/)[1],attrs.match(/ Name="([^"]+)"/)[1]);
+    }
+    assert.ok(ids.size>0);
+    let count=0;
+    for(const [,body] of page.matchAll(/<Section N="Connection">([^]*?)<\/Section>/g)){
+      const rows=[...body.matchAll(/<Row IX="(\d+)" T="Connection">([^]*?)<\/Row>/g)];
+      assert.ok(rows.length);
+      rows.forEach(([,ix,fields],n)=>{
+        assert.equal(+ix,n);
+        assert.deepEqual([...fields.matchAll(/<Cell N="([^"]+)"/g)].map(m=>m[1]),['X','Y','DirX','DirY','Type','AutoGen','Prompt']);
+      });
+      count+=rows.length;
+    }
+    for(const [,from,to] of page.matchAll(/<Connect FromSheet="(\d+)"[^>]* ToSheet="(\d+)"/g))assert.ok(ids.has(from)&&ids.has(to));
+    assert.equal(count,page.split('<Connect ').length-1);
+    assert.equal(count,2*S.parse(list[i-1].svg).connectors.length);
+    contacts+=count;
+    assert.doesNotMatch(page,/ForeignData|F="GUARD\(0 deg\)"|\d\s+(?:deg|IN)\b| U="PT"/);
+  }
+  assert.ok(contacts>0);
 });

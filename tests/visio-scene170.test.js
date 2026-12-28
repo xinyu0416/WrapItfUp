@@ -54,7 +54,10 @@ test('Visio scene pairs request and return paths with identical target IDs and o
       assert.deepEqual([reply.from,reply.to],[main.from,main.to]);
       assert.deepEqual([reply.startArrow,reply.endArrow],[main.endArrow,main.startArrow]);
       assert.notEqual(main.startArrow,main.endArrow);
-      assert.match(main.text,/\n\d+b$/);assert.equal(reply.text,'');
+      const widths=out.scene.routes[i/2].edge.widthInfo;
+      assert.ok(widths.mixed&&widths.rows.some(row=>row.width===1));
+      assert.equal(main.text.split('\n').at(-1),widths.text);
+      assert.equal(reply.text,'');
     }
     if(layer==='all')assert.ok(v.shapes.some(t=>t.type==='text'&&t.owner));
   }
@@ -67,11 +70,19 @@ test('Visio scene keeps boundary pins and hierarchy Top wires glued to actual ob
   const tree=require('../src/hierarchy-demo').create();
   const result=P.hierarchy(tree).map(page=>{
     const s=parse(page.svg);
-    if(page.name==='port_path')assert.equal(s.connectors[0].text,'Select\n2b');
-    else assert.ok(s.connectors.every(c=>shape(s,c.from).role==='frame'));
+    const boundary=s.connectors.filter(c=>shape(s,c.from).role==='frame');
+    if(page.name==='port_path'){
+      const internal=s.connectors.filter(c=>shape(s,c.from).type==='block');
+      assert.equal(internal.length,1);
+      assert.equal(internal[0].text,'Select\n2b');
+      assert.equal(boundary.length,4);
+      assert.equal(boundary.filter(c=>c.startArrow&&!c.endArrow).length,1);
+      assert.equal(boundary.filter(c=>!c.startArrow&&c.endArrow).length,3);
+    }else assert.equal(boundary.length,s.connectors.length);
+    assert.ok(boundary.every(c=>shape(s,c.to).type==='block'));
     return [page.name,blocks(s).length,s.connectors.length];
   });
-  assert.deepEqual(result,[['quad_bytes',4,12],['port_path',2,1],['read_ctrl',1,3],['command_slot',1,3]]);
+  assert.deepEqual(result,[['quad_bytes',4,12],['port_path',2,5],['read_ctrl',1,3],['command_slot',1,3]]);
 });
 test('Visio scene refuses external content, unsupported transforms and a path with missing anchors',()=>{
   const parse=part=>V.parse('<svg viewBox="0 0 80 50">'+part+'</svg>');

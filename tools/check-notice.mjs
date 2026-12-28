@@ -45,5 +45,5 @@ export function checkNotices(html,sources,{notice,license,pkg,release,serverInfo
   }
   if(serverInfo?.fingerprint!==approved.fingerprint)fail('MCP serverInfo.fingerprint');
   if(serverInfo.name!==pkg.name||serverInfo.version!==pkg.version||
-     pkg.version.split('.')[1]!==String(release.number))fail('MCP serverInfo.version');
+     pkg.version!=='0.'+release.number+(String(release.number).includes('.')?'':'.0'))fail('MCP serverInfo.version');
 }

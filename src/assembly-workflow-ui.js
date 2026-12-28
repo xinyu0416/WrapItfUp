@@ -140,7 +140,7 @@
          '<details><summary>新增宣告與完整接線</summary><pre>'+esc(result.nets.map(n=>n.direction+' '+(n.range||'')+' '+n.name).concat(result.changes.map(c=>names.get(c.instance)+'.'+c.port+' = '+c.expr)).join('\n'))+'</pre></details>';
        h.openDialog('確認接線與 Top 介面變更',preview,'確認套用',()=>{
          if(JSON.stringify(get())!==signature)throw Error('專案已變更, 請重新預覽.');
-         h.commit(()=>h.setProject(result.project,root.document?.querySelector('.a-shell:not([hidden]) .r145-pair')?'pairGraph':'connections'),'已套用選取接線, 可一次復原.');h.dialog.close();
+         h.commit(()=>h.setProject(result.project,root.document?.querySelector('.a-shell:not([hidden]) .r145-pair')?'pairGraph':'connections'),'已套用選取接線, 可一次復原.',{command:root.WIUCommands.connection,scope:'top'});h.dialog.close();
        });
        const back=document.createElement('button');back.type='button';back.textContent='← 返回調整';back.onclick=choose;$('.a-dialog-foot').prepend(back);
      });

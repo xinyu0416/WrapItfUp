@@ -65,7 +65,8 @@ function read(svg){
   const stack=[],groups=[],drawn=[],attrs=new Map();
   let page,left,top;
   function put(s,a,g){
-    s.id=drawn.length+1;drawn.push(s);attrs.set(s,a);g.parts.push(s);
+    // Reserve the low ShapeSheet IDs before any owner or endpoint is assigned.
+    s.id=drawn.length+5;drawn.push(s);attrs.set(s,a);g.parts.push(s);
   }
   function primitive(kind,a,g){
     const fill=color(a.fill??'black'),stroke=color(a.stroke);

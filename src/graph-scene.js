@@ -179,12 +179,51 @@ function validFreeze(p){
  if(f.signature===topologySignature(p)||f.signature===topologySignature(p,{includeUnused:true}))return f;
  return null;
 }
+// A cached scene is a projection. Only a committed edit of placement or size
+// can turn that projection into a user-authored layout. Do this inside the
+// existing transaction so the history patch also owns the entire snapshot.
+function recordResize(before,after){
+ const a=before.workbook,b=after.workbook;
+ if(!a||!b||before.instances.length!==after.instances.length)return false;
+ // An arrangement/repair already supplied its own result. Do not relabel it.
+ if(b.graphAutoR99&&JSON.stringify(a.graphAutoR99)!==JSON.stringify(b.graphAutoR99))return false;
+ const changes=[];let resizedBlock=false;
+ for(let i=0;i<after.instances.length;i++){
+  const id=after.instances[i].id;
+  if(before.instances[i].id!==id)return false;
+  const old=a.graphPositions?.[id],pos=b.graphPositions?.[id];
+  const moved=pos&&(pos.x!==old?.x||pos.y!==old?.y);
+  const prev=a.instanceLayouts?.[id],next=b.instanceLayouts?.[id];
+  const resized=next&&(next.width!==prev?.width||next.height!==prev?.height);
+  if(resized)resizedBlock=true;
+  if(moved||resized)changes.push({id,pos:moved?pos:null});
+ }
+ if(!resizedBlock)return false;
+ const drawn=peek(before);
+ if(!drawn||drawn.previewOnly)return false;
+ // Use the actual displayed origins, not the pre-expansion input positions.
+ // Freezing before the next paint prevents another automatic placement.
+ const snapshot=snapshotScene(after,drawn);
+ for(const {id,pos} of changes)if(pos)snapshot.placed[id]={x:pos.x,y:pos.y};
+ snapshot.autoSize={...snapshot.autoSize,active:false,manual:true};
+ b.graphAutoR99=snapshot;
+ // Update endpoints using the same path adjustment as create(). No full
+ // synchronous routing job is needed on pointer-up, even on dense designs.
+ const layout=create(after,{layoutOnly:true});
+ for(const route of Object.values(snapshot.routes)){
+  const from=layout.points[route.source],to=layout.points[route.target];
+  if(!from||!to)continue;
+  const path=frozenPath(route,from,to);
+  if(path)route.points=path.map(pt=>[pt.x,pt.y]);
+ }
+ return true;
+}
 // Electrical edits and Top label renames retain the drawing until arrange/export.
 // A pending snapshot is never accepted as a fully routed geometry snapshot.
 function deferConnections(before,after){
  if(before.workbook?.projectId!==after.workbook?.projectId)return false;
  const electrical=p=>JSON.stringify([p.connections,p.assigns,p.nets]);
- if(electrical(before)===electrical(after))return false;
+ if(electrical(before)===electrical(after))return recordResize(before,after);
  if(JSON.stringify(before.workbook?.graphAutoR99)!==JSON.stringify(after.workbook?.graphAutoR99))return false;
  const prior=pendingFreeze(before)||validFreeze(before);
  if(!prior||layoutIdentity(before,{ignoreTopNetNames:true})!==layoutIdentity(after,{ignoreTopNetNames:true}))return false;
@@ -233,7 +272,31 @@ function snapshotScene(project,scene){
   inputManualRoutes:JSON.parse(JSON.stringify(project.workbook?.wireRoutes||{})),
   routes:Object.fromEntries(scene.edges.map(e=>[e.routeKey,{source:e.source,target:e.target,points:ptsOf(e),manual:!!e.manual}])),autoSize:scene.autoSize};
 }
-function withDrawingSnapshot(project){
+// Move in the displayed coordinate system. Auto.plan consumes pre-spacing
+// coordinates, so a displayed destination must never be fed to it again.
+function moveBlock(project,id,x,y){
+ const drawn=peek(project);
+ const base=drawn&&!drawn.previewOnly?snapshotScene(project,drawn):null;
+ L.move(project,id,x,y);
+ if(!base)return;
+ base.autoSize={...base.autoSize,manual:true,active:false};
+ project.workbook.graphAutoR99=base;
+ // Freeze the displayed origins before resolving the attached endpoints.
+ // This uses the same path adjustment as a reopened diagram.
+ const layout=create(project,{layoutOnly:true});
+ for(const edge of Object.values(base.routes)){
+  if(!edge.source.startsWith(id+'::')&&!edge.target.startsWith(id+'::'))continue;
+  const a=layout.points[edge.source],b=layout.points[edge.target];
+  const path=a&&b&&frozenPath(edge,a,b);
+  if(path)edge.points=path.map(p=>[p.x,p.y]);
+ }
+ base.placed[id]={...project.workbook.graphPositions[id]};
+ base.inputPositions[id]={...base.placed[id]};
+}
+// Saves and drafts are exact document copies. Only a background drawing job
+// needs the completed visible routes transferred across the worker boundary.
+function withDrawingSnapshot(project,{forWorker=false}={}){
+ if(!forWorker)return project;
  const scene=peek(project);if(!scene||scene.previewOnly)return project;
  return {...project,workbook:{...project.workbook,graphAutoR99:snapshotScene(project,scene)}};
 }
@@ -369,7 +432,7 @@ function create(project,{fast=false,full=false,layoutOnly=false}={}){
   for(const rows of Object.values(topRows))for(const row of rows)row.y=Y(row.y);
   for(const g of topGroups){g.top=Y(g.top+40)-40;g.bottom=Y(g.bottom-22)+22;}
  }
- const autoSize=frozen?{placed:rawPlaced.map(b=>{const initial=frozen.placed[b.instance.id],original=frozen.inputPositions?.[b.instance.id],current=project.workbook?.graphPositions?.[b.instance.id];const changed=JSON.stringify(current||null)!==JSON.stringify(original||null);return {...(trackSpace?Track.block(b,trackSpace):b),x:changed&&current?current.x:initial?.x??b.x,y:changed&&current?current.y:initial?.y??b.y};}),expansion:{...frozen.autoSize,manual:true,active:false}}:rawPlaced.some(b=>b.shape==='bar')?{placed:rawPlaced,expansion:{active:false,changedInstances:0,widthAdded:0,heightAdded:0}}:Auto.plan(project,rawPlaced,{leftX,headerBottom}),placed=autoSize.placed;
+ const autoSize=frozen?{placed:rawPlaced.map(b=>{const initial=frozen.placed[b.instance.id],original=frozen.inputPositions?.[b.instance.id],current=project.workbook?.graphPositions?.[b.instance.id];const changed=JSON.stringify(current||null)!==JSON.stringify(original||null);return {...(trackSpace?Track.block(b,trackSpace):b),x:changed&&current?current.x:initial?.x??b.x,y:changed&&current?current.y:initial?.y??b.y};}),expansion:{...frozen.autoSize}}:rawPlaced.some(b=>b.shape==='bar')?{placed:rawPlaced,expansion:{active:false,changedInstances:0,widthAdded:0,heightAdded:0}}:Auto.plan(project,rawPlaced,{leftX,headerBottom}),placed=autoSize.placed;
  // Reserve distinct outer lanes before routing. Different Top nets must
  // never collapse onto the same generic 40-unit escape column.
  const topLanes=frozen?.autoSize?.topLanes||(!frozen&&!(project.workbook.layoutLocks||[]).length?{pitch:28,left:topRows.left.length,right:topRows.right.length}:null);
@@ -443,7 +506,7 @@ function create(project,{fast=false,full=false,layoutOnly=false}={}){
  const rightX=Math.max(leftX+1050,...placed.map(b=>b.x+b.width+rightReserve))+(autoSize.expansion.extraRight||0),width=rightX+outer+24,height=Math.max(500,...placed.map(b=>b.y+b.height+(b.barColumns?.bottom.length?140:70)),150+Math.max(top.left.length,top.right.length)*48,...Object.values(topRows).flat().map(r=>r.y+100))+(autoSize.expansion.extraBottom||0);
  const rawHeight=Math.max(500,...rawPlaced.map(b=>b.y+b.height+(b.barColumns?.bottom.length?140:70)),150+Math.max(top.left.length,top.right.length)*48,...Object.values(topRows).flat().map(r=>r.y+100));
  if(!frozen)autoSize.expansion.heightAdded=Math.max(0,height-rawHeight);
- autoSize.expansion.active=!frozen&&(autoSize.expansion.changedInstances>0||autoSize.expansion.widthAdded>0||autoSize.expansion.heightAdded>0);
+ if(!frozen)autoSize.expansion.active=(autoSize.expansion.changedInstances>0||autoSize.expansion.widthAdded>0||autoSize.expansion.heightAdded>0);
  const obstacles=placed.map(b=>({x:b.x,y:b.y,width:b.width,height:b.height}));
  const denseRouting=!!root.WIUInteractiveRouting&&project.connections.length>140;
  const quickRouter=(denseRouting||topLanes)?FastRoute.router(obstacles,{trunkOrder,channelX,minX:leftX+30,maxX:rightX-30,minY:headerBottom+30,maxY:height-48,leftLaneEnd:topLanes?leftX+64+topLanes.left*topLanes.pitch:null,rightLaneStart:topLanes?rightX-64-topLanes.right*topLanes.pitch:null}):null;
@@ -996,5 +1059,5 @@ function exportDrawing(project,options={}){
  return {vbs:text,actualMode,diagnostics:check,fallbackError,preparedSnapshot};
 }
 function vbs(project,options={}){return exportDrawing(project,options).vbs;}
-const api={create,metadata,layoutThumbnail,sceneKey,peek,prime,snapshotScene,withDrawingSnapshot,spreadAutomatic,expandSpace,svg,vbs,exportDrawing,prepare,wireMarks,capture,topologySignature,routeIdentity,layoutIdentity,deferConnections,validFreeze,frozenPath,exportDiagnostics};root.WIUTopScene=api;if(typeof module==='object')module.exports=api;
+const api={create,moveBlock,metadata,layoutThumbnail,sceneKey,peek,prime,snapshotScene,withDrawingSnapshot,spreadAutomatic,expandSpace,svg,vbs,exportDrawing,prepare,wireMarks,capture,topologySignature,routeIdentity,layoutIdentity,deferConnections,validFreeze,frozenPath,exportDiagnostics};root.WIUTopScene=api;if(typeof module==='object')module.exports=api;
 })(globalThis);

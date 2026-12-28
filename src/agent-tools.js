@@ -130,7 +130,7 @@
    const before=issues(p),changes=[];
    let next=p,affected=[];
    if(commands){
-     const {q,ids}=location(A.clone(p),path);
+     let {q,ids}=location(A.clone(p),path);
      affected=ids.length?H.uses(p,H.resolve(p,ids).m.id).map(x=>x.names.slice(1)):[[]];
      for(const cmd of commands){
        const {op,name,to,instance,port,expr,range='',direction='wire',group=''}=cmd;
@@ -156,7 +156,7 @@
          const prior=row.expr??null;
          if(prior===expr)throw Error('連線未改變 · '+instance+'.'+port);
          if(typeof expr==='string'&&expr.trim()!==expr)throw Error('請移除 expr 頭尾空白');
-         A.applyConnections(q,[{instance:i.id,port,expr}]);
+         q=get('WIUCommands','commands/connection').connection.apply(q,[{key:row.key,portId:row.port.id,expr}]).project;
          changes.push({op,instance,port,before:prior,after:expr});
        }else if(op==='renameNet'){
          const n=unique(q.nets,name,'wire',n=>wireLabel(q,n));
@@ -179,9 +179,13 @@
          changes.push({op,name,direction,range,group});
        }
      }
-     if(commands.some(c=>!['layoutBlock','resetLayout'].includes(c.op)))q.orgEdited=true;
-     if(sketches(q).length)drawings().reconcile(q);
-     next=ids.length?H.put(p,ids,W.normalize(q)):W.normalize(q,p);
+     const connectionsOnly=commands.every(c=>c.op==='connect');
+     if(!connectionsOnly){
+       if(commands.some(c=>!['layoutBlock','resetLayout'].includes(c.op)))q.orgEdited=true;
+       if(sketches(q).length)drawings().reconcile(q);
+       q=W.normalize(q,ids.length?undefined:p);
+     }
+     next=ids.length?H.put(p,ids,q):q;
      H.assertTree(next);
    }
    const after=commands?issues(next):before;

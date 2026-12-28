@@ -18,7 +18,11 @@
     }
     // Conditional compilation can change the active interface. Do not add hidden pins.
     const def=project.modules.find(m=>m.name===mod.name);
-    for(const port of def.ports)if(out.has(port.name))out.get(port.name).group=String(port.group||'').trim();
+    for(const port of def.ports)if(out.has(port.name)){
+      const row=out.get(port.name);
+      row.group=String(port.group||'').trim();
+      for(const pin of row.cells)if(pin)pin.portId=port.id;
+    }
     return [...out.values()].filter(row=>row.cells.every(Boolean));
   }
   const at=pin=>pin.instanceName+'.'+pin.port;
@@ -28,8 +32,15 @@
   function paste(rows,s,text){
     const data=text.replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n').replace(/\n$/,'').split('\n').map(l=>l.split('\t'));
     const h=data.length,w=data[0].length;
-    if(data.some(r=>r.length!==w))throw Error('每列欄數需相同。空格請保留 Tab。');
-    if(s.top+h>rows.length||s.left+w>rows[0].cells.length)throw Error('貼上範圍超出目前顯示的接腳或實例。');
+    const errors=[];
+    const english=root.document?.documentElement?.lang==='en';
+    data.forEach((line,i)=>{
+      const at=english?'Row '+(i+1)+' · ':'第 '+(i+1)+' 列 · ';
+      if(line.length!==w)errors.push(at+(english?'Column count differs from row 1. Keep empty tabs.':'每列欄數需與首列相同。空格請保留 Tab。'));
+      if(!rows[s.top+i]||s.left+line.length>rows[s.top+i].cells.length)
+        errors.push(at+(english?'Paste exceeds the visible table.':'貼上範圍超出目前顯示的接腳或方塊。'));
+    });
+    if(errors.length)throw Error(errors.join(' / '));
     if((s.top!==s.bottom||s.left!==s.right)&&(s.bottom-s.top+1!==h||s.right-s.left+1!==w))
       throw Error('選取範圍與剪貼簿大小不同。只點左上角一格即可貼上。');
     const entries=[];
@@ -62,14 +73,17 @@
   }
   function plan(project,entries){
     const R=root.WIUWorkflowR119||require('./workflow-r119.js');
-    const diff=[];
+    const diff=[],locked=[];
     for(const {pin,raw} of entries){
-      if(!raw.trim()||/[\n\r\t]/.test(raw))throw Error('請輸入線名、NC 或 UNSET。');
+      const malformed=!raw.trim()||/[\n\r\t]/.test(raw);
       const expr=/^(NC|"")$/i.test(raw.trim())?'':/^UNSET$/i.test(raw.trim())?null:raw.trim();
-      if(expr!==pin.expr)diff.push({name:at(pin),before:value(pin),after:value({expr})});
+      if(malformed||expr!==pin.expr){
+        diff.push({name:at(pin),before:value(pin),after:value({expr})});
+        locked.push({pin,raw});
+      }
     }
     if(!diff.length)return {changes:[],diff,errors:[]};
-    const result=R.pastedConnections(project,diff.map(d=>d.name+'\t'+d.after).join('\n'));
+    const result=R.pastedConnections(project,locked);
     const errors=result.errors.filter(e=>!e.includes('紅色列'));
     result.rows.forEach((r,i)=>{if(r.errors.length){
       diff[i].error=r.errors.join(' / ');errors.push(r.name+' · '+diff[i].error);

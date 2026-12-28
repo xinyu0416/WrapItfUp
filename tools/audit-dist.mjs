@@ -23,5 +23,13 @@ if(existsSync(path.join(root,'.git'))){
   const attachments=tracked.filter(p=>/\.(?:pdf|docx?|pptx?|xlsx?|vsdx?|vssx?|zip|7z|rar|tar|gz|exe|dll)$/i.test(p));
   if(attachments.length)throw Error('Review document, binary or archive before public release: '+attachments.join(', '));
 }
-for(const entry of await readdir(path.join(root,'src'))) if(!/\.(?:js|css|md)$/.test(entry)) throw Error('Unexpected source asset: '+entry);
+for(const entry of await readdir(path.join(root,'src'),{withFileTypes:true})){
+  if(entry.isFile()&&/\.(?:js|css|md)$/.test(entry.name))continue;
+  if(!entry.isDirectory()||!['editor','commands'].includes(entry.name))throw Error('Unexpected source asset: '+entry.name);
+  for(const file of await readdir(path.join(root,'src',entry.name),{withFileTypes:true})){
+    const name=entry.name+'/'+file.name;
+    if(!file.isFile()||!file.name.endsWith('.js')||!html.includes('data-wiu-source="'+name+'"'))
+      throw Error('Unexpected or unbundled source asset: '+name);
+  }
+}
 console.log('PASS: self-contained HTML, empty external-tool assets, no private manual or embedded stencil, no application upload client.');

@@ -21,8 +21,11 @@ test('overlap and missing routes stop all five current-picture actions without t
  for(const kind of ['png','svg','slide','copy','visio'])await ui.output(kind);
  assert.equal(warnings.length,5);
  for(const issues of warnings){
-    // Only the two data links need routing. The two clock links are now block annotations.
-    assert.equal(issues.filter(x=>x.startsWith('尚未繪製')).length,2);
+    // The overlapping endpoints now block the frame connections as well.
+    const missing=issues.filter(x=>x.startsWith('尚未繪製'));
+    assert.equal(missing.length,4);
+    assert.deepEqual(missing.filter(x=>x.includes('Top /')).sort(),
+      ['尚未繪製 · Pins · Top / u_cell_p0','尚未繪製 · Pins · Top / u_cell_p2']);
     assert.equal(issues.filter(x=>x.startsWith('尚未繪製')&&x.includes('Stream')).length,2);
     assert.equal(issues.filter(x=>x.startsWith('方塊重疊')).length,2);
     assert.ok(issues.join(' ').includes('u_cell_p1'));
