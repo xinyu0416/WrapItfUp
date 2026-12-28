@@ -1,0 +1,130 @@
+/* r163. Keep view selection in the rail. Group manipulation stays next to
+   its target. Magnification, image output and slide preview share a dock. */
+body .wb-rail .wiu-design-nav button.wiu-rail-primary small{margin-left:auto;font:12px system-ui;color:#4d6377}
+body .wb-rail .wiu-design-nav button.wiu-rail-primary[aria-current=page] small{color:#155d56}
+body .wb-rail .wiu-design-nav [data-action=group-view]{margin-bottom:5px}
+body .wb-rail .wiu-design-nav .wiu-icon{flex:none;width:17px;height:17px}
+body .fg-shell .fg-panel .r141-architecture{display:flex!important;flex-direction:column;min-height:0}
+body .fg-shell .fg-panel .r141-architecture .r141-workspace{flex:1 1 auto!important;min-height:0!important;max-height:none!important}
+body .fg-shell .fg-panel .r141-toolbar>.arch-scope{font-weight:600;font-size:13px;color:#36556b;white-space:nowrap;margin-right:auto}
+body .fg-shell .fg-panel .r141-toolbar>[data-arch-action=reset-layout]{margin-left:0}
+body .fg-shell .fg-panel .r141-toolbar>[data-arch-pick]{border:1px solid #bfd0da;border-radius:4px;font:13px var(--ui-mono);height:30px;padding:0 5px;color:#17394d;background:white;max-width:min(215px,22vw)}
+body .fg-shell .fg-panel .r141-toolbar .r141-filter{position:relative}
+body .fg-shell .fg-panel .r141-toolbar .r141-filter>summary{display:inline-flex;align-items:center;gap:5px;padding-inline:8px!important}
+body .fg-shell .fg-panel .r141-toolbar .r141-filter .r141-filter-content{right:0;left:auto}
+body .fg-shell .fg-panel .r141-selection{min-height:31px;gap:6px;flex:none;color:#405972}
+body .fg-shell .fg-panel .r141-selection:has(strong){justify-content:flex-end;background:#f0f6f8}
+body .fg-shell .fg-panel .r141-selection strong{margin-right:auto;color:var(--work-ink);font-family:var(--ui-mono);max-width:48%;white-space:nowrap;overflow:auto;scrollbar-width:thin}
+body .fg-shell .fg-panel .r141-selection button{padding:3px 8px;min-height:28px}
+body .fg-shell .fg-panel .wiu-graph-tools>.wiu-top-tabs{margin-right:auto!important}
+body .fg-shell .fg-panel .wiu-graph-tools>:is(.wiu-symbol,[data-action=rtl-preview-toggle]){margin-left:0!important}
+body .fg-shell .fg-panel .wiu-graph-tools{justify-content:flex-end!important}
+body .fg-shell .fg-panel .wiu-graph-tools>.r69-menu{margin-left:0!important}
+body .fg-shell .fg-panel .r141-toolbar .wiu-icon,body .slides-dock .wiu-icon{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
+body .fg-shell .fg-panel .slides-dock{display:flex;align-items:center;justify-content:flex-end;gap:4px;background:#f6f9fb;border-top:1px solid #d2dfe5;padding:4px 10px;min-height:39px;flex:none;font:13px system-ui}
+body .fg-shell .fg-panel .slides-dock .dock-meta{margin-right:auto;font-size:12px;color:#435e71;white-space:nowrap}
+body .fg-shell .fg-panel .slides-dock i{height:18px;width:1px;background:#c3d4de;margin:0 5px}
+body .fg-shell .fg-panel .slides-dock :is(button,output){display:inline-flex;align-items:center;justify-content:center;gap:5px;font:500 13px system-ui;letter-spacing:0;white-space:nowrap;color:#1f435c;border:1px solid transparent;background:transparent;height:30px!important;min-height:30px!important;min-width:29px;padding:0 7px!important;border-radius:4px}
+body .fg-shell .fg-panel .slides-dock :is(output,[data-sys=zoom][data-key="0"]){min-width:49px;font-variant-numeric:tabular-nums}
+body .fg-shell .fg-panel .slides-dock button:not(:disabled):hover{background:#e1efef;color:#005b56;border-color:#acd0cf}
+body .fg-shell .fg-panel .slides-dock button.slide-entry{background:#00675f;color:#fff;font-weight:600;padding-inline:12px!important;margin-left:4px}
+body .fg-shell .fg-panel .slides-dock button.slide-entry:hover{background:#00514b;color:white}
+body .fg-shell .fg-panel .slides-dock button:disabled{opacity:.45}
+body .fg-shell .fg-panel .sy-tools{justify-content:flex-end;padding-right:10px}
+body .fg-shell .fg-panel .sy-head .sy-pg{gap:5px}
+body .fg-shell .fg-panel .sy-info>.sy-sub{color:#425f73}
+body .fg-shell .fg-panel .sy-info h3,body .fg-shell .fg-panel .sy-item small{white-space:normal!important;overflow-wrap:anywhere;word-break:normal;overflow:visible!important;line-height:1.5}
+body .fg-shell .fg-panel .sy-stage{background:#f7f9fb}
+body .fg-shell .fg-panel .sy-stage .sy-chan{gap:4px}
+body .fg-shell .fg-panel .sy-meta{color:#425b6c}
+body .fg-shell .fg-panel .sy-stage .sy-chan .sy-btn{font-size:12px;min-height:27px;padding:2px 8px}
+body dialog.wiu-deck[open]{display:flex;flex-direction:column;align-items:stretch;position:fixed;inset:0;margin:auto;width:min(96vw,calc((100dvh - 134px)*16/9));min-width:min(94vw,560px);max-width:96vw!important;max-height:97dvh!important;height:auto!important;color:#15364c;background:white;padding:0!important;border:0!important;overflow:auto;box-shadow:0 8px 32px #10283939!important}
+body dialog.wiu-deck[open]::backdrop{background:#0f243aca!important}
+body .wiu-deck :is(header,footer){display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:9px 12px;flex:none;font:13px system-ui;background:#f3f7f9;color:#345267}
+body .wiu-deck header{border-bottom:1px solid #cddbe2}
+body .wiu-deck footer{border-top:1px solid #cddbe2}
+body .wiu-deck :is(button,select){font:500 13px system-ui;background:#fff;color:#154059;display:inline-flex;align-items:center;justify-content:center;border-radius:4px;border:1px solid #b7cbd4;height:32px;min-width:30px;margin:0;padding:0 10px!important;cursor:pointer}
+body .wiu-deck [hidden]{display:none!important}
+body .wiu-deck button:hover{background:#dcefeb}
+body .wiu-deck button:disabled{opacity:.45;cursor:default}
+body .wiu-deck [data-deck=copy]{background:var(--work-accent);color:white}
+body .wiu-deck [data-deck=info]{flex:1;text-align:right;padding:0 8px}
+body .wiu-deck [data-deck=detail],body .wiu-deck [data-deck=detail][hidden]+button{margin-left:auto}
+body .wiu-deck select{max-width:min(40vw,385px);font:14px var(--ui-mono)}
+body .wiu-deck output{text-align:center;min-width:54px}
+body .wiu-deck .slide-canvas svg{display:block;width:100%;height:auto;user-select:text}
+body dialog.wiu-deck[open].deck-only{width:100vw;max-width:100vw!important;max-height:100dvh!important;min-width:0;height:100dvh!important;background:white;border-radius:0!important;justify-content:center;align-items:center;cursor:zoom-out}
+body .wiu-deck.deck-only .slide-canvas{width:min(100vw,177.77778dvh)}
+body .wiu-deck.deck-only :is(header,footer){display:none}
+@media(max-width:1050px){
+ body .fg-shell .fg-panel .r141-toolbar>.arch-scope{display:none}
+ body .fg-shell .fg-panel .r141-toolbar{justify-content:flex-end!important}
+ body .fg-shell .fg-panel .r141-toolbar>.wiu-top-tabs{margin-right:auto!important}
+}
+@media(max-width:850px){
+ body .fg-shell .fg-panel .slides-dock .dock-meta{display:none}
+ body .fg-shell .fg-panel .r141-toolbar>[data-arch-pick]{max-width:122px}
+ body .fg-shell .fg-panel .r141-toolbar .r141-filter .r141-filter-content{position:fixed;left:10px;right:10px;top:158px;width:auto;max-height:58dvh}
+ body .fg-shell .fg-panel .sy-tools{justify-content:flex-start}
+ body .fg-shell .fg-panel .sy-head .sy-pg{justify-content:space-between;gap:0}
+ body .fg-shell .fg-panel .r141-selection strong{max-width:100%}
+ body .fg-shell .fg-panel .slides-dock{padding:4px 5px;gap:2px;flex-wrap:wrap}
+ body .fg-shell .fg-panel .slides-dock :is(button,output){padding-inline:4px!important;font-size:12px;min-width:26px}
+ body .fg-shell .fg-panel .slides-dock i{margin:0 2px}
+ body .fg-shell .fg-panel .slides-dock button.slide-entry{padding-inline:6px!important;margin-left:1px}
+ body .wiu-deck [data-deck=info]{order:2;flex-basis:100%;text-align:center;font-size:12px}
+ body .wiu-deck :is(header,footer){padding:6px;gap:4px;justify-content:center}
+ body .wiu-deck :is(button,select){font-size:12px;padding-inline:6px!important}
+ body .wiu-deck select{order:2;min-width:100%}
+}
+
+body.wiu-side-nav:not(.wiu-view-focus) .fg-shell .fg-panel .wiu-graph-tools>.wiu-top-tabs{margin-right:0!important;margin-left:auto!important}
+body.wiu-side-nav:not(.wiu-view-focus) .fg-shell .fg-panel .r141-toolbar>.arch-scope{order:-1}
+body .fg-shell .fg-panel .sy-tools>.sy-chan{margin:0 6px 0 0;display:flex;flex-wrap:wrap;gap:4px}
+body .fg-shell .fg-panel .sy-tools>.sy-chan .sy-btn{min-height:28px;padding:3px 7px;font-size:12px}
+body .fg-shell .fg-panel .sy-tools{flex-wrap:wrap}
+body dialog.wiu-deck[open]:not(.deck-only){height:fit-content!important;min-height:0!important}
+body .wiu-deck .deck-empty{aspect-ratio:16/9;display:grid;place-items:center;padding:8px}
+body .wiu-deck input[data-deck=filter]{font:14px var(--ui-mono);width:min(215px,25vw);min-width:120px;height:32px;padding:2px 8px;border:1px solid #b7cbd4;border-radius:4px;background:#fff;color:#15364c}
+body .wiu-deck .slide-canvas{flex:none}
+@media(max-width:850px){body .wiu-deck input[data-deck=filter]{width:100%;order:3}}
+/* Controls keep the same edge as the objects they affect. */
+body .fg-shell .fg-panel .wiu-view-line{display:flex;flex-wrap:wrap;align-items:center;background:#f6f9fb;min-height:39px;border-bottom:1px solid #d2dfe5;flex:none}
+body .fg-shell .fg-panel .wiu-view-line>.r141-selection{display:flex;align-items:center;justify-content:flex-start;gap:4px;min-width:0;max-width:100%;flex:1 1 auto;min-height:35px;border:0!important;margin:0;background:transparent;flex-wrap:wrap}
+body .fg-shell .fg-panel .wiu-view-line>.r141-selection>strong{margin-right:5px}
+body .fg-shell .fg-panel .wiu-view-line>.r141-selection button[data-arch-action=clear]{margin-left:0}
+body .fg-shell .fg-panel .wiu-view-line>.r141-selection:has(strong)~.slides-dock .dock-meta{display:none}
+body .fg-shell .fg-panel :is(.sy-tools,.wiu-view-line)>.slides-dock{margin-left:auto;min-height:32px;flex-shrink:0;border:none;padding:0 7px 0 0;background:none}
+body .fg-shell .fg-panel .wiu-view-line>.slides-dock .dock-meta{margin-right:7px}
+body .fg-shell .fg-panel .sy-tools>.slides-dock .dock-meta{display:none}
+body .fg-shell .fg-panel .sy-tools{justify-content:flex-start;padding:3px 2px 3px 9px;gap:5px;background:#f6f9fb;min-height:39px}
+body .fg-shell .fg-panel .sy-tools :is(button,select){font-size:13px}
+body .fg-shell .fg-panel .sy-tools .sy-chan{margin:0 5px 0 0}
+body .fg-shell .fg-panel .sy-tools .sy-chan button{min-width:0}
+body .fg-shell .fg-panel .sy-tools select{max-width:min(19vw,188px)}
+body .fg-shell .fg-panel .r132-review-table tr[data-row-key]:not([data-retained]) td:is(:nth-child(2),:nth-child(3),:nth-child(4),:nth-child(5)){cursor:pointer}
+body .r132-review-table tr[data-row-key]:focus-visible{outline:2px solid #00796d;outline-offset:-2px}
+body .r132-review-table tr[data-row-key]:focus-within .a-expr:focus{background:white;outline:2px solid #00796d!important;outline-offset:-1px}
+@media(max-width:1150px){
+ body .fg-shell .fg-panel .wiu-view-line>.slides-dock .dock-meta{display:none}
+ body .fg-shell .fg-panel .wiu-view-line>.r141-selection>span{font-size:11.5px}
+ body .fg-shell .fg-panel .sy-tools>.slides-dock{gap:2px}
+}
+@media(max-width:850px){
+ body .fg-shell .fg-panel .sy-tools select{max-width:165px}
+ body .fg-shell .fg-panel :is(.sy-tools,.wiu-view-line)>.slides-dock{margin:0 0 0 auto;padding:1px 6px}
+ body .fg-shell .fg-panel .wiu-view-line>.r141-selection:has(span:only-child){display:none}
+ body .fg-shell .fg-panel .wiu-view-line>.r141-selection:has(strong){flex-basis:100%}
+}
+/* Current drawing uses the standalone graphic's own coordinate system.
+   Constrain the paper, not the blocks or the spacing between them. */
+body .wiu-deck.drawing-preview .slide-canvas{position:relative;aspect-ratio:16/9;background:white;overflow:hidden}
+body .wiu-deck.drawing-preview .slide-canvas>svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+body .wiu-deck.drawing-preview .deck-name{min-width:0;flex:1;overflow:auto;white-space:nowrap;font:600 14px var(--ui-mono,monospace);color:#14364c;margin:0 8px;scrollbar-width:thin}
+body .wiu-deck.drawing-preview [data-deck=only]{margin-left:0}
+body .wiu-deck.drawing-preview [data-deck=info]{text-align:left;padding:0}
+body .wiu-deck.drawing-preview .deck-small-type{color:#8c4811}
+@media(max-width:600px){
+ body .wiu-deck.drawing-preview .deck-name{flex-basis:100%;text-align:center;margin:0 0 4px;order:-1}
+ body .wiu-deck.drawing-preview [data-deck=info]{text-align:center}
+}

@@ -56,6 +56,7 @@ test('the Top graph folds routine status into Project while leaving unsaved inpu
  const p=example(),state={draftStatus:'saved',draftAt:'12:30'},ctx={project:p,hRoot:null,window:{},saveState:()=>state,
    tab:'graph',currentView:'assembly',activeModule:'top',railOpen:true,issues:()=>[],outputTarget:()=>({kind:'graph',name:p.top}),
    sessionKind:'user',VERSION:require('../src/release').label,headerName:()=>p.top,historyState:()=>({}),UI:require('../src/workspace-ui')};
+ ctx.window.WIUNetReview=N;
  vm.runInNewContext(fs.readFileSync(require.resolve('../src/assembly-workflow-ui'),'utf8'),ctx.window);
  vm.createContext(ctx);
  vm.runInContext(fragment('  function saveStatusText(','  function refreshSaveStatus(')+fragment('  const workspaceDesign=','  // The net focus')+'this.header=globalHeader;',ctx);

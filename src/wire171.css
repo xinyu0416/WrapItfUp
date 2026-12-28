@@ -1,0 +1,20 @@
+.work168 .inside169 button[role=menuitemcheckbox]{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.work168 .inside169 button[role=menuitemcheckbox]::after{content:"";min-width:1em}
+.work168 .inside169 button[aria-checked=true]::after{content:"✓";color:#006860;font-weight:700}
+.r141-details .wire171{display:grid;grid-template-columns:minmax(0,1fr) 90px;gap:5px 9px;margin-top:8px}
+.r141-details .wire171 label{min-width:0;display:grid;gap:4px;color:#35505e;font-size:13px}
+.r141-details .wire171 input{min-width:0;width:100%;background:white}
+.r141-details .wire171 small{grid-column:1/-1;line-height:1.4}
+.r141-details .wire171 small:empty{display:none}
+.r141-details .wire171 [aria-invalid=true],.r141-details .wire171 [role=alert]{color:#a6351e}
+.r141-details .wire171 [data-confirm-width170]{background:#fffaed;border-color:#ac8441}
+.work168[data-tool=s] [data-arch-enclosure]{cursor:move}
+.work168[data-tool=s] [data-arch-enclosure]:not(.frame-selected171):hover>rect:first-child{stroke:#3c8580;stroke-width:2}
+.work168 [data-arch-enclosure]:focus-visible>rect:first-child{stroke:#00736b;stroke-width:2.5}
+.work168 .inside169 button[aria-disabled=true]{color:#637982;cursor:not-allowed}
+.work168 .inside169 :is([data-context170=remove-frame],[data-context170=delete-selected]){color:#ac2a27}
+
+/* Occupied frame: use the existing status slot, preserving primary controls. */
+.arch-foot168 [data-frame-notice]{display:flex;align-items:center;gap:5px;margin-left:10px;min-width:0}
+.arch-foot168 [data-frame-notice] [role=status]{overflow:hidden;text-overflow:ellipsis;font-size:13px;color:#834708}
+.arch-foot168 [data-frame-notice] button{color:#005d57;background:#fff}

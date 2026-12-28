@@ -4,14 +4,15 @@ const UI=require('../src/workspace-ui'),R=require('../src/routing-quality-r98');
 const H=require('../src/hierarchy'),Demo=require('../src/hierarchy-demo'),Scene=require('../src/graph-scene');
 
 test('one multi-instance switch next to the normal sheet, only when eligible',()=>{
- for(const current of ['system','graph','table','multi','groupGraph']){
-  const tabs=UI.tabs(current,false,true);
-  assert.equal(tabs.match(/data-action="ports-view"/g).length,1);
-  assert.equal(tabs.match(/aria-current="page"/g).length,1);
-  if(current==='multi')assert.match(tabs,/data-action="ports-view"[^>]*aria-current="page"/);
+ for(const current of ['table','multi','cards','nets']){
+  const mode=UI.tabs(current,false,true);
+  assert.equal(mode.match(/value="multi"/g).length,1);
+  assert.equal(mode.match(/ selected/g).length,1);
+  assert.ok(mode.includes('value="'+current+'" selected'));
+  assert.doesNotMatch(mode,/value="multi" disabled/);
  }
- assert.doesNotMatch(UI.tabs('table',true,false),/ports-view/);
- assert.doesNotMatch(UI.tabs('graph'),/ports-view/);
+ assert.match(UI.tabs('table',true,false),/value="multi" disabled/);
+ assert.doesNotMatch(UI.tabs('graph'),/value="multi"/);
 });
 test('reserved vertical tracks allow their assigned pin and exclude neighbours',()=>{
  const src={x:0,y:100,side:'right',trackX:50,key:'a'},dst={x:420,y:300,side:'left',key:'b'};

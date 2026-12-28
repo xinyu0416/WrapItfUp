@@ -16,7 +16,7 @@ function wireValue(value,currentRange){
  return {name:m[1],range:m[2]??currentRange??''};
 }
 const jobs=new Map();let pointer=false,timer=null;
-function key(el){if(!el?.matches?.('input,textarea,select'))return null;
+function key(el){if(!el?.matches?.('input,textarea,select')||el.closest?.('.inline168'))return null;
  if(el.id)return '#'+el.id;
  const d=el.dataset,owner=el.closest('[data-id],[data-desk-id],[data-inline-group],[data-side]');
  return JSON.stringify([el.tagName,d.gridField||d.deskField||d.inspectField||d.act||'',d.id||owner?.dataset.id||owner?.dataset.deskId||'',d.side||owner?.dataset.side||'',d.connection||'',d.net||'',d.assign||'',d.field||'',d.wireName||'',el.hasAttribute('data-inline-module'),owner?.dataset.inlineGroup||'',el.hasAttribute('data-inline-group-name')]);
@@ -32,12 +32,19 @@ function preserve(fn){const doc=root.document;if(!doc)return fn();
 }
 function flush(){if(pointer)return;const queued=[...jobs.values()];jobs.clear();for(const fn of queued)preserve(fn);}
 function paint(name,fn){if(pointer){jobs.set(name,fn);return;}preserve(fn);}
+// An inline label has already consumed this press and explicitly handed it
+// to a different object. Rebuild that view before another press can arrive.
+// Never replay its old queued render over the second object's input.
+function flushOwner(name){
+ const fn=jobs.get(name);
+ if(fn){jobs.delete(name);preserve(fn);}
+}
 if(root.document){
  root.addEventListener('pointerdown',()=>{pointer=true;clearTimeout(timer);},true);
  const release=()=>{clearTimeout(timer);timer=setTimeout(()=>{pointer=false;flush();},0);};
  root.addEventListener('pointerup',release,true);root.addEventListener('pointercancel',release,true);
  root.addEventListener('blur',release);
 }
-const api={allocateNames,wireValue,paint,flush,key};root.WIUInteractionR128=api;
+const api={allocateNames,wireValue,paint,flush,flushOwner,key};root.WIUInteractionR128=api;
 if(typeof module==='object')module.exports=api;
 })(globalThis);

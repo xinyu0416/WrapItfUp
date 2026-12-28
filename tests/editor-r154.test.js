@@ -65,9 +65,10 @@ test('pair review can narrow one side only if every local link remains visible',
 
 test('architecture, wiring and table have one active tab including system drilldown',()=>{
  for(const v of ['graph','system','groupGraph','table','multi']){
-   const html=UI.tabs(v,false,true);
-   assert.match(html,/架構圖.*接線圖.*接線表.*多埠並排/);
-   assert.doesNotMatch(html,/系統架構|群組圖/);
+   const table=['table','multi'].includes(v);
+   const html=UI.designNav('chip','top','assembly',{tab:table?'connections':v,connectionView:v});
    assert.equal(html.match(/aria-current="page"/g).length,1);
+   assert.equal(html.match(/<button/g).length,2);
+   assert.match(html,table?/data-action="graph-table"[^>]*aria-current/:/data-action="group-view"[^>]*aria-current/);
  }
 });

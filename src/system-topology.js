@@ -69,10 +69,10 @@ function picture({model,center,width,selected,labels}){
     while(Math.abs(sides[0].length-sides[1].length)>1)sides[left?1:0].push(sides[left?0:1].pop());
   }
   const w=Math.max(665,Math.floor(width)),rows=Math.max(2,...sides.map(s=>s.length)),step=115,h=rows*step+36;
-  const sideW=Math.min(182,Math.round(w*.205)),hubW=Math.min(200,Math.round(w*.197)),x=(w-hubW)/2;
+  const sideW=Math.min(200,Math.round(w*.218)),hubW=Math.min(230,Math.round(w*.221)),x=(w-hubW)/2;
   const txt=(x,y,str,size,color,bold,lim)=>{
     const v=String(str),chars=Array.from(v);let cost=0,label='';
-    for(const ch of chars){cost+=ch.codePointAt(0)>255?size:size*.63;if(cost>lim){label=label.slice(0,-1)+'…';break;}label+=ch;}
+    for(const ch of chars){cost+=ch.codePointAt(0)>255?size:size*(/[il._]/.test(ch)?.36:/[MW]/.test(ch)?.91:.62);if(cost>lim){label=label.slice(0,-1)+'…';break;}label+=ch;}
     return `<text x="${x}" y="${y}" font-size="${size}" fill="${color}" font-weight="${bold?650:500}">${esc(label)}${label!==v?`<title>${esc(v)}</title>`:''}</text>`;
   };
   const box=(x,y,w,h,bg,border,r=6)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${bg}" stroke="${border}" stroke-width="1.4"/>`;
@@ -84,10 +84,10 @@ function picture({model,center,width,selected,labels}){
   const node=(item,x,y,w,h,main,active)=>{
     const bg=main?'#d9f2ec':active?'#e7f1ff':'#fff',stroke=main?'#0c786a':active?'#3966a3':'#8ba5b8';
     const mid=x+w/2,cy=y+h/2;
-    const count=item.id===topKey?'對外接腳':item.rows.length+' 顆實例';
+    const count=item.id===topKey?'對外接腳':item.id.startsWith('i')?item.rows[0].module:item.rows.length+' 顆實例';
     const read=item.id===topKey?'查看外部訊號':main?'進入階層':'置於中央';
     return hit(main?'root-open':'focus-group',item.id,read+' · '+item.name,box(x,y,w,h,bg,stroke)+
-     txt(mid,cy-10,item.name,main?16:15,main?'#005e55':'#1b3a56',true,w-14)+
+     txt(mid,cy-10,item.name,item.name.length>13?13:main?16:15,main?'#005e55':'#1b3a56',true,w-14)+
      txt(mid,cy+13,count,12,'#37596d',false,w-12)+
      (main?txt(mid,cy+41,(item.id===topKey?'焦點':'進入階層 ›'),12,'#006a60',true,w-10):''));
   };
@@ -102,10 +102,10 @@ function picture({model,center,width,selected,labels}){
     const title=types.join(', '),bus=e.types.has('AXI')||e.types.has('APB');
     s+=node(peer,right?w-12-sideW:12,y-36,sideW,72,false,active);
     s+=hit('boundary',e.id,title,box(x0+2,y-40,len-4,80,active?'#e6f2ff':'#fff',active?'#8eb6dc':'none')+
-      txt(mid,y-13,types.length===1?types[0]:types.length===2?[...e.types.keys()].map(t=>labels[t]||t).join(' / '):types[0]+' +'+(types.length-1),12,active?'#134f88':'#294962',true,len-8)+
+      txt(mid,y-13,e.links.length===1&&e.links[0].signals.length===1&&e.links[0].signals[0].name?.length*7.6<len-8?e.links[0].signals[0].name:types.length===1?types[0]:types.length===2?[...e.types.keys()].map(t=>labels[t]||t).join(' / '):types[0]+' +'+(types.length-1),12,active?'#134f88':'#294962',true,len-8)+
       (f?line(x0,x1,y+(b?-2:1),false,'#007469',bus):'')+
       (b?line(x0,x1,y+(f?6:1),true,'#3c5f96',bus):'')+
-      txt(mid,y+26,[f?'→ '+f:'',b?'← '+b:''].filter(Boolean).join('   '),12,'#3a5a74',false,len-12));
+      txt(mid,y+26,[f?'→ '+f:'',b?'← '+b:''].filter(Boolean).join('   ')+(len>=132?' 路徑':''),12,'#3a5a74',false,len-4));
   }));
   return `<svg class="sys-art" xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" text-anchor="middle" font-family="system-ui, Microsoft JhengHei, sans-serif">${box(1,1,w-2,h-2,'#fff','#d5e0e9',8)}${s}</svg>`;
 }

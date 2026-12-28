@@ -289,6 +289,7 @@
     const err=(code,msg,ref)=>add('error',code,msg,ref),warn=(code,msg,ref)=>add('warning',code,msg,ref);
     const targetIssue=(target,code,msg,ref)=>add(opt.target===target?'error':'warning',code,msg,ref);
     const ref=(type,id)=>({type,id});
+    if(p.workbook?.sketchLinks?.length)(opt.editing?warn:err)('SKETCH_LINK','草圖線 '+p.workbook.sketchLinks.map(s=>s.label||s.name).join(', ')+' 尚未接好. 請在架構圖點線, 選「補上接腳」.',ref('top',p.top));
     if(!validName(p.top))err('TOP_NAME','Top module name must be a legal non-keyword Verilog identifier',ref('top',p.top));
     const modules=arr(p.modules),instances=arr(p.instances),nets=arr(p.nets),connections=arr(p.connections),assigns=arr(p.assigns);
     if(!instances.length)warn('NO_INSTANCES','No child instances: company gen_top may require -noinst');
@@ -358,7 +359,7 @@
             if(!info.lvalue)err('OUTPUT_LVALUE',owner+' must drive a net, slice, or net concatenation',cr);
             else info.refs.forEach(r=>addUse(drivers,r,owner,port.direction==='inout',cr));
           }
-          if(port.direction==='input'||port.direction==='inout')info.refs.forEach(r=>addUse(sinks,r,owner,port.direction==='inout'));
+          if(port.direction==='input'||port.direction==='inout')info.refs.forEach(r=>addUse(sinks,r,owner,port.direction==='inout',str(c.expr).trim()===r.name?cr:null));
         }catch(e){err('CONNECTION_EXPRESSION',owner+': '+e.message,cr);}
       }
     }
@@ -393,7 +394,9 @@
       for(const s of ss) {
         const intervals=ds.filter(d=>d.owner!==s.owner||!d.bidir).map(d=>[Math.max(s.low,d.low),Math.min(s.high,d.high)]).filter(x=>x[0]<=x[1]).sort((a,b)=>a[0]-b[0]);
         let cursor=s.low;for(const [lo,hi]of intervals){if(lo>cursor)break;cursor=Math.max(cursor,hi+1);}
-        if(cursor<=s.high) {const msg=n.name+' has undriven bits required by '+s.owner+' (starting at bit '+cursor+')';if(s.bidir)warn('BIDIRECTIONAL_UNDRIVEN',msg,nr);else err('UNDRIVEN_NET',msg,nr);}
+        if(cursor<=s.high) {const msg=n.name+' has undriven bits required by '+s.owner+' (starting at bit '+cursor+')';if(s.bidir)warn('BIDIRECTIONAL_UNDRIVEN',msg,nr);
+          else if(opt.editing&&n.direction==='wire'&&!ds.length&&ss.length===1&&s.endpoint?.type==='connection')warn('UNDRIVEN_NET',msg,nr);
+          else err('UNDRIVEN_NET',msg,nr);}
       }
       if(!ds.length&&!ss.length)warn('UNUSED_NET','Unused '+n.direction+' '+n.name,nr);
       else if(!ss.length&&n.direction==='wire')warn('UNUSED_DRIVER','Internal net '+n.name+' has no sinks',nr);
@@ -424,7 +427,9 @@
     return issues;
   }
   function assertExport(project,options,target) {
-    const opt=Object.assign({},options,{target}),issues=validate(project,opt),errors=issues.filter(x=>x.severity==='error');
+    if(project?.workbook?.sketchLinks?.length)throw Error('無法匯出 RTL. 草圖線 '+project.workbook.sketchLinks.map(s=>s.name).join(', ')+' 尚缺兩端的接腳或實際接線. 請在架構圖點線, 選「補上接腳」.');
+    if(project?.readOnlyDiagram)throw Error('部分還原只供看圖, 無法匯出 RTL.');
+    const opt=Object.assign({},options,{target,editing:false}),issues=validate(project,opt),errors=issues.filter(x=>x.severity==='error');
     if(errors.length&&!opt.allowErrors){const e=Error(errors.map(x=>x.message).join('\n'));e.issues=issues;throw e;}
     return issues;
   }
@@ -444,6 +449,11 @@
     const moduleMap=new Map(arr(p.modules).map(m=>[m.name,m]));
     const instances=arr(p.instances).map(inst=> {
       const mod=moduleMap.get(inst.module),params=Object.entries(inst.parameters||{});let result=inst.module;
+      const caption=p.workbook?.displayNames?.blocks?.[inst.id];
+      // Only generated placeholders need a display-to-RTL cross reference.
+      if(!org&&mod?.placeholder&&typeof caption==='string'&&/\p{Script=Han}/u.test(caption)&&inst.nameBinding?.mode!=='custom'){
+        result='// '+caption.replace(/[\u0000-\u001f\u2028\u2029]/g,' ').replace(/\\+\s*$/,'')+'\n'+result;
+      }
       if(params.length)result+=' #(\n'+params.map(([name,value])=>'  .'+name+'('+value+')').join(',\n')+'\n)';
       result+=' '+inst.name+' (\n';
       result+=arr(mod&&mod.ports).map(port=>{const c=byOwner.get(inst.id)?.get(port.name);return '  .'+port.name+'('+str(c&&c.expr)+')';}).join(',\n');

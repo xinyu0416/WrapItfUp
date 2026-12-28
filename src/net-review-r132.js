@@ -8,7 +8,7 @@ function index(p){
  const effective=C.projectView(p),resolved={project:effective,context:C.resolveParameters({parameters:effective.parameters||[]},{}).context,nets:new Map(effective.nets.map(n=>[n.name,n]))};
  const diagrams=new Map(),netMap=new Map(p.nets.map(n=>[n.name,{net:n,drivers:[],loads:[],bidirectional:[]} ]));
  const group=e=>{const id=e.top?'top':p.modules.find(m=>m.name===e.module)?.id;if(!id)return '—';if(!diagrams.has(id))diagrams.set(id,W.makeDiagram(p,id));const d=diagrams.get(id),pin=e.top?e.net:e.port;for(const side of ['left','right']){const s=d.signals[side].find(s=>s.id===pin.id||s.name===pin.name);if(s)return W.groupLabel(d,side,s.groupId)||'—';}return pin.group||'—';};
- const ends=G.endpoints(p).map(e=>({...e,instanceName:e.top?'Top':e.instanceName,group:group(e),pin:e.top?e.net.name:e.port.name,direction:e.top?e.net.direction:e.port.direction,range:e.top?e.net.range:e.port.range}));
+ const ends=G.endpoints(p).map(e=>({...e,blockLabel:!e.top&&p.workbook?.displayNames?.blocks?.[e.instance],instanceName:e.top?'Top':e.instanceName,group:group(e),pin:e.top?e.net.name:e.port.name,direction:e.top?e.net.direction:e.port.direction,range:e.top?e.net.range:e.port.range}));
  const byKey=new Map(ends.map(e=>[e.key,e]));
  function add(e,expr){for(const ref of refs(expr,p,resolved)){const n=netMap.get(ref.name);if(!n)continue;const key=e.role==='source'?'drivers':e.role==='sink'?'loads':'bidirectional';n[key].push({...e,via:expr,bits:ref.range});}}
  for(const e of ends)add(e,e.top?e.net.name:e.expr||'');
@@ -31,7 +31,7 @@ function matchesFilter(e,other,unbound,query){
  if(unbound&&(e.top?other.length:e.expr!=null))return false;
  const text=String(query).trim().toLowerCase();
  if(!text)return true;
- const matches=end=>[end.instanceName,end.group,end.pin,end.expr,end.label].some(s=>String(s||'').toLowerCase().includes(text));
+ const matches=end=>[end.blockLabel||'',end.instanceName,end.group,end.pin,end.expr,end.label].some(s=>String(s||'').toLowerCase().includes(text));
  return matches(e)||other.some(matches);
 }
 function tableProjection(review,rows,options={}){
@@ -45,7 +45,10 @@ function tableProjection(review,rows,options={}){
   if((owners&&!owners.has(id))||(instance&&id!==instance)||(pin&&r.key!==pin)||(scope?.keys?.length&&!scope.keys.includes(r.key)))continue;
   const e=review.byKey.get(r.key);
   if(!e)continue;
-  const other=review.peers(r.key);
+  // The virtual table can resolve off-screen peers on demand. Filtering
+    // still needs the full endpoint list, including peer names and Top loads.
+    if(options.lazyPeers&&!unbound&&!query){visible.push(r);continue}
+    const other=review.peers(r.key);
   if(!matchesFilter(e,other,unbound,query)){
    // Editing can change the search term or pending status, never the scope.
    if(!options.edited?.has(r.key))continue;
@@ -56,7 +59,11 @@ function tableProjection(review,rows,options={}){
  }
  return {all,visible,peers,retained};
 }
-function endpointHTML(e){return '<span class="r132-endpoint"><span class="r132-instance">'+esc(e.instanceName)+'</span><span class="r132-group">'+esc(e.group||'—')+'</span><strong>'+esc(e.pin)+'</strong></span>';}
+function endpointHTML(e){
+ const label=e.blockLabel&&e.blockLabel!==e.instanceName?String(e.blockLabel):'';
+ const title=[label,e.instanceName,e.group||'—',e.pin].filter(Boolean).join(' / ');
+ return '<span class="r132-endpoint" title="'+esc(title)+'">'+(label?'<b class="r171-caption">'+esc(label)+'</b>':'')+'<span class="r132-instance">'+esc(e.instanceName)+'</span><span class="r132-group">'+esc(e.group||'—')+'</span><strong>'+esc(e.pin)+'</strong></span>';
+}
 function destinationHTML(e,peers,scope=null){
  if(e?.expr==null&&!e?.top)return '<span class="a-warn">尚未設定</span>';
  if(e?.expr===''&&!e?.top)return '刻意不接 NC';
@@ -72,5 +79,17 @@ function destinationHTML(e,peers,scope=null){
 }
 
 function viewAt(point,width,height,zoom){const z=Math.max(.85,Math.min(1.25,zoom||1));return {zoom:z,pan:{x:width/2-point.x*z,y:height/2-point.y*z}};}
-const api={index,refs,matchesFilter,tableProjection,endpointHTML,destinationHTML,viewAt};root.WIUNetReview=api;if(typeof module==='object')module.exports=api;
+// Keep the original issue objects for navigation and export. Only two
+// non-blocking gen_top naming advisories belong in a separate disclosure.
+function reviewGroups(list){
+ const errors=[],warnings=[],delivery=[];
+ for(const issue of list){
+   if(issue.severity==='warning'&&(issue.code==='ORG_CUSTOM_INSTANCE'||issue.code==='MODULE_FILENAME_ALIAS'))delivery.push(issue);
+   else if(issue.severity==='error')errors.push(issue);
+   else warnings.push(issue);
+ }
+ const wiring=errors.concat(warnings);
+ return {errors,warnings,wiring,delivery,ordered:wiring.concat(delivery)};
+}
+const api={index,refs,matchesFilter,tableProjection,endpointHTML,destinationHTML,viewAt,reviewGroups};root.WIUNetReview=api;if(typeof module==='object')module.exports=api;
 })(globalThis);

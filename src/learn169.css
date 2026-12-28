@@ -1,0 +1,33 @@
+/* Reserve a row while practising so the hint cannot cover a block or its pins. */
+body .a-panel .r141-architecture.work168:has(>.lesson169){
+  grid-template-rows:42px auto minmax(0,1fr) 42px!important;
+}
+body dialog:has(.help169){width:min(520px,calc(100vw - 24px))!important}
+body dialog:has(.help169) :is(.a-dialog-head,.a-dialog-foot){padding:10px 20px}
+body dialog:has(.help169) .a-dialog-content{padding:12px 20px}
+.help169{color:#173644}
+.help169>p{margin:4px 0 14px;font-size:14px;line-height:1.6}
+.help169>button[data-lesson169]{display:flex;align-items:center;gap:12px;
+  text-align:left;width:100%;padding:10px 12px;background:white;color:#133646;
+  border:0;border-top:1px solid #dce5e8;border-radius:0;font-size:15px;min-height:46px}
+.help169>button[data-lesson169]:is(:hover,:focus-visible){background:#eef8f7;color:#005f58}
+.help169>button[data-lesson169] span{color:#00665f;font-weight:600}
+.help169>button[data-lesson169] strong{flex:1;font-weight:600}
+.help169 details{border-top:1px solid #dce5e8;padding-top:12px}
+.help169 summary{cursor:pointer;font-size:14px;color:#315661}
+.help169 details>div{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+body .work168 .lesson169{display:flex;gap:10px;align-items:center;min-width:0;padding:5px 10px;
+  font-size:13px;line-height:1.4;color:#193745;background:#eef7f6;border-bottom:1px solid #c4dcd9}
+.lesson169>strong{color:#005e57;white-space:nowrap}
+.lesson169>span{flex:1}
+body .work168 .lesson169>button{font-size:13px;line-height:1.25;padding:4px 9px;min-height:28px;white-space:nowrap}
+body .work168 .lesson169 button[data-next169]:disabled{background:#eef7f6;color:#526c70;opacity:1;border-color:#b9cdcd}
+body .work168 .lesson169 button[data-next169]:enabled,body dialog button.intake169{
+  color:white;background:#006860;border:1px solid #006058}
+body .work168 .lesson169 button[data-next169]:enabled:hover,body dialog button.intake169:enabled:hover{background:#00514b}
+body dialog p.intake169{background:#edf7f5;color:#005b55;font-weight:600;margin:0 0 8px;padding:6px}
+@container (max-width:620px){
+  body .work168 .lesson169{gap:5px;padding:4px 5px;font-size:12px}
+  body .work168 .lesson169>button{font-size:12px;padding:3px 5px}
+}
+

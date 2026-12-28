@@ -80,7 +80,7 @@
       if(clean[cursor]==='#'){cursor=ws(clean,cursor+1);const params=balanced(clean,cursor,'(',')');if(!params){issue(local,'error','MODULE_HEADER','參數括號不完整：'+name);issues.push(...local);continue;}paramText=params.text;cursor=ws(clean,params.end);}
       let header='',headerStart=cursor;
       if(clean[cursor]==='('){const hp=balanced(clean,cursor,'(',')');if(!hp){issue(local,'error','MODULE_HEADER','port 括號不完整：'+name);issues.push(...local);continue;}header=hp.text;cursor=ws(clean,hp.end);}
-      if(clean[cursor]!==';'){issue(local,'error','MODULE_HEADER','module header 結尾缺少分號：'+name);issues.push(...local);continue;}
+      if(clean[cursor]!==';'){issue(local,'error','MODULE_HEADER',/^import\b/.test(clean.slice(cursor))?'module '+name+' 使用 package import，請先展開 package 與型別後再匯入。':'module header 結尾缺少分號：'+name);issues.push(...local);continue;}
       const endRe=/\bendmodule\b/g;endRe.lastIndex=cursor+1;const em=endRe.exec(clean);if(!em){issue(local,'error','MISSING_ENDMODULE','缺少 endmodule：'+name);issues.push(...local);continue;}
       const body=clean.slice(cursor+1,em.index).replace(/\b(function|task)\b[\s\S]*?\bend(?:function|task)\b/g,m=>m.replace(/[^\n]/g,' ')),moduleSource=source.slice(start,em.index+em[0].length),ports=[],parameters=parseParameters(paramText,local);
       const directives=moduleSource.match(/^\s*`(?:ifdef|ifndef|else|elsif|endif|include|define|undef)\b[^\n]*/gm)||[];
@@ -362,5 +362,64 @@
     if(options?.recoverSavedLayout)result.previousAdvanced=advancedText(raw);
     return result;
   }
-  return {parseRtl,importOrg,stripComments,splitTop};
+  // A second, deliberately non-exportable view of physical modules. Keep
+  // declaration text and unknown widths, rather than turning SV types into bits.
+  function physicalModules(input){
+    const source=String(input||''),clean=stripComments(source).replace(/"(?:\\.|[^"\\])*"/g,s=>s.replace(/[^\n]/g,' '));
+    const starts=[...clean.matchAll(/\bmodule\s+(?:(?:automatic|static)\s+)?([A-Za-z_][A-Za-z0-9_$]*)/g)];
+    return starts.map((match,i)=>{
+      const start=match.index,limit=starts[i+1]?.index??clean.length;
+      const span=clean.slice(start,limit),last=/\bendmodule\b/.exec(span);
+      const end=last?start+last.index+last[0].length:limit;
+      return {name:match[1],source:source.slice(start,end),start,end,complete:!!last};
+    });
+  }
+  function diagramModule(span){
+    const {name,source}=span,clean=stripComments(source);
+    const parsed=parseRtlRaw(source),base=parsed.modules[0];
+    const errors=parsed.issues.filter(x=>x.severity==='error');
+    const m={name,source,parameters:base?.parameters||[],ports:[],issues:errors};
+    let cursor=ws(clean,/^module\s+(?:(?:automatic|static)\s+)?[A-Za-z_][A-Za-z0-9_$]*/.exec(clean)?.[0].length||0);
+    // A package import can add several semicolons before the real header.
+    const beforeImports=cursor;
+    for(;;){
+      const pack=/^import\b[^;]*;/.exec(clean.slice(cursor));
+      if(!pack)break;
+      cursor=ws(clean,cursor+pack[0].length);
+    }
+    // Discard imports only in the preview copy so standard ports keep their
+    // widths. Custom types still retain their original text and unknown width.
+    const portsSource=cursor===beforeImports?base:parseRtlRaw(source.slice(0,beforeImports)+source.slice(cursor)).modules[0];
+    if(portsSource)m.parameters=portsSource.parameters;
+    if(clean[cursor]==='#'){
+      const params=balanced(clean,ws(clean,cursor+1),'(',')');
+      if(params)cursor=ws(clean,params.end);
+    }
+    const header=clean[cursor]==='('?balanced(clean,cursor,'(',')'):null;
+    const end=ws(clean,header?.end??cursor);
+    m.diagramBody=clean[end]===';'?clean.slice(end+1).replace(/\bendmodule\b[\s\S]*$/,''):'';
+    if(!header){m.ports=portsSource?.ports||[];return m;}
+    const known=new Map((portsSource?.ports||[]).filter(p=>!p.unsupported).map(p=>[p.name,p]));
+    const classic=!/\b(?:input|output|inout)\b/.test(header.text);
+    let direction='unknown',offset=cursor+1;
+    const cleanDecl=raw=>raw.replace(/\s*=\s*[\s\S]*$/,'').replace(/(?:\s*\[[^\]]*\])+\s*$/,'').trim();
+    for(const raw of splitTop(header.text,',')){
+      const original=source.slice(offset,offset+raw.length).trim();offset+=raw.length+1;
+      if(!raw.trim())continue;
+      const prefix=DIR.exec(raw.trim());
+      if(prefix)direction=prefix[1];
+      else if(!classic&&/\s/.test(cleanDecl(raw))&&!TYPES.test(raw.trim()))direction='unknown';
+      let pin=cleanDecl(raw).match(/([A-Za-z_][A-Za-z0-9_$]*)$/)?.[1];
+      if(!pin)pin='port_'+(m.ports.length+1);
+      const found=known.get(pin);
+      const oldStyle=classic?m.diagramBody.match(new RegExp('\\b(input|output|inout)\\b[^;]*\\b'+pin.replace(/\$/g,'\\$')+'\\b[^;]*;')):null;
+      const p=found?{...found}:{name:pin,direction:oldStyle?.[1]||(classic?'unknown':direction),range:'',unknownWidth:true};
+      p.rawDeclaration=oldStyle?.[0]||original;
+      // A previously unknown custom type can cover the next bare name too.
+      if(!prefix&&!classic&&m.ports.at(-1)?.unknownWidth)p.unknownWidth=true;
+      m.ports.push(p);
+    }
+    return m;
+  }
+  return {parseRtl,importOrg,stripComments,splitTop,physicalModules,diagramModule};
 });

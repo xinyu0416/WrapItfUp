@@ -1,0 +1,138 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict');
+const C=require('../src/assembly-core'),W=require('../src/workbook'),A=require('../src/assembly-actions');
+const I=require('../src/import-review-r118'),T=require('../src/rtl-top-import');
+const X=require('../src/architecture-actions');
+const blank=()=>W.normalize(C.newProject());
+const reload=p=>W.read(JSON.parse(JSON.stringify(W.envelope(p)))).project;
+function imported(){
+  const text=`module src #(parameter W=4) (output wire [W-1:0] q); assign q='b0; endmodule
+module dst(input wire [15:0] d); endmodule
+module chip;
+  src #(.W(16)) u_src(.q());
+  dst u_dst(.d());
+endmodule`;
+  return T.restore(I.intake(blank(),[{name:'chip.v',text,role:'rtl'}]),'chip');
+}
+test('add and rename preserve a single generated module, source and legal instance',()=>{
+  const p=blank(),a=X.add(p),b=X.add(a.project),r=X.rename(b.project,a.id,'cpu');
+  assert.equal(globalThis.WIUArchitectureActions,X);
+  assert.deepEqual(p.instances,[]);
+  assert.deepEqual(a.project.instances.map(i=>i.name),['block1_inst']);
+  assert.deepEqual(r.project.instances.map(i=>i.name),['cpu_inst','block2_inst']);
+  assert.equal(r.project.instances[0].id,a.id);
+  assert.equal(r.project.rtlSources.find(f=>f.name==='cpu.v').text,W.skeleton(r.project.modules[0]));
+  assert.match(C.exportVerilog(reload(r.project)),/cpu cpu_inst \(/);
+  assert.throws(()=>X.rename(b.project,b.id,'block1'),/已使用/);
+  assert.throws(()=>X.rename(b.project,b.id,'input'),/Verilog/);
+  assert.throws(()=>X.add({...p,readOnlyDiagram:true}),/唯讀/);
+});
+test('quick connects to existing blocks, reuses fanout and preserves undo snapshots',()=>{
+  const a=X.quick(blank(),'cpu req ram 1'),snapshot=JSON.stringify(a.project);
+  const b=X.quick(a.project,'cpu irq intc 1');
+  assert.equal(JSON.stringify(a.project),snapshot);
+  assert.deepEqual(b.project.instances.map(i=>i.module),['cpu','ram','intc']);
+  assert.equal(b.id,b.project.instances[2].id);
+  const c=X.quick(reload(b.project),'cpu_inst irq ram');
+  assert.deepEqual(c.project.nets.map(n=>n.name),['req','irq']);
+  assert.equal(c.project.connections.filter(x=>x.expr==='irq').length,3);
+  assert.equal(c.project.modules[0].ports.length,2);
+  assert.equal(c.project.rtlSources[0].text,W.skeleton(c.project.modules[0]));
+  assert.match(C.exportVerilog(c.project),/\.irq\(irq\)/);
+  assert.throws(()=>X.quick(b.project,'other irq intc 1'),/驅動/);
+  assert.throws(()=>X.quick(b.project,'cpu irq spi 32'),/位寬/);
+  assert.throws(()=>X.quick(b.project,'cpu ctrl cpu 1'),/另一個/);
+  assert.throws(()=>X.quick(b.project,'cpu ctrl ram 0'),/正整數/);
+  assert.equal(b.project.instances.length,3);
+});
+test('copy shares a definition and parameters, without duplicating drivers',()=>{
+  const p=imported(),src=p.instances[0];
+  const c=X.copy(p,src.id),dup=c.project.instances.find(i=>i.id===c.id);
+  assert.equal(dup.module,src.module);
+  assert.deepEqual(dup.parameters,src.parameters);
+  assert.ok(!c.project.connections.some(x=>x.instance===c.id));
+  assert.ok(C.validate(c.project).some(i=>i.code==='UNCONFIGURED_PIN'&&i.ref.id===c.id));
+  const r=X.rename(c.project,c.id,'cpu_2');
+  assert.deepEqual(r.project.rtlSources,p.rtlSources);
+  assert.deepEqual(r.project.instances.map(i=>i.name),['u_src','u_dst','cpu_2']);
+  const first=X.add(blank()),second=X.copy(first.project,first.id);
+  const changed=X.rename(second.project,first.id,'other');
+  assert.deepEqual(changed.project.instances.map(i=>i.module),['block1','block1']);
+  assert.equal(changed.project.instances[0].name,'other');
+  assert.deepEqual(changed.project.rtlSources,first.project.rtlSources);
+});
+test('sketch, edit, save, reload and convert to a net are separate undo steps',()=>{
+  const a=X.add(blank()),b=X.add(a.project),s=X.sketch(b.project,a.id,b.id,'AXI 256b');
+  assert.equal(s.project.nets.length,0);
+  assert.equal(s.project.connections.length,0);
+  assert.deepEqual(s.project.workbook.sketchLinks,[{id:s.id,from:a.id,to:b.id,name:'AXI',width:256}]);
+  const x=X.sketch(s.project,a.id,b.id,'payload 32',s.id);
+  const loaded=reload(X.rename(x.project,a.id,'cpu').project);
+  assert.equal(loaded.workbook.sketchLinks.length,1);
+  assert.equal(loaded.workbook.sketchLinks[0].width,32);
+  assert.throws(()=>C.exportVerilog(loaded),/payload/);
+  assert.throws(()=>C.exportOrg(loaded),/payload/);
+  const y=X.connect(loaded,s.id,'dout','din');
+  assert.equal(y.project.workbook.sketchLinks.length,0);
+  assert.equal(loaded.workbook.sketchLinks.length,1);
+  assert.deepEqual(y.project.modules.map(m=>m.ports[0].direction),['output','input']);
+  assert.ok(y.project.rtlSources.every(f=>f.text.includes('[31:0]')));
+  const v=C.exportVerilog(reload(y.project));
+  for(const s of ['wire [31:0] payload;','.dout(payload)','.din(payload)'])assert.ok(v.includes(s));
+  assert.throws(()=>X.sketch(y.project,a.id,b.id,'payload 32b'),/已經接通/);
+});
+test('reconcile only drops a removed endpoint or a matching real wire, never a slice or reversed path',()=>{
+  const p=X.quick(blank(),'cpu req ram 8').project;
+  const [a,b]=p.instances.map(i=>i.id);
+  const {project:q}=X.sketch(p,a,b,'req 4b');
+  const links=q.workbook.sketchLinks;
+  const push=(id,from,to)=>links.push({id,from,to,name:'req',width:8});
+  push('reverse',b,a);
+  push('gone',a,'missing');
+  push('same',a,b);
+  A.applyConnections(q,[{instance:b,port:'req',expr:'req[7:0]'}]);
+  X.reconcile(q);
+  assert.deepEqual(q.workbook.sketchLinks.map(x=>x.id),[links[0].id,'reverse','same']);
+  A.applyConnections(q,[{instance:b,port:'req',expr:'req'}]);
+  X.reconcile(q);
+  assert.deepEqual(q.workbook.sketchLinks.map(x=>x.id),[links[0].id,'reverse']);
+  A.removeInstance(q,b);
+  X.reconcile(q);
+  assert.deepEqual(q.workbook.sketchLinks,[]);
+});
+test('real RTL keeps source bytes and existing logic, validates effective per-instance widths',()=>{
+  const p=imported(),[a,b]=p.instances.map(i=>i.id);
+  const renamed=X.rename(p,a,'source_1');
+  assert.deepEqual(renamed.project.rtlSources,p.rtlSources);
+  assert.equal(renamed.project.instances[0].module,'src');
+  const s=X.sketch(p,a,b,'bus 16b');
+  assert.throws(()=>X.connect(s.project,s.id,'missing','d'),/既有接腳/);
+  const bad=X.sketch(p,a,b,'bus 4b');
+  assert.throws(()=>X.connect(bad.project,bad.id,'q','d'),/位寬/);
+  const v=X.connect(s.project,s.id,'q','d').project;
+  assert.deepEqual(v.rtlSources,p.rtlSources);
+  assert.match(C.exportVerilog(v),/\.q\(bus\)/);
+  const extra=X.sketch(v,a,b,'other 16b');
+  assert.throws(()=>X.connect(extra.project,extra.id,'q','d'),/已接到/);
+  assert.deepEqual(v.nets.map(n=>n.name),['bus']);
+});
+test('copies can use opposite ends of one shared interface without hiding unconnected pins',()=>{
+  const a=X.add(blank()),b=X.copy(a.project,a.id);
+  const s=X.sketch(b.project,a.id,b.id,'AXI 256b');
+  const f=X.connect(s.project,s.id);
+  assert.deepEqual(f.project.modules[0].ports.map(port=>port.name),['AXI_o','AXI_i']);
+  assert.equal(C.validate(f.project).filter(i=>i.code==='UNCONFIGURED_PIN').length,2);
+  const reverse=X.sketch(f.project,b.id,a.id,'response 256b');
+  const r=X.connect(reverse.project,reverse.id,'AXI_o','AXI_i');
+  const v=C.exportVerilog(r.project);
+  assert.match(v,/\.AXI_i\(response\)/);
+  assert.match(v,/\.AXI_o\(response\)/);
+});
+test('adding ports never discards manual edits to an originally generated RTL file',()=>{
+  const a=X.add(blank()),b=X.add(a.project);
+  b.project.rtlSources[0].text+='// manually reviewed\n';
+  const s=X.sketch(b.project,a.id,b.id,'irq');
+  assert.throws(()=>X.connect(s.project,s.id,null,null,1),/既有接腳/);
+  assert.match(s.project.rtlSources[0].text,/manually reviewed/);
+  assert.equal(s.project.nets.length,0);
+});

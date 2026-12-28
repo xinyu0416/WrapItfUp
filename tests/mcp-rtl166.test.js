@@ -1,0 +1,63 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict');
+const fs=require('node:fs'),path=require('node:path'),os=require('node:os');
+const {session,storage,list}=require('../mcp/session');
+const W=require('../src/workbook'),C=require('../src/assembly-core');
+const leaf='module pass(input i,output o);assign o=i;endmodule';
+const top='module wired(input d,output q);pass u_pass(.i(d),.o(q));endmodule';
+function setup(t){
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'wiu-rtl-'));
+ t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+ const store=storage(dir),{call}=session(store);
+ const put=(file,text)=>fs.writeFileSync(path.join(store.dir('imports'),file),text);
+ put('pass.v',leaf);put('top.sv',top);
+ return {store,call,put,run:a=>call('wiu_import_rtl',a)};
+}
+const files=['pass.v','top.sv'];
+test('preview never writes, create is one-shot and only writes a fresh project snapshot',t=>{
+ const {store,run,call,put}=setup(t);
+ assert.ok(list.some(x=>x.name==='wiu_import_rtl'));
+ assert.deepEqual(run({action:'list'}).items,files);
+ const preview=run({files});
+ assert.equal(preview.revision,0);
+ assert.equal(preview.design.top,'wired');
+ assert.equal(preview.design.connections,2);
+ assert.equal(preview.design.instances,1);
+ assert.equal(fs.readdirSync(store.dir('exports')).length,0);
+ put('top.sv',top+'\n// changed');
+ const create={action:'create',previewId:preview.previewId,revision:0};
+ const result=run(create);
+ assert.throws(()=>run(create),/previewId/);
+ assert.equal(call('wiu_discover').design,null);
+ assert.equal(store.read('imports','top.sv').toString(),top+'\n// changed');
+ const opened=W.read(JSON.parse(store.read('exports',result.file)));
+ assert.equal(opened.project.archivedRtlSources[0].text,top);
+ assert.equal(opened.workspace.tab,'groupGraph');
+ assert.match(C.exportVerilog(opened.project),/\.i\(d\)/);
+ assert.equal(call('wiu_project',{action:'open',folder:'exports',file:result.file}).design.top,'wired');
+ const again=run({files});
+ const other=run({action:'create',previewId:again.previewId,revision:again.revision});
+ assert.notEqual(result.file,other.file);
+});
+test('RTL preview and create preserve the active project and pending edits',t=>{
+ const {call,run}=setup(t);
+ call('wiu_project',call('wiu_discover').start.create);
+ const before=call('wiu_discover');
+ const diff=call('wiu_validate',{commands:[{op:'renameNet',name:'din',to:'new_din'}]});
+ assert.ok(diff.previewId);
+ const {revision,previewId}=run({files});
+ run({action:'create',previewId,revision});
+ assert.deepEqual(call('wiu_discover'),before);
+ assert.equal(call('wiu_apply',{previewId:diff.previewId,revision}).revision,revision+1);
+});
+test('invalid inputs, expired tokens and unsupported Top logic do not publish a partial project',t=>{
+ const {store,run,call,put}=setup(t);
+ const {previewId}=run({files});
+ call('wiu_project',{action:'demo'});
+ assert.throws(()=>run({action:'create',previewId,revision:0}),/Stale/);
+ assert.throws(()=>run({action:'create',previewId,revision:1}),/previewId/);
+ for(const bad of [[],['../top.sv'],['x.json'],['pass.v','Pass.v'],['top.sv']])assert.throws(()=>run({files:bad}));
+ put('bad.v',top.replace('pass u_pass','initial begin end pass u_pass'));
+ assert.throws(()=>run({files:['bad.v','pass.v']}));
+ assert.equal(fs.readdirSync(store.dir('exports')).length,0);
+});

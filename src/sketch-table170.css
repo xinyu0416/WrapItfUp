@@ -1,0 +1,118 @@
+.sketch170 {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  height: 100%;
+  color: #25384a;
+  background: #fff;
+}
+.sketch-tools170, .sketch-mode170 {
+  display: flex;
+  flex-wrap: wrap;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-bottom: 1px solid #d9e2e5;
+  white-space: nowrap;
+}
+body .fg-shell .sketch-tools170 .table-mode169 .wiu-range { display: none !important; }
+body .fg-shell .sketch-tools170 .table-mode169 select {
+  min-height: 32px !important;
+  height: 32px !important;
+}
+body .fg-shell .sketch-tools170 button[data-complete170] {
+  background: #006e66 !important;
+  border-color: #006e66 !important;
+  color: #fff !important;
+}
+body .fg-shell .sketch-tools170 button[data-complete170]:hover:not(:disabled) { background: #005951 !important; }
+.sketch-tools170 strong { font-size: 14px; font-weight: 600; }
+.sketch-tools170 .count170 {
+  margin-inline-start: auto;
+  font-size: 13px;
+  color: #445f70;
+  font-variant-numeric: tabular-nums;
+}
+.sketch170 .sketch-scroll170 {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  overflow: auto;
+}
+.sketch170 .sketch-scroll170 table {
+  width: 100%;
+  min-width: 680px;
+  table-layout: fixed;
+  border-spacing: 0;
+  border-collapse: separate;
+  font-size: 13px;
+  line-height: 1.35;
+}
+.sketch170 .sketch-scroll170 :is(th,td) {
+  height: 35px;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 2px 8px;
+  vertical-align: middle;
+  border: none;
+  border-bottom: 1px solid #e2eaed;
+}
+.sketch170 .sketch-scroll170 :is(th,td):first-child { text-align: center; }
+.sketch170 .sketch-scroll170 th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #edf3f5;
+  font-weight: 600;
+  color: #334b60;
+}
+.sketch170 .sketch-scroll170 tr:is(:hover,:focus-within) td { background: #f3f8fb; }
+.sketch170 .sketch-scroll170 input[type=checkbox] {
+  width: 15px;
+  min-width: 15px;
+  height: 15px;
+  padding: 0;
+  margin: 0;
+  accent-color: #006e66;
+  vertical-align: middle;
+}
+.sketch170 .sketch-scroll170 input[data-cell170] {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 3px 5px;
+  height: 29px !important;
+  min-height: 29px !important;
+  font: 13px/1.4 Consolas, "Microsoft JhengHei", monospace;
+  border: 1px solid transparent;
+  border-bottom-color: #c8d5dc;
+  border-radius: 2px;
+  color: #162e41;
+  background: transparent;
+}
+.sketch170 .sketch-scroll170 th:is(:nth-child(4),:nth-child(5)) { padding-inline-start: 14px; }
+.sketch170 .sketch-scroll170 input.missing170 { background: #fff7e8; border-bottom-color: #bd7917; }
+.sketch170 .sketch-scroll170 input.missing170::placeholder { color: #844a05; opacity: 1; }
+.sketch170 .sketch-scroll170 input[data-cell170]:focus {
+  outline: 2px solid #006e66;
+  outline-offset: -1px;
+  background: #fff;
+}
+.sketch170 .sketch-scroll170 input[data-cell170][aria-invalid=true] { outline-color: #ac3426; }
+.sketch170 .draft-state170 { color: #90385f; font-size: 13px; }
+.sketch170 .sketch-msg170 {
+  flex: none;
+  padding: 7px 12px;
+  min-height: 32px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: #466073;
+  background: #f5f8f9;
+  border-top: 1px solid #d9e2e5;
+}
+.sketch170 .sketch-msg170.problem170 { color: #754600; background: #fff8ea; }

@@ -50,7 +50,11 @@ with tempfile.TemporaryDirectory() as temp:
     binaries.mkdir()
     (binaries / 'iverilog').write_text('#!/usr/bin/env python3\nfrom pathlib import Path\nimport sys\nPath(sys.argv[sys.argv.index("-o")+1]).write_bytes(b"fixture")\n')
     (binaries / 'vvp').write_text('#!/usr/bin/env python3\nimport os\nprint(os.environ["MOCK_RESULT"])\n')
-    for f in binaries.iterdir(): f.chmod(0o755)
+    for f in list(binaries.iterdir()):
+        f.chmod(0o755)
+        if os.name == 'nt':
+            # Same fixture scripts. Windows CreateProcess does not use shebangs.
+            f.with_suffix('.cmd').write_text('@echo off\n"' + sys.executable + '" "' + str(f) + '" %*\n')
     def verify(kind, mode, message, success, selected=None):
         cmd = [sys.executable,'run_wiu.py','verify','--run',str(older if selected is None else selected),
                '--implementation',kind,'--device',mode,'--testbench','tb.v','--tb-top','tb','--simulator','iverilog']

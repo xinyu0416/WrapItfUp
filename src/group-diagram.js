@@ -1,6 +1,7 @@
 /* Group is a compact detail level of the Top drawing. Shared ordering and routing,
  * original electrical endpoints, and view-only visibility/labels stay separate. */
 (function(root){'use strict';
+  const tr=(zh,en)=>/^en/i.test(root.document?.documentElement?.lang||'')?en:zh;
   const dep=(key,file)=>root[key]||(typeof require==='function'?require('./'+file):null);
   const core=dep('WIUCore','assembly-core'),Top=dep('WIUTopScene','graph-scene'),Fast=dep('WIUFastRouting','routing-fast-r130'),WG=dep('WIUWireGeometry','wire-geometry'),Spacing=dep('WIURoutingSpacingR98','routing-spacing-r98'),Quality=dep('WIURoutingQualityR98','routing-quality-r98'),Corner=dep('WIUCornerUntangleR100','corner-untangle-r100');
   const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -12,29 +13,15 @@
   const overlap=(a,b,p=0)=>a.x<b.x+b.width+p&&a.x+a.width>b.x-p&&a.y<b.y+b.height+p&&a.y+a.height>b.y-p;
   const box=(label)=>({x:label.x-label.width/2,y:label.y-label.height/2,width:label.width,height:label.height});
   const Compact=dep('WIUGroupCompact','group-compact');
+  const Bindings=dep('WIUDiagramBindings','diagram-bindings');
   const cache=new WeakMap();
   function model(project, index) {
-    const layout=Top.create(project,{layoutOnly:true});
+    const layout=project.readOnlyDiagram&&index.viewLayout||Top.create(project,{layoutOnly:true});
     const pairs = new Map(), signatures = new Map();
     const groups = new Map();
     const nodes = new Map();
-    const effective = core.projectView(project);
-    const netByName = new Map(effective.nets.map(net => [net.name, net]));
-    const parameters = Array.isArray(effective.parameters) ? effective.parameters
-      : Object.entries(effective.parameters || {}).map(([name, value]) => ({name, value}));
-    const context = core.resolveParameters({parameters}, {}).context;
-    const endpoints = new Map();
-    function directRefs(expr) {
-      if (netByName.has(expr)) return [{name:expr, bits:null}];
-      if (!expr) return [];
-      try {
-        const ast = core.parseExpression(core.expandDefines(expr, project));
-        const wiring = n => ['ref','select','literal'].includes(n.kind)
-          || (['concat','repeat'].includes(n.kind) && n.parts.every(wiring));
-        if (!wiring(ast)) return [];
-        return core.expressionInfo(ast, netByName, context).refs.map(r => ({name:r.name, bits:[r.low,r.high]}));
-      } catch { return []; }
-    }
+    const audit=Bindings.inspect(project,index);
+    const {nets:netByName,context}=audit;
     for (const e of index.ends) {
       const unnamed = !e.group || e.group === '—';
       const owner = e.top ? ['top'] : ['instance', e.instance];
@@ -43,23 +30,28 @@
       // must remain separate even when their text matches.
       const side=point.outerSide||point.side;
       const key=unnamed?JSON.stringify([...owner,'@ungrouped',side,null]):JSON.stringify([...owner,point.group||point.side,e.group]);
-      if (!groups.has(key)) groups.set(key, {key, owner: JSON.stringify(owner), instance: e.instanceName, name: unnamed?'未分組':e.group, unnamed, side, members:[], legacyKey:unnamed?key:JSON.stringify([...owner,e.group])});
+      if (!groups.has(key)) groups.set(key, {key, owner: JSON.stringify(owner), instance: e.instanceName, name: unnamed?tr('未分組','Ungrouped'):e.group, unnamed, side, members:[], legacyKey:unnamed?key:JSON.stringify([...owner,e.group])});
       groups.get(key).members.push({key:e.key, pin:e.pin, direction:e.direction, role:e.role, range:e.range, expr:e.top?e.net.name:e.expr});
       nodes.set(e.key, groups.get(key));
-      for (const ref of directRefs(e.top ? e.net.name : e.expr)) {
-        if (!endpoints.has(ref.name)) endpoints.set(ref.name, {drivers:[], loads:[]});
-        const record = endpoints.get(ref.name);
-        const endpoint = {key:e.key, role:e.role, bits:ref.bits, detail:e};
-        if (e.role !== 'sink') record.drivers.push(endpoint);
-        if (e.role !== 'source') record.loads.push(endpoint);
-      }
     }
-    function connect(from, to, name, duplex) {
+    // Snapshot the intended group pairs from the electrical paths, independently
+    // of which ones can be projected and routed in a particular view.
+    audit.interfaces=new Map();
+    for(const r of audit.paths){
+      const a=nodes.get(r.from.key),b=nodes.get(r.to.key);
+      if(!a||!b){
+        audit.problems.add(r.from.detail.instanceName+'.'+r.from.detail.pin+' → '+r.to.detail.instanceName+'.'+r.to.detail.pin+' · '+r.net+tr(' 缺少圖面接腳',' missing drawing endpoint'));
+        continue;
+      }
+      r.interfaceId=r.logic?JSON.stringify(['logic',a.key,b.key,r.to.key,r.expression]):JSON.stringify([a.key,b.key].sort());
+      audit.interfaces.set(r.interfaceId,[a.owner,b.owner]);
+    }
+    function connect({from,to,net:name,duplex,logic,expression,interfaceId:key},pathId) {
       const a = nodes.get(from.key), b = nodes.get(to.key);
-      if (!a || !b || from.key === to.key || !intersects(from.bits, to.bits)) return;
-      const key = JSON.stringify([a.key, b.key].sort());
+      if (!key)return;
       if (!pairs.has(key)) pairs.set(key, {key, a, b, forward:false, reverse:false, nets:new Set(), members:[]});
       const edge = pairs.get(key);
+      if(logic){edge.logic=true;edge.expression=expression;}
       if (duplex || edge.a === a) edge.forward = true;
       if (duplex || (edge.b === a && edge.a !== a)) edge.reverse = true;
       edge.nets.add(name);
@@ -68,39 +60,31 @@
       if(!signatures.has(key))signatures.set(key,new Set());
       const span=from.bits&&to.bits?[Math.max(from.bits[0],to.bits[0]),Math.min(from.bits[1],to.bits[1])]:from.bits||to.bits;
       signatures.get(key).add(JSON.stringify([from.key,name,span]));
-      if (!edge.members.some(m=>m.from.key===from.key&&m.to.key===to.key&&m.net===name)) edge.members.push({from:from.detail,to:to.detail,net:name});
-    }
-    // Follow whole-net aliases of identical bit ranges only. Logic expressions
-    // and slicing assigns have intermediate semantics and no direct group edge.
-    const aliases = new Map(), ambiguous = new Set();
-    for (const assign of effective.assigns) {
-      const source = netByName.get(assign.expr.trim()), dest = netByName.get(assign.target.trim());
-      if (!source || !dest || String(source.range||'').trim() !== String(dest.range||'').trim()) continue;
-      if (aliases.has(dest.name)) ambiguous.add(dest.name);
-      aliases.set(dest.name, source.name);
-    }
-    for (const net of effective.nets) {
-      const sinks = endpoints.get(net.name)?.loads;
-      if (!sinks?.length) continue;
-      let source = net.name;
-      const seen = new Set();
-      while (!seen.has(source)) {
-        seen.add(source);
-        for (const driver of endpoints.get(source)?.drivers || []) {
-          for (const sink of sinks) connect(driver, sink, net.name, driver.role === 'inout' && sink.role === 'inout');
-        }
-        if (!aliases.has(source) || ambiguous.has(source)) break;
-        source = aliases.get(source);
+      let slice;
+      if(span){
+        let asc=false;
+        try { const r=core.parseRange(netByName.get(name)?.range,context);asc=r.msb<r.lsb; } catch {}
+        slice='['+(span[0]===span[1]?span[0]:asc?span.join(':'):span[1]+':'+span[0])+']';
       }
+      let member=edge.members.find(m=>m.from.key===from.key&&m.to.key===to.key&&m.net===name&&m.span===slice);
+      if(!member){
+        member={from:from.detail,to:to.detail,net:name,...(span?{span:slice,bitCount:span[1]-span[0]+1}:{}),
+          ...(logic?{logic:true,expression}:{}),bindingIds:[from.i,to.i].filter(i=>i!==null),pathIds:[]};
+        edge.members.push(member);
+      }
+      member.pathIds.push(pathId);
     }
+    audit.paths.forEach(connect);
     const edges = [...pairs.values()];
-    for(const edge of edges)if(edge.forward&&!edge.reverse&&edge.members.every(m=>m.from.role==='source'&&m.to.role==='sink')){
+    for(const edge of edges)if(!edge.logic&&edge.forward&&!edge.reverse&&edge.members.every(m=>m.from.role==='source'&&m.to.role==='sink')){
       edge.sourceBundle=JSON.stringify(['source',edge.a.key,[...signatures.get(edge.key)].sort()]);
     }
     const active = new Set(edges.flatMap(e => [e.a.key,e.b.key]));
     const visibleGroups = [...groups.values()].filter(g=>active.has(g.key));
     const owners=layout.placed.map(b=>({key:JSON.stringify(['instance',b.instance.id]),name:b.instance.name,instanceId:b.instance.id,module:b.module.name,shape:b.shape||'box'}));
-    return {title:project.top, groups:visibleGroups, edges, nodes:owners, layout};
+    const topGroups=[...groups.values()].filter(g=>g.owner===JSON.stringify(['top']));
+    const title=dep('WIUArchitectureActions','architecture-actions')?.drawingTitle?.(project)??project.top;
+    return {title, groups:visibleGroups, topGroups, edges, nodes:owners, layout,audit};
   }
 
 
@@ -208,9 +192,9 @@
     for(const edge of edges){
       if(!edge.points.length)continue;
       edge.renderPoints=geometry.renderPaths[indices.get(edge.routeKey)];
-      const name=edge.a.name===edge.b.name?edge.a.name:edge.a.name+' / '+edge.b.name;
+      const name=edge.logic?tr('邏輯 · ','Logic · ')+edge.members[0].to.pin:edge.a.name===edge.b.name?edge.a.name:edge.a.name+' / '+edge.b.name;
       const base={text:name,width:textWidth(name)+14,height:26};let label=null;
-      if(!state.showWireLabels&&!state.labels?.[edge.key])continue;
+      if(!edge.logic&&!state.showWireLabels&&!state.labels?.[edge.key])continue;
       const saved=state.labels?.[edge.key];
       if(saved&&Number.isFinite(saved.x)&&Number.isFinite(saved.y)){const candidate={...base,...saved};if(labelFree(candidate,edge))label=candidate;else warnings.push({kind:'label',key:edge.key});}
       const segs=segments(edge.points).sort((a,b)=>Math.hypot(b[2]-b[0],b[3]-b[1])-Math.hypot(a[2]-a[0],a[3]-a[1]));
@@ -239,15 +223,15 @@
   function draw(data,hidden=new Set(),state={},options={}){
     const geometry=scene(data,hidden,state),{nodes,ports,edges,topBoundary:b,viewBox:{x,y,width,height}}=geometry;
     const interactive=!!options.interactive,selection=options.selection||{},selected=(kind,key)=>selection.kind===kind&&selection.key===key;
-    const output=[`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="${x} ${y} ${width} ${height}" role="img" aria-label="${escape(data.title)} Group 接線圖" font-family="Arial, Microsoft JhengHei, sans-serif"><title>${escape(data.title)} · Group 接線圖</title><rect width="${width}" height="${height}" fill="white"/><rect data-top-boundary="" x="${b.left}" y="18" width="${b.right-b.left}" height="${b.bottom-18}" fill="white" stroke="#354b58" stroke-width="1.7"/><rect x="${b.left}" y="18" width="${b.right-b.left}" height="${b.headerBottom-18}" fill="#f0ecf4"/><text x="${b.left+20}" y="43" fill="#243b43" font-size="20" font-weight="700">${escape(data.title)}</text>`];
+    const output=[`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="${x} ${y} ${width} ${height}" role="img" aria-label="${escape(data.title)} ${tr('分組接線圖','Grouped connections')}" font-family="Arial, Microsoft JhengHei, sans-serif"><title>${escape(data.title)} · ${tr('分組接線圖','Grouped connections')}</title><rect width="${width}" height="${height}" fill="white"/><rect data-top-boundary="" x="${b.left}" y="18" width="${b.right-b.left}" height="${b.bottom-18}" fill="white" stroke="#354b58" stroke-width="1.7"/><rect x="${b.left}" y="18" width="${b.right-b.left}" height="${b.headerBottom-18}" fill="#f0ecf4"/><text x="${b.left+20}" y="43" fill="#243b43" font-size="20" font-weight="700"${interactive?' data-arch-title=""':''}>${escape(data.title||(interactive?tr("未命名","Untitled"):""))}</text>`];
     for(const node of nodes){const active=selected('node',node.key);
-      output.push(`<g${interactive?' data-arch-node="'+escape(node.key)+'" tabindex="0" role="button" aria-label="'+escape('移動模組 '+node.name)+'"':''}><rect x="${node.x}" y="${node.y}" width="${node.width}" height="${node.height}" fill="${active?'#edf7f5':'#fff'}" stroke="${active?'#087f78':'#354b58'}" stroke-width="${active?2.5:1.4}"/><rect x="${node.x}" y="${node.y+(node.headerOffset||0)}" width="${node.width}" height="54" fill="#f0ecf4"/><text x="${node.x+16}" y="${node.y+(node.headerOffset||0)+20}" font-size="17" font-weight="600" fill="#243b43">${escape(node.module)}</text><text x="${node.x+16}" y="${node.y+(node.headerOffset||0)+41}" font-size="12" fill="#52656c">${escape(node.name)}</text></g>`);
+      output.push(`<g${interactive?' data-arch-node="'+escape(node.key)+'" tabindex="0" role="button" aria-label="'+escape(tr('移動方塊 ','Move block ')+node.name)+'"':''}><rect x="${node.x}" y="${node.y}" width="${node.width}" height="${node.height}" fill="${active?'#edf7f5':'#fff'}" stroke="${active?'#087f78':'#354b58'}" stroke-width="${active?2.5:1.4}"/><rect x="${node.x}" y="${node.y+(node.headerOffset||0)}" width="${node.width}" height="54" fill="#f0ecf4"/><text x="${node.x+16}" y="${node.y+(node.headerOffset||0)+20}" font-size="17" font-weight="600" fill="#243b43">${escape(node.module)}</text><text x="${node.x+16}" y="${node.y+(node.headerOffset||0)+41}" font-size="12" fill="#52656c">${escape(node.name)}</text></g>`);
     }
     for(const edge of edges){if(!edge.points.length)continue;
       const path=(edge.renderPoints||edge.points.map(p=>[p.x,p.y])).map((p,i)=>(i?'L':'M')+p[0]+' '+p[1]).join(''),active=selected('edge',edge.key)||selected('label',edge.key)||selection.contact===edge.source;
-      output.push(`<g${interactive?' data-arch-edge="'+escape(edge.key)+'"':''}><title>${escape(edge.a.instance+' / '+edge.a.name+(edge.forward&&edge.reverse?' ↔ ':edge.forward?' → ':' ← ')+edge.b.instance+' / '+edge.b.name+' · '+edge.nets.size+' nets')}</title>`);
+      output.push(`<g${interactive?' data-arch-edge="'+escape(edge.key)+'"':''}><title>${escape(edge.a.instance+' / '+edge.a.name+(edge.forward&&edge.reverse?' ↔ ':edge.forward?' → ':' ← ')+edge.b.instance+' / '+edge.b.name+' · '+edge.nets.size+tr(' 條線',' wires'))}</title>`);
       if(interactive)output.push(`<path d="${path}" fill="none" stroke="transparent" stroke-width="16" pointer-events="stroke"/>`);
-      output.push(`<path d="${path}" fill="none" stroke="${edge.color}" stroke-width="${active?3.4:2.3}" stroke-linejoin="round"${interactive?' data-group-wire="'+(active?'selected':'normal')+'"':''} pointer-events="none"/>`);
+      output.push(`<path d="${path}" fill="none" stroke="${edge.color}" stroke-width="${active?3.4:2.3}" stroke-linejoin="round"${edge.logic?' stroke-dasharray="9 4 2 4"':''}${interactive?' data-group-wire="'+(active?'selected':'normal')+'"':''} pointer-events="none"/>`);
       if(edge.forward)output.push(arrow(edge.points.at(-1),edge.points.at(-2),edge.color));if(edge.reverse)output.push(arrow(edge.points[0],edge.points[1],edge.color));output.push('</g>');
     }
     for(const j of geometry.junctions){
@@ -266,7 +250,7 @@
       }output.push('</g>');
     }
     for(const edge of edges){const l=edge.label;if(!l)continue;
-      output.push(`<g${interactive?' data-arch-label="'+escape(edge.key)+'" tabindex="0" role="button" aria-label="'+escape('移動 '+l.text+' 標籤')+'"':''}><rect x="${l.x-l.width/2}" y="${l.y-l.height/2}" width="${l.width}" height="${l.height}" rx="3" fill="white"/><text x="${l.x}" y="${l.y}" text-anchor="middle" dominant-baseline="middle" font-size="16" font-weight="600" fill="${edge.color}">${escape(l.text)}</text></g>`);
+      output.push(`<g${interactive?' data-arch-label="'+escape(edge.key)+'" tabindex="0" role="button" aria-label="'+escape(tr('移動 '+l.text+' 標籤','Move '+l.text+' label'))+'"':''}><rect x="${l.x-l.width/2}" y="${l.y-l.height/2}" width="${l.width}" height="${l.height}" rx="3" fill="white"/><text x="${l.x}" y="${l.y}" text-anchor="middle" dominant-baseline="middle" font-size="16" font-weight="600" fill="${edge.color}">${escape(l.text)}</text></g>`);
     }
     output.push('</svg>');return {svg:output.join(''),count:edges.length,width,height,scene:geometry};
   }
@@ -309,14 +293,15 @@ const bundleCache=new WeakMap();
    for(const e of data.edges){
      const a=e.a.owner,b=e.b.owner;
      if(!shown(e.a)||!shown(e.b)||focus&&a!==focus&&b!==focus)continue;
-     const key=JSON.stringify(['bundle',...[a,b].sort()]);
+     const key=JSON.stringify(['bundle',...[a,b].sort(),...(e.logic&&a!==top&&b!==top?['logic']:[])]);
      if(!all.has(key)){
-       const make=g=>({...g,name:g.owner===top?'Top':'所有群組'});
+       const make=g=>({...g,name:g.owner===top?'Top':tr('所有群組','All groups')});
        all.set(key,{key,a:make(e.a),b:make(e.b),nets:new Set(),members:[],forward:false,reverse:false,groups:new Set()});
      }
      const edge=all.get(key);
      edge.forward||=edge.a.owner===a?e.forward:e.reverse;
      edge.reverse||=edge.a.owner===a?e.reverse:e.forward;
+     if(e.logic)edge.logic=true;
      edge.groups.add(e.key);for(const n of e.nets)edge.nets.add(n);
      for(const m of e.members)edge.members.push({...m,interfaceKey:e.key});
    }
@@ -328,10 +313,11 @@ const bundleCache=new WeakMap();
      a.links.push(e);b.links.push(e);links.push(e);
    }
    const nodes=[...byNode.values()].filter(n=>!focus||n.key===focus||n.links.length);
-   // Build the grid from the complete topology. Filtering a bundle or
-   // spotlighting its endpoints must never reorder the rest of the drawing.
+   // The focus view owns its geometry. The overview keeps global slots when filtered.
+   const compact=!!focus;
+   const inView=new Set(nodes);
    const order=data.layout.placed.slice().sort((a,b)=>a.x-b.x||a.y-b.y);
-   const allNodes=order.map(b=>byNode.get(JSON.stringify(['instance',b.instance.id]))).filter(Boolean);
+   const allNodes=order.map(b=>byNode.get(JSON.stringify(['instance',b.instance.id]))).filter(n=>n&&(!compact||inView.has(n)));
    const degree=new Map(allNodes.map(n=>[n.key,new Set()]));
    for(const e of data.edges){
      const a=e.a.owner,b=e.b.owner;
@@ -340,10 +326,17 @@ const bundleCache=new WeakMap();
    const size=allNodes.length,columns=Math.max(1,Math.ceil(Math.sqrt(size*1.16)));
    const rows=Math.ceil(size/columns);
    const colWidths=[],rowHeights=[];
+   const spoke=compact&&size>=3&&size<=7,peers=allNodes.filter(n=>n.key!==focus);
+   const left=Math.ceil(peers.length/2);
+   const slot=n=>{
+     if(n.key===focus)return [1,0];
+     const index=peers.indexOf(n);
+     return index<left?[0,index]:[2,index-left];
+   };
    for(const [i,n] of allNodes.entries()){
      const pref=state.architecture?.[n.key]||{};
      const shape=shapes.includes(pref.shape)?pref.shape:n.shape==='bar'?'horizontal':'box';
-     const col=Math.floor(i/rows),row=i%rows;
+     const [col,row]=spoke?slot(n):[Math.floor(i/rows),i%rows];
      const minWidth=Math.max(202,Math.ceil(textWidth(n.name,17))+32);
      const baseH=Math.max(96,36+degree.get(n.key).size*15);
      const minHeight=Math.max(80,baseH-20);
@@ -358,8 +351,10 @@ const bundleCache=new WeakMap();
    const offset=(arr,end,gap)=>arr.slice(0,end).reduce((v,n)=>v+n+gap,0);
    for(const n of allNodes){
      const pref=state.architecture?.[n.key]||{};
-     const x=80+offset(colWidths,n.col,144)+(colWidths[n.col]-n.width)/2;
-     const y=100+offset(rowHeights,n.row,118)+(rowHeights[n.row]-n.height)/2;
+     const x=80+offset(colWidths,n.col,spoke?208:144)+(colWidths[n.col]-n.width)/2;
+     const stack=spoke?(n.col===1?1:n.col===0?left:peers.length-left):rowHeights.length;
+     const base=spoke?(offset(rowHeights,rowHeights.length,88)-offset(rowHeights,stack,88))/2:0;
+     const y=100+base+offset(rowHeights,n.row,spoke?88:118)+(rowHeights[n.row]-n.height)/2;
      n.x=Number.isFinite(pref.x)?Math.max(48,Math.min(pref.x,100000)):Math.round(x);
      n.y=Number.isFinite(pref.y)?Math.max(68,Math.min(pref.y,100000)):Math.round(y);
      n.cx=n.x+n.width/2;n.cy=n.y+n.height/2;
@@ -389,8 +384,8 @@ const bundleCache=new WeakMap();
      });
    }
    const selected=selection||{},segments=[],router=Fast.router(nodes,{minX:10,minY:38,maxX:width-10,maxY:height-10});
-   const out=['<svg xmlns="http://www.w3.org/2000/svg" width="'+width+'" height="'+height+'" viewBox="0 0 '+width+' '+height+'" role="img" aria-label="'+escape(data.title)+' 架構圖" font-family="Arial,Microsoft JhengHei,sans-serif"><rect width="100%" height="100%" fill="white"/><text x="18" y="26" font-size="18" font-weight="700" fill="#305263">'+escape(data.title)+' · '+nodes.length+' instances</text>'];
-   const attrs=(e)=>interactive?' data-arch-edge="'+escape(e.key)+'" tabindex="0" role="button" aria-label="'+escape(e.a.instance+' / '+e.b.instance+' · '+e.nets.size+' nets')+'"':'';
+   const out=['<svg xmlns="http://www.w3.org/2000/svg" width="'+width+'" height="'+height+'" viewBox="0 0 '+width+' '+height+'" role="img" aria-label="'+escape(data.title)+' '+tr('架構圖','Architecture')+'" font-family="Arial,Microsoft JhengHei,sans-serif"><rect width="100%" height="100%" fill="white"/><text x="18" y="26" font-size="18" font-weight="700" fill="#305263"'+(interactive?' data-arch-title=""':'')+'>'+escape(data.title||(interactive?tr('未命名','Untitled'):''))+(focus?' · '+escape(byNode.get(focus)?.name)+tr(' / 直接接線',' / Direct connections'):'')+(data.title||interactive||focus?' · ':'')+nodes.length+tr(' 個方塊',' blocks')+'</text>'];
+   const attrs=(e)=>interactive?' data-arch-edge="'+escape(e.key)+'" tabindex="0" role="button" aria-label="'+escape(e.a.instance+' / '+e.b.instance+' · '+e.nets.size+tr(' 條線',' wires'))+'"':'';
    const labels=[],traces=[];
    // A selection changes styling only. Reuse the solved paths and badges.
    const identity=JSON.stringify([focus,[...hide].sort(),state.architecture||{}]);
@@ -427,7 +422,7 @@ const bundleCache=new WeakMap();
      const active=selected.key===e.key||[e.a.owner,e.b.owner].includes(selected.key);
      const color=active?'#1555b2':e.forward&&e.reverse?'#78549c':'#237572';
      const path=points.map((p,i)=>(i?'L':'M')+p.x+' '+p.y).join('');
-     const title=e.a.instance+(e.forward&&e.reverse?' ↔ ':e.forward?' → ':' ← ')+e.b.instance+' · '+e.nets.size+' nets';
+     const title=e.a.instance+(e.forward&&e.reverse?' ↔ ':e.forward?' → ':' ← ')+e.b.instance+' · '+e.nets.size+tr(' 條線',' wires');
      traces.push({e,a,b,points,active,path,title,color,legs:segmentsOf(points)});
    }
    for(const {e,a,b,points,active,path,title,color,legs} of traces){
@@ -436,32 +431,37 @@ const bundleCache=new WeakMap();
      if(!reusable)for(const l of legs.sort((a,b)=>b.len-a.len)){
        if(badge||l.len<62)break;
        for(const t of [.5,.3,.7]){
-         const x=l.x+l.dx*t,y=l.y+l.dy*t,w=18+String(e.nets.size).length*9;
+         const x=l.x+l.dx*t,y=l.y+l.dy*t;
+         const one=e.nets.size===1?[...e.nets][0]:'';
+         const value=e.logic?tr('邏輯','Logic'):one && textWidth(one,14)+48<l.len ? one : e.nets.size+tr(' 條線',' wires');
+         const w=Math.ceil(textWidth(value,14))+16;
+         if(w+24>l.len||x-w/2<0||x+w/2>width)continue;
          const r={x:x-w/2,y:y-12,width:w,height:24};
          if([...nodes,...labels].some(n=>overlap(n,r,10))||traces.some(tr=>tr.e!==e&&tr.legs.some(s=>overlap(s.rect,r,4))))continue;
          labels.push(r);
-         badge='<rect x="'+r.x+'" y="'+r.y+'" width="'+w+'" height="24" rx="7" fill="white" stroke="'+color+'"/><text x="'+x+'" y="'+(y+5)+'" font-size="15" text-anchor="middle" font-weight="700" fill="'+color+'">'+e.nets.size+'</text>';
+         badge='<rect x="'+r.x+'" y="'+r.y+'" width="'+w+'" height="24" rx="7" fill="white" stroke="'+color+'"/><text x="'+x+'" y="'+(y+5)+'" font-size="14" text-anchor="middle" font-weight="600" fill="'+color+'">'+escape(value)+'</text>';
          break;
        }
      }
      if(!reusable)routes.set(e.key,{points,badge:badge.replaceAll(color,'@COLOR')});
      if(reusable)badge=badge.replaceAll('@COLOR',color);
-     const item='<g'+attrs(e)+(selected.key&&!active?' opacity="0.35"':'')+'><title>'+escape(title)+'</title><path fill="none" stroke="transparent" stroke-width="18" d="'+path+'"/><path fill="none" stroke="white" stroke-width="6" d="'+path+'"/><path fill="none" stroke="'+color+'" stroke-linejoin="round" stroke-width="'+(active?4:2.5)+'" d="'+path+'" data-group-wire="'+(active?'selected':'normal')+'"/>'+(e.forward?arrow(b,points.at(-2),color):'')+(e.reverse?arrow(a,points[1],color):'')+badge+'</g>';
+     const item='<g'+attrs(e)+(selected.key&&!active?' opacity="0.35"':'')+'><title>'+escape(title)+'</title><path fill="none" stroke="transparent" stroke-width="18" d="'+path+'"/><path fill="none" stroke="white" stroke-width="6" d="'+path+'"/><path fill="none" stroke="'+color+'" stroke-linejoin="round" '+(e.logic?'stroke-dasharray="9 4 2 4" ':'')+'stroke-width="'+(active?4:2.5)+'" d="'+path+'" data-group-wire="'+(active?'selected':'normal')+'"/>'+(e.forward?arrow(b,points.at(-2),color):'')+(e.reverse?arrow(a,points[1],color):'')+badge+'</g>';
      segments.push({active,item});
    }
    bundleCache.set(data,{identity,routes});
    out.push(...segments.sort((a,b)=>Number(a.active)-Number(b.active)).map(x=>x.item));
    for(const n of nodes){
-     const active=selected.key===n.key||edges.some(e=>e.key===selected.key&&[e.a.owner,e.b.owner].includes(n.key));
+     const active=(interactive&&!selected.key&&n.key===focus)||selected.key===n.key||edges.some(e=>e.key===selected.key&&[e.a.owner,e.b.owner].includes(n.key));
      const a=interactive?' data-arch-node="'+escape(n.key)+'" tabindex="0" role="button" aria-label="'+escape(n.name)+'"':'';
      const ext=n.outer[0],w=n.width;
-     const label=n.links.length?n.links.length+' 個相鄰模組':ext?'對外介面':'無可見連線';
+     const label=n.links.length?tr('相連 '+n.links.length+' 顆',n.links.length+' linked'):ext?tr('對外介面','Top pins'):tr('無可見連線','No links');
      let counts='<text x="'+(n.x+14)+'" y="'+(n.cy+22)+'" fill="#355765" font-size="14">'+label+'</text>';
      if(ext){
        const dir=ext.forward&&ext.reverse?'↔':(ext.a.owner===top)===!!ext.forward?'→':'←';
-       counts+='<g'+attrs(ext)+'><title>'+escape('Top '+dir+' '+n.name+' · '+ext.nets.size+' nets')+'</title><rect x="'+(n.x+w-106)+'" y="'+(n.cy+3)+'" width="91" height="26" rx="6" fill="'+(selected.key===ext.key?'#b4d5ff':'#dceeed')+'"/><text x="'+(n.x+w-60)+'" y="'+(n.cy+21)+'" font-size="14" text-anchor="middle" fill="#174e4d">Top '+dir+' '+ext.nets.size+'</text></g>';
+       const io=(ext.logic?tr('含邏輯 ','Logic '):'')+(dir==='→'?tr('Top 輸入','Top in'):dir==='←'?tr('Top 輸出','Top out'):'Top I/O ·')+' '+ext.nets.size;
+       counts+='<g'+attrs(ext)+'><title>'+escape('Top '+dir+' '+n.name+' · '+ext.nets.size+tr(' 條線',' wires'))+'</title><rect x="'+(n.x+w-106)+'" y="'+(n.cy+3)+'" width="91" height="26" rx="6" fill="'+(selected.key===ext.key?'#b4d5ff':'#dceeed')+'"/><text x="'+(n.x+w-60)+'" y="'+(n.cy+21)+'" font-size="12" text-anchor="middle" fill="#174e4d">'+escape(io)+'</text></g>';
      }
-     const handle=interactive?'<g data-arch-resize="'+escape(n.key)+'"><title>拖曳調整大小</title><rect x="'+(n.x+w-18)+'" y="'+(n.y+n.height-18)+'" width="21" height="21" fill="transparent"/><path d="M'+(n.x+w-15)+' '+(n.y+n.height-4)+'l11 -11 m0 6l-5 5" fill="none" stroke="#678592" stroke-width="2"/></g>':'';
+     const handle=interactive?'<g data-arch-resize="'+escape(n.key)+'"><title>'+tr('拖曳調整大小','Drag to resize')+'</title><rect x="'+(n.x+w-18)+'" y="'+(n.y+n.height-18)+'" width="21" height="21" fill="transparent"/><path d="M'+(n.x+w-15)+' '+(n.y+n.height-4)+'l11 -11 m0 6l-5 5" fill="none" stroke="#678592" stroke-width="2"/></g>':'';
      out.push('<g'+a+'><title>'+escape(n.name+' · '+n.module)+'</title><rect x="'+n.x+'" y="'+n.y+'" width="'+w+'" height="'+n.height+'" rx="8" fill="'+(active?'#e9f2ff':'#f6fafb')+'" stroke="'+(active?'#215caa':'#587986')+'" stroke-width="'+(active?3:1.8)+'"/><text x="'+(n.x+14)+'" y="'+(n.cy-8)+'" font-weight="700" font-size="17" fill="#173847">'+escape(n.name)+'</text><g data-map-caption="">'+counts+'</g>'+handle+'</g>');
    }
    out.push('</svg>');
@@ -483,5 +483,5 @@ function shortLabel(name,width,index){
    if(room<4)return '#'+(index+1);const concise=parts.slice(1).join('_');if(parts.length>2&&concise.length<=room+2)return concise;if(tail.length>=4&&tail.length<=room)return tail;
    return short.slice(0,room-3)+'…'+short.slice(-2);
  }
-  const api={model,scene,draw,quality,score,blockMap,shortLabel,setLayout,architecture,subset};root.WIUGroupDiagram=api;if(typeof module==='object')module.exports=api;
+  const api={model,scene,draw,quality,score,blockMap,shortLabel,setLayout,architecture,subset,coverage:Bindings.coverage};root.WIUGroupDiagram=api;if(typeof module==='object')module.exports=api;
 })(globalThis);

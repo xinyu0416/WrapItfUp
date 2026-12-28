@@ -1,0 +1,30 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict');
+const {checked,hierarchy}=require('../src/drawing-pages170');
+const demo=require('../src/hierarchy-demo');
+const W=require('../src/workbook'),A=require('../src/architecture-actions'),C=require('../src/assembly-core');
+const D=require('../src/group-diagram'),F=require('../src/architecture-flow'),N=require('../src/net-review-r132');
+test('all levels uses one diagram for each shared design, includes current layer without touching source',()=>{
+ const p=demo.create(),before=JSON.stringify(p);
+ const pages=hierarchy(p);
+ assert.deepEqual(pages.map(x=>x.name),['quad_bytes','port_path','read_ctrl','command_slot']);
+ const drawn=checked(p),view=hierarchy(p,{current:p.top,svg:drawn.svg});
+ assert.equal(view[0].svg,drawn.svg);
+ assert.deepEqual(view.slice(1),pages.slice(1));
+ assert.ok(pages.every(x=>x.svg.startsWith('<svg')));
+ assert.equal(JSON.stringify(p),before);
+});
+test('unfilled sketch width does not become 1b in printable scene, explicit 1b remains',()=>{
+ let p=W.normalize(C.newProject());
+ const a=A.add(p,'CPU Core'),b=A.add(a.project,'中斷控制器');
+ p=A.sketch(b.project,a.id,b.id,'irq').project;
+ p=A.title(p,'AI 加速器 v2').project;
+ const expected=F.draw(D.model(p,N.index(p)),p,{layer:'all',focus:'',system:false,expand:false,interactive:false});
+ const r=checked(p,{layer:'all'});
+ assert.equal(r.svg,expected.svg);
+ assert.match(r.svg,/AI 加速器 v2/);
+ assert.match(r.svg,/irq/);
+ assert.doesNotMatch(r.svg,/>1b<|Top \/ All|wrapper_top/);
+ const next=A.updateSketch(p,p.workbook.sketchLinks[0].id,{width:1}).project;
+ assert.match(checked(next).svg,/>1b</);
+});

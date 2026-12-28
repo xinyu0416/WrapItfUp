@@ -7,5 +7,6 @@
   }
   document.body.removeAttribute('data-wiu-boot');status.remove();
  };
- if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>requestAnimationFrame(show),{once:true});else requestAnimationFrame(show);
+ const ready=()=>Promise.resolve(window.WIUInitialDrawing).then(()=>requestAnimationFrame(show),show);
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',ready,{once:true});else ready();
 })();

@@ -27,7 +27,7 @@ test('real stdio handshake, malformed JSON recovery, tool discovery, read and ex
  child.stdin.end('{\n'+[initialize,ready,tools,invoke('wiu_project',{action:'demo'}),invoke('wiu_trace',{net:'normal_2'}),invoke('wiu_read',{query:'測試',section:'nets'})].map(x=>JSON.stringify(x)+'\n').join(''));
  assert.deepEqual(await next(),parseError());
  assert.equal((await next()).result.protocolVersion,'2025-11-25');
- assert.equal((await next()).result.tools.length,10);
+ assert.equal((await next()).result.tools.length,11);
  assert.equal((await next()).result.structuredContent.design.instances,4);
  const trace=(await next()).result;assert.deepEqual(JSON.parse(trace.content[0].text),trace.structuredContent);
  assert.equal(trace.structuredContent.items[0].instance,'u_select');
@@ -58,7 +58,7 @@ test('streamable HTTP checks local host, auth, origin, protocol and per-session 
    assert.ok(s1&&s2&&s1!==s2);
    for(const id of [s1,s2])assert.equal((await send(ready,id)).status,202);
    assert.equal((await send(null,s1,{},'GET')).status,405);
-   assert.equal((await (await send(tools,s1)).json()).result.tools.length,10);
+   assert.equal((await (await send(tools,s1)).json()).result.tools.length,11);
    assert.equal((await (await send(invoke('wiu_project',{action:'demo'}),s1)).json()).result.structuredContent.revision,1);
    assert.equal((await (await send(invoke('wiu_read'),s2)).json()).result.isError,true);
    assert.equal((await send(null,s1,{},'DELETE')).status,204);
@@ -170,7 +170,7 @@ test('VBS and ZIP are real artifacts, chunk integrity and path constraints',t=>{
  assert.throws(()=>session(store).call('wiu_artifact',{artifactId:v.artifactId}));
 });
 
-test('architecture preview, commit, SVG export and undo use the same layout',t=>{
+test('legacy architecture preview, commit, SVG export and undo use the same layout',t=>{
  const {call,demo}=setup(t);let {revision}=demo();
  const read=()=>call('wiu_read',{section:'architecture'});
  const original=read().items;assert.equal(original.length,4);
@@ -180,7 +180,7 @@ test('architecture preview, commit, SVG export and undo use the same layout',t=>
  assert(proposal.canApply&&proposal.layoutOnly);assert.deepEqual(read().items,original);
  revision=call('wiu_apply',{revision,previewId:proposal.previewId}).revision;
  const row=read().items[0];assert.equal(row.shape,'horizontal');assert.equal(row.width,480);
- const svg=call('wiu_export',{revision,format:'architecture_svg'});
+ const svg=call('wiu_export',{revision,format:'architecture_svg',architectureMode:'legacy'});
  assert.match(fs.readFileSync(svg.location,'utf8'),/<rect x="80" y="150" width="480"/);
  assert.throws(()=>call('wiu_apply',{revision,previewId:proposal.previewId}));
  call('wiu_history',{action:'undo',revision});assert.deepEqual(read().items,original);

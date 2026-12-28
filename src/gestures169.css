@@ -1,0 +1,56 @@
+.work168 .r141-toolbar [data-remove169][hidden]{display:none!important}
+.work168 .r141-toolbar [data-remove169]{color:#a32424;border:1px solid #d8c5c5}
+.work168 .r141-toolbar [data-remove169]:hover{background:#fcecec}
+.work168 [data-arch-top],.work168 [data-arch-frame]{cursor:pointer}
+.work168[data-tool=a] [data-arch-top]{cursor:crosshair}
+.work168[data-tool=d] [data-arch-top]{cursor:text}
+.work168 [data-arch-top].source168 text,.work168 [data-arch-top].selected169 text{fill:#00675d;font-weight:700;text-decoration:underline}
+.work168[data-tool=a] [data-arch-top]:hover text{fill:#00675d;text-decoration:underline}
+.work168 [data-arch-node].selected169 rect:first-of-type{fill:#d6f0eb;stroke:#057567;stroke-width:3}
+.work168 [data-arch-edge].selected169 [data-group-wire]{stroke-width:4}
+.work168 .inline168 input{background:#fff;color:#112e3d;border-radius:3px;font-family:Consolas,'Microsoft JhengHei',monospace}
+.work168 [data-arch-ghost]{vector-effect:non-scaling-stroke}
+.work168 .r141-details.top169{display:flex;flex-direction:column;overflow:auto;padding:12px}
+.work168 [data-group-picture]{user-select:none}
+.work168 [data-group-picture] input{user-select:text}
+.work168 [data-arch-frame]>rect:first-child{cursor:default}
+.work168 [data-arch-workspace]{position:relative}
+.work168 .inside169{position:absolute;z-index:20;display:flex;flex-direction:column;align-items:stretch;padding:4px;min-width:132px;border:1px solid #adbfc5;border-radius:4px;color:#133747;background:#fff;box-shadow:0 2px 6px #17374622;white-space:nowrap}
+.work168 .inside169 button{font:inherit;text-align:left;background:transparent;color:inherit;height:31px;padding:0 12px;border:0;border-radius:2px}
+.work168 .inside169 button:is(:hover,:focus-visible){background:#e4f4ef;color:#005f55;outline:1px solid #05665b}
+.work168 .inside169 [data-context170=delete]{color:#ac2a27}
+.work168 .inside169 [data-context170=delete]:is(:hover,:focus-visible){background:#fcecea;outline-color:#ac2a27}
+.work168 .draft168 .confirm-width170{color:#875300}
+.work168 .draft168 .confirm-width170 input{border-color:#b78324}
+.work168 [data-arch-title]{cursor:text}
+.work168 .views169{display:grid;gap:2px}
+.work168 .popup168 .views169 button,.work168 .popup168 .files168 button{width:100%;text-align:left;justify-content:flex-start}
+.work168 .popup168 .views169 button:is(:focus-visible,:hover){background:#e9f4f3;color:#005f55}
+.work168 .popup168 .r141-selection:empty,.work168 .popup168 .meta168:empty{display:none}
+.work168 .popup168 .meta168:not(:empty){border-top:1px solid #d9e3e7;padding-top:8px}
+.work168 .popup168 .r141-selection strong{min-width:0;overflow-wrap:anywhere}
+.work168 .r141-details>header>strong{min-width:0;overflow-wrap:anywhere}
+.work168 .r141-details>header>button{flex:none}
+.work168 .r141-details .draft-error169:empty{display:none}
+body .fg-shell .work168 .r141-details .flow-enter{display:block!important;align-self:stretch;text-align:left;border:1px solid #c6d8dc;color:#075e59}
+body .fg-shell .work168 .r141-details .flow-enter::after{content:'›';float:right;margin-inline-start:10px;font-size:15px}
+.work168 .r141-details .rtl169{padding-inline:0}
+.work168.blank168 .start168{line-height:1.55}
+.work168 .popup168 .r141-selection>:is(strong,[data-arch-action=clear]){order:-1}
+.work168 .popup168 .r141-selection>strong{flex:1 0 calc(100% - 44px);max-width:calc(100% - 34px)}
+.work168 .popup168 .r141-selection>button:is([data-arch-action^=shape-],[data-arch-action=neighbors],[data-arch-action=settings],[data-arch-action=zoom-node]){flex:auto}
+.work168 [data-arch-row]>button>span{overflow-wrap:anywhere}
+/* Leave the filter trigger reachable while its long list is open. */
+body .fg-shell .work168 .more168 .r141-filter[open]>summary{background:#e3f3ee;color:#075e59}
+@media(min-width:1051px){
+  body .fg-shell .work168 .more168 .r141-filter[open] .r141-filter-content{
+    right:292px!important;left:auto!important;top:96px!important;max-height:calc(100dvh - 190px);
+    width:min(650px,calc(100vw - 420px))!important;
+  }
+  .work168 .more168 .popup168 .r141-choices{max-height:calc(100dvh - 360px)}
+  .work168 .more168 .r141-choices fieldset.wide169{grid-column:span 2}
+}
+@media(max-width:1050px){
+  body .fg-shell .work168 .popup168:has(.r141-filter[open]){width:min(90vw,560px)}
+  body .fg-shell .work168 .more168 .r141-filter[open] .r141-filter-content{position:static!important;width:100%!important;min-width:0;box-shadow:none}
+}

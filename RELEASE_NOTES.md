@@ -1,3 +1,16 @@
+# WrapItfUp r173 · 2026-12-28
+
+[開啟網站 / Live app](https://xinyu0416.github.io/WrapItfUp/) · [離線版 / Offline](README.md#offline) · [驗證與限制 / Verification](docs/VERIFICATION-r173.md)
+
+自 r160 以來的主要更新
+
+- 架構圖可直接新增方塊與對外接腳, 支援 A / S / D、框選、多選、外框、草圖和自動還原草稿.
+- 左側以圖、表切換. 匯入 RTL 時可還原 Top, 也可檢視部分還原的唯讀設計. 保留 v1 和 v2 工程格式.
+- 加入可編輯的 Visio VSDX、MCP 畫圖與匯出, 保留進階 VBS.
+- 接線表與多埠表分開處理選取及編輯. 修正背景刪除、雙擊誤觸面板、連續改名、位寬編輯及復原問題.
+
+This update adds direct block and sketch editing, partial RTL views, editable Visio export and MCP drawing commands. It protects inactive views and read-only table labels from unintended edits. See the [verification notes](docs/VERIFICATION-r173.md) for remaining width and save limitations.
+
 # WrapItfUp r160 · 工作區改版 / Workspace update · 2026-12-21
 
 [開啟網站](https://xinyu0416.github.io/WrapItfUp/) · [離線版](README.md#offline) · [工作區設計](docs/WORKSPACE.md) · [驗證紀錄](docs/VERIFICATION-r160.md)

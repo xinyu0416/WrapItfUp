@@ -64,6 +64,23 @@ function suggestions(project){
  }
  return {rows,options,groups};
 }
+// The bulk checkbox is stricter than the manual channel-based candidate list.
+// Keep clock/reset domains, aliases, Top creation and uncertain matches manual.
+function exactMatches(project,plan){
+ const nets=new Map(project.nets.map(n=>[n.name,n]));
+ const canonical=p=>String(p.range||'').replace(/\s/g,'');
+ return plan.rows.filter(r=>{
+  const p=r.pin,o=r.candidates[0];
+  if(p.direction!=='input'||r.separate||r.candidates.length!==1||o.kind==='top'||/(?:clk|clock|reset|rst)/i.test(p.port))return false;
+  const existing=nets.get(o.net);
+  if(o.kind==='existing')return existing?.direction==='input'&&existing.name===p.port&&canonical(existing)===canonical(p);
+  if(o.kind!=='internal'||o.source.port!==p.port||canonical(o.source)!==canonical(p))return false;
+  if(identity(p.port,p.instanceName).channel!==identity(o.source.port,o.source.instanceName).channel)return false;
+  if(existing)return existing.direction!=='inout'&&canonical(existing)===canonical(p);
+  // The original internal-net creator emits descending zero-based ranges.
+  return canonical(p)===(p.width===1?'':'['+(p.width-1)+':0]');
+ });
+}
 function apply(project,optionIds){
  const p=A().clone(project),plan=suggestions(project),choices=new Map(plan.options.map(o=>[o.id,o])),options=optionIds.map(id=>choices.get(id)),sharedInputs=new Map();
  if(options.some(o=>!o))throw Error('接線候選已變更，請重新預覽。');
@@ -85,5 +102,5 @@ function apply(project,optionIds){
  if(errors.length)throw Error(errors.map(i=>i.message).join('\n'));
  return {project:p,changes:dedup,nets,options};
 }
-return {identity,suggestions,apply};
+return {identity,suggestions,exactMatches,apply};
 });

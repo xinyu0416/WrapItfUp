@@ -48,13 +48,13 @@
   function ownerMenu(side){
    const current=model.objects.find(o=>o.id===saved[side]),label=current?.top?'Top · '+current.name:current?.name;
    return `<details class="pw-owner" data-pair-picker="${side}"><summary aria-label="更換${cn(side)} ${esc(label)}" title="${esc(current?.label)}">${esc(label)}</summary><div>
-    <input type="search" data-pair-lookup="${side}" aria-label="搜尋${cn(side)}實例" placeholder="找實例 / 模組名稱" spellcheck="false">
+    <input type="search" data-pair-lookup="${side}" aria-label="搜尋${cn(side)}方塊" placeholder="找方塊 / 模組名稱" spellcheck="false">
     ${model.objects.map(o=>`<button type="button" data-pair-choice="${esc(o.id)}" data-side="${side}" aria-pressed="${saved[side]===o.id}" ${saved[opposite(side)]===o.id?'disabled':''}>${esc(o.top?'Top · '+o.name:o.name)}<small>${esc(o.top?'最外層接腳':o.module)}</small></button>`).join('')}
-    <p hidden>沒有符合的實例</p></div></details>`;
+    <p hidden>沒有符合的方塊</p></div></details>`;
   }
   function filter(side){
    const f=saved[side+'Filter'],groups=[...new Set(pair[side].map(e=>e.group))];
-   return `<div class="pw-filters"><input type="search" data-pair-search="${side}" value="${esc(f.query||'')}" aria-label="搜尋${cn(side)}接腳" placeholder="${cn(side)}接腳 / 線名" spellcheck="false">${groups.length>1||f.group?`<select data-pair-group="${side}" aria-label="${cn(side)} Group"><option value="">所有群組</option>${groups.map(g=>`<option value="${esc(g)}" ${f.group===g?'selected':''}>${esc(g)}</option>`).join('')}</select>`:''}</div>`;
+   return `<div class="pw-filters"><input type="search" data-pair-search="${side}" value="${esc(f.query||'')}" aria-label="搜尋${cn(side)}接腳" placeholder="${cn(side)}接腳 / 線名" spellcheck="false">${groups.length>1||f.group?`<select data-pair-group="${side}" aria-label="${cn(side)} Group"><option value="">所有分組</option>${groups.map(g=>`<option value="${esc(g)}" ${f.group===g?'selected':''}>${esc(g)}</option>`).join('')}</select>`:''}</div>`;
   }
   function rows(side){
    const f=saved[side+'Filter'];
@@ -87,7 +87,7 @@
    ${heading?text(dir*base,shift-15,truncate(heading,Math.floor((labelWidth-27)/12)),'pw-heading',align):''}
    ${clockIcon}${text(titleX,shift+5,label,'pw-label',align)}
    ${state?text(dir*base,shift+21,state,'pw-caption',align):''}</g>
-   <g ${svgBtn('pin',e.key,'從 '+e.label+' 的 pad 接線')}><title>${esc(title)}</title><circle class="pw-hit" r="17"/><circle class="pw-ring" r="12"/><circle class="pw-dot" r="7"/><path class="pw-arrow" transform="rotate(${angle})" d="${e.role==='inout'?'M-1-3L-4 0L-1 3M1-3L4 0L1 3':'M-2 -3L2 0L-2 3'}"/></g></g>`;
+   <g ${svgBtn('pin',e.key,'從 '+e.label+' 的接腳接線')}><title>${esc(title)}</title><circle class="pw-hit" r="17"/><circle class="pw-ring" r="12"/><circle class="pw-dot" r="7"/><path class="pw-arrow" transform="rotate(${angle})" d="${e.role==='inout'?'M-1-3L-4 0L-1 3M1-3L4 0L1 3':'M-2 -3L2 0L-2 3'}"/></g></g>`;
   }
   function drawing(){
    const blocks=scene.nodes.slice().sort((a,b)=>Number(b.top)-Number(a.top)).map(n=>{
@@ -95,7 +95,7 @@
     const title=(n.top?'Top  /  ':'')+n.name;
     const cap=scene.compactLesson?9:Math.floor((width-35)/(scene.groupReview?12:10));
     return `<g class="pw-block ${n.top?'pw-frame':''}" data-pair-block="${esc(n.id)}"><rect x="${x}" y="${y}" width="${width}" height="${height}" rx="6"/>
-    <g ${n.top||!options.instance?'':svgBtn('instance',n.id,'實例設定 '+n.name)}><title>${esc(title+' · '+n.description)}</title><rect class="pw-head" x="${x+1}" y="${ty+1}" width="${width-2}" height="47" rx="5"/>
+    <g ${n.top||!options.instance?'':svgBtn('instance',n.id,'方塊設定 '+n.name)}><title>${esc(title+' · '+n.description)}</title><rect class="pw-head" x="${x+1}" y="${ty+1}" width="${width-2}" height="47" rx="5"/>
     ${text(x+16,ty+21,truncate(title,cap),'pw-instance')}
     ${text(x+16,ty+39,truncate(n.description,cap),'pw-module')}</g>
     ${!n.pins.length?text(x+width/2,y+height/2+20,'沒有可顯示的接腳','pw-module','middle'):''}</g>`;
@@ -128,7 +128,7 @@
     return `<div class="pw-item" data-pair-point="${esc(e.key)}">
       <button type="button" data-pair-inspect="${esc(e.key)}"><small>${esc(e.group)}  /  ${role(e)} · ${esc(size(e))}</small><b>${esc(e.pin)}</b>
       <small>${esc(binding||'')}　${esc(status(e)||'已接')}</small></button>
-      <button type="button" data-pair-pin="${esc(e.key)}" aria-label="從 ${esc(e.label)} 的 pad 接線">接線</button></div>`;
+      <button type="button" data-pair-pin="${esc(e.key)}" aria-label="從 ${esc(e.label)} 的接腳接線">接線</button></div>`;
    }).join('');
    return `<div class="pw-column" data-pair-scroll="${side}">${content||'<p>沒有符合的接腳</p>'}</div>`;
   }
@@ -216,10 +216,10 @@ function lessonToolbar(){
   function render(){
    sync();
    const nav=options.navigation?.()||'';
-   if(!saved.right)return nav+'<section class="r145-pair" aria-label="雙端接線"><p>先加入至少一個 instance，就能使用兩端接線。</p><button data-action="graph-add">＋ 加入實例</button></section>';
+   if(!saved.right)return nav+'<section class="r145-pair" aria-label="雙端接線"><p>先加入至少一個方塊，就能使用兩端接線。</p><button data-action="graph-add">＋ 加入方塊</button></section>';
    const filters=saved.searchOpen||filtered();
    return `<section class="r145-pair" aria-label="雙端接線"><div class="pw-toolbar">${nav}${ownerMenu('left')}${button('swap','⇄','aria-label="交換兩端" title="交換兩端"')}${ownerMenu('right')}${options.getProject().instances.length===2&&!root.WIUFirstWire?.hint(options.getProject())&&[...model.byKey.values()].some(e=>!e.top&&e.expr==null)?'<button type="button" data-action="suggest" title="核對同名接腳與時脈域">同名建議</button>':''}
-    ${pair.links.length&&matched.hidden?button('linked',linkedLabel(),`class="r155-pins" aria-pressed="${!!saved.linkedOnly}" title="${saved.linkedOnly?'展開兩端的其餘接腳，保留搜尋與群組條件':'只列出彼此互連的接腳，保留搜尋與群組條件'}"`):''}
+    ${pair.links.length&&matched.hidden?button('linked',linkedLabel(),`class="r155-pins" aria-pressed="${!!saved.linkedOnly}" title="${saved.linkedOnly?'展開兩端的其餘接腳，保留搜尋與分組條件':'只列出彼此互連的接腳，保留搜尋與分組條件'}"`):''}
     ${button('search','篩選',`aria-expanded="${!!filters}"`)}${button('compare',saved.compare?'返回方塊':'清單比對',`aria-pressed="${!!saved.compare}"`)}</div>
     <div class="pw-search" ${filters?'':'hidden'}>${filter('left')+filter('right')}<label><input type="checkbox" data-pair-unbound ${saved.leftFilter.unbound?'checked':''}>只看未接</label>${button('reset','清除')}</div>
     <div class="pw-surface">${surface()}</div><div data-pair-status>${info()}</div>${lessonToolbar()}</section>`;

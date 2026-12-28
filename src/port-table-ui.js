@@ -25,6 +25,9 @@
     const get=q=>host.querySelector(q);
     const area=()=>({left:Math.min(s.a.c,s.b.c),right:Math.max(s.a.c,s.b.c),
       top:Math.min(s.a.r,s.b.r),bottom:Math.max(s.a.r,s.b.r)});
+    // A row/column heading can represent a one-cell range after filtering.
+    // Its first cell is a copy/fill origin, not an implicit edit target.
+    const single=()=>!s.header&&s.a.r===s.b.r&&s.a.c===s.b.c;
     function init(){
       mod=mods.find(m=>m.name===s.name)||mods[0];s.name=mod.name;
       list=P.rows(project,mod);
@@ -32,12 +35,12 @@
       if(!groups.includes(s.group))s.group=null;
       host.innerHTML=`<div class="pt-bar">
         <select id="pt-module" class="pt-module" aria-label="並排模組">${mods.map(m=>`<option value="${esc(m.name)}" ${s.name===m.name?'selected':''}>${esc(m.name)} × ${m.instances.length}</option>`).join('')}</select>
-        <select id="pt-group" class="pt-group" aria-label="接腳群組"><option value="-1">全部群組</option>${groups.map((g,i)=>`<option value="${i}" ${s.group===g?'selected':''}>${esc(g||'未分組')}</option>`).join('')}</select>
+        <select id="pt-group" class="pt-group" aria-label="接腳分組"><option value="-1">全部分組</option>${groups.map((g,i)=>`<option value="${i}" ${s.group===g?'selected':''}>${esc(g||'未分組')}</option>`).join('')}</select>
         <input type="search" id="pt-search" class="pt-search" placeholder="搜尋接腳或線名" aria-label="搜尋並排接腳或線名" value="${esc(s.query)}">
         <span class="pt-total"></span></div>
         <div class="pt-line"><span class="pt-status" role="status"></span><span class="pt-actions"></span></div>
         <div class="pt-grid" tabindex="0" role="region" aria-label="多埠並排接線"></div>
-        <div class="pt-tip">點列名選整列 · 拖曳或 Shift 選範圍 · Ctrl+C / V 複製貼上 · 雙擊或 F2 編輯 · Enter 往右 · Tab 往下</div>`;
+        <div class="pt-tip">點標題選列或欄 · 拖曳或 Shift 選範圍 · Ctrl+C / V 複製貼上 · 雙擊接線格或按 F2 編輯 · Enter 往右 · Tab 往下</div>`;
       grid=get('.pt-grid');actions=get('.pt-actions');status=get('.pt-status');
       get('.pt-module').onchange=e=>{s.name=e.target.value;s.group=null;s.query='';clear();init();};
       get('.pt-group').hidden=!groups.some(Boolean);
@@ -62,7 +65,11 @@
       };
       grid.onmousedown=e=>{
         if(e.button!==0||e.target===editor||!rows.length)return;
-        const td=e.target.closest('td,th');if(!td)return;
+        const td=e.target.closest('td,th');
+        if(!td){
+          if(e.target===grid&&e.offsetX<grid.clientWidth&&e.offsetY<grid.clientHeight){s.header=true;mark();}
+          return;
+        }
         e.preventDefault();
         if(editor&&!finish())return;
         if(!grid.isConnected)return;
@@ -71,6 +78,7 @@
         drag=r!=null&&c!=null;
         if(drag)select({r:+r,c:+c},e.shiftKey);
         else{
+          s.header=true;
           s.a={r:r==null?0:+r,c:c==null?0:+c};
           s.b={r:r==null?rows.length-1:+r,c:c==null?mod.instances.length-1:+c};
           mark();
@@ -82,22 +90,25 @@
         if(drag&&td&&e.buttons===1)select({r:+td.dataset.r,c:+td.dataset.c},true);
       };
       grid.onmouseup=()=>{drag=false;};
-      grid.ondblclick=e=>{if(e.target.closest('td[data-r]')&&!editor)edit();};
+      grid.ondblclick=e=>{
+        const td=e.target.closest('td[data-r]');
+        if(td&&!editor&&single()&&td===cell(s.a))edit();
+      };
       draw();
       if(s.focus){grid.focus({preventScroll:true});reveal();s.focus=false;}
     }
-    function clear(){s.a=origin();s.b=origin();s.x=s.y=0;}
+    function clear(){s.a=origin();s.b=origin();s.x=s.y=0;s.header=false;}
     function draw(){
       const q=s.query.trim().toLowerCase();
       rows=list.filter(r=>(s.group===null||s.group===r.group)&&(!q||r.name.toLowerCase().includes(q)||
         r.cells.some(p=>P.value(p).toLowerCase().includes(q))));
-      get('.pt-total').textContent=rows.length+' 個接腳 × '+mod.instances.length+' 個實例';
+      get('.pt-total').textContent=rows.length+' 個接腳 × '+mod.instances.length+' 個方塊';
       if(!rows.length){
-        grid.innerHTML='<p>沒有符合的接腳。請調整群組或搜尋條件。</p>';
+        grid.innerHTML='<p>沒有符合的接腳。請調整分組或搜尋條件。</p>';
         actions.innerHTML='';status.textContent='';return;
       }
       if([s.a,s.b].some(p=>!rows[p.r]?.cells[p.c]))clear();
-      let html='<table><thead><tr><th title="選取畫面上全部接腳和實例">接腳 <small style="float:right">全選</small></th>';
+      let html='<table><thead><tr><th title="選取畫面上全部接腳和方塊">接腳 <small style="float:right">全選</small></th>';
       mod.instances.forEach((i,c)=>{html+=`<th data-c="${c}" title="選取 ${esc(i.name)}">${esc(i.name)}</th>`;});
       html+='</tr></thead><tbody>';
       rows.forEach(({cells,name,group},r)=>{
@@ -114,7 +125,7 @@
     }
     function select(to,extend=false){
       if(!rows[to.r]?.cells[to.c])return;
-      s.b=to;if(!extend)s.a=to;mark();
+      s.b=to;if(!extend){s.a=to;s.header=false;}mark();
     }
     const cell=({r,c})=>grid.querySelector('tbody').rows[r].cells[c+1];
     function mark(){
@@ -123,7 +134,7 @@
       for(let r=a.top;r<=a.bottom;r++)for(let c=a.left;c<=a.right;c++){
         const td=body.rows[r].cells[c+1];td.classList.add('pt-range');highlight.push(td);
       }
-      cell(s.a).classList.add('pt-anchor');
+      if(single())cell(s.a).classList.add('pt-anchor');
       const pin=rows[a.top].cells[a.left],count=highlight.length;
       status.textContent=count===1?P.at(pin)+'  ·  '+(pin.error||pin.width+'b')+'  →  '+P.value(pin):
         '選取 '+count+' 格 · '+P.at(pin)+' 至 '+P.at(rows[a.bottom].cells[a.right]);
@@ -184,7 +195,7 @@
       if(!rows.length||e.isComposing||e.keyCode===229)return;
       if(e.ctrlKey||e.metaKey){
         if(!editor&&e.key.toLowerCase()==='a'){
-          e.preventDefault();s.a=origin();select({r:rows.length-1,c:mod.instances.length-1},true);
+          e.preventDefault();s.header=true;s.a=origin();select({r:rows.length-1,c:mod.instances.length-1},true);
         }
         return;
       }
@@ -192,6 +203,7 @@
       const k=e.key,d=e.shiftKey?-1:1;
       if(k==='Escape'){e.preventDefault();if(editor)cancel();else select(s.a);grid.focus();return;}
       if(k==='Tab'||k==='Enter'){
+        if(!editor&&!single())return;
         const next={r:s.a.r+(k==='Tab'?d:0),c:s.a.c+(k==='Enter'?d:0)};
         if(k==='Tab'&&!rows[next.r]&&!editor)return;
         e.preventDefault();
@@ -202,7 +214,8 @@
         select({r:from.r+(k==='ArrowDown')-(k==='ArrowUp'),c:from.c+(k==='ArrowRight')-(k==='ArrowLeft')},e.shiftKey);
         reveal();
       }else if(!editor&&(k==='F2'||k.length===1)){
-        e.preventDefault();edit(k==='F2'?undefined:k);
+        e.preventDefault();
+        if(single())edit(k==='F2'?undefined:k);
       }
     }
     function preview(entries){
@@ -212,7 +225,7 @@
       const count=new Set(diff.map(d=>d.name.split('.')[0])).size;
       const title='接線預覽 · '+diff.length+' 格';
       const notice=bad?`<p class="a-note a-warn">未套用。${esc(errors[0])}${errors.length>1?' 等 '+errors.length+' 項問題':''}</p>`:'';
-      const body=notice+`<div class="pt-summary"><strong>${esc(mod.name)} · ${count} 個實例</strong><input type="search" placeholder="篩選變更" aria-label="篩選接線變更"></div><div class="pt-diff"></div>`;
+      const body=notice+`<div class="pt-summary"><strong>${esc(mod.name)} · ${count} 個方塊</strong><input type="search" placeholder="篩選變更" aria-label="篩選接線變更"></div><div class="pt-diff"></div>`;
       openDialog(title,body,bad?'':'套用 '+diff.length+' 格',()=>{
         if(!host.isConnected||bad)throw Error('工程已變更。請重新預覽。');
         dialog.close();s.focus=true;commit(changes);
@@ -222,7 +235,7 @@
       function update(){
         const q=query.value.trim().toLowerCase(),matches=diff.filter(d=>!q||[d.name,d.before,d.after,d.error].join(' ').toLowerCase().includes(q));
         const page=matches.slice(start,start+100);
-        box.innerHTML=`<table><thead><tr><th>實例.接腳</th><th>原接線</th><th>新接線</th></tr></thead><tbody>${page.map(d=>`<tr><td>${esc(d.name)}</td><td>${esc(d.before)}</td><td><strong>${esc(d.after)}</strong>${d.error?'<div class="a-warn">'+esc(d.error)+'</div>':''}</td></tr>`).join('')}</tbody></table>`+
+        box.innerHTML=`<table><thead><tr><th>方塊.接腳</th><th>原接線</th><th>新接線</th></tr></thead><tbody>${page.map(d=>`<tr><td>${esc(d.name)}</td><td>${esc(d.before)}</td><td><strong>${esc(d.after)}</strong>${d.error?'<div class="a-warn">'+esc(d.error)+'</div>':''}</td></tr>`).join('')}</tbody></table>`+
           `<div class="pt-pages">${matches.length?start+1:0}–${start+page.length} / ${matches.length} · 篩選只影響顯示 ${matches.length>100?`<button data-dir="-1" ${start?'':'disabled'}>上一頁</button><button data-dir="1" ${start+100>=matches.length?'disabled':''}>下一頁</button>`:''}</div>`;
         box.scrollTop=0;
       }

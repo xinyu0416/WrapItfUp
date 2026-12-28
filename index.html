@@ -1,9 +1,11 @@
 <!doctype html>
+<!-- WIU-XINYU0416-ARCHITECTURE-EDITOR-2026 -->
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
+<meta name="color-scheme" content="only light">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>WrapItfUp Public r160</title>
+<title>WrapItfUp Local r173</title>
 <link rel="stylesheet" id="wiu-boot-style" href="./src/boot.css">
 <link rel="stylesheet" href="./src/editor.css">
 <link rel="stylesheet" href="./src/toolbar-overflow.css">
@@ -43,6 +45,20 @@
 <link rel="stylesheet" href="./src/trace-path.css">
 <link rel="stylesheet" href="./src/agent-panel.css">
 <link rel="stylesheet" href="./src/workbench.css">
+<link rel="stylesheet" href="./src/studio.css">
+<link rel="stylesheet" href="./src/presentation.css">
+<link rel="stylesheet" href="./src/architecture-flow.css">
+<link rel="stylesheet" href="./src/review166.css">
+<link rel="stylesheet" href="./src/corner168.css">
+<link rel="stylesheet" href="./src/architecture168.css">
+<link rel="stylesheet" href="./src/architecture169.css">
+<link rel="stylesheet" href="./src/gestures169.css">
+<link rel="stylesheet" href="./src/inspector169.css">
+<link rel="stylesheet" href="./src/learn169.css">
+<link rel="stylesheet" href="./src/workspace169.css">
+<link rel="stylesheet" href="./src/sketch-table170.css">
+<link rel="stylesheet" href="./src/workspace170.css">
+<link rel="stylesheet" href="./src/wire171.css">
 </head>
 <body class="a-assembly" data-wiu-boot="loading">
 <div id="wiu-boot-status" role="status">WrapItfUp · 正在載入…<noscript>請啟用 JavaScript 後重新開啟。</noscript></div>
@@ -67,7 +83,7 @@
   <nav class="desk-switchbar" aria-label="工作區檢視"><button class="btn" id="toggleSignalTable" aria-pressed="true">☷ 訊號表</button><button class="btn" id="toggleInspector" aria-pressed="true">屬性</button><span class="selected-note" id="selectionCount" aria-live="polite">未選取訊號</span><span class="spacer"></span><button class="btn" id="presentBtn" title="簡報模式 · F5">▶ 簡報 F5</button></nav>
  <div class="workbench" id="workbench"><aside id="signalsPanel" class="desk-panel" aria-label="訊號表">
  <div class="desk-panel-header"><div><b>訊號表</b> <small>與圖面同步</small></div><button class="btn" id="closeSignals" aria-label="收合訊號表">×</button></div>
- <div class="desk-search"><input id="signalSearch" type="search" placeholder="搜尋名稱、註解、群組、巨集…" aria-label="搜尋訊號"><div class="desk-filter-row"><select id="signalSideFilter" aria-label="篩選位置"><option value="all">所有位置</option><option value="left">左側</option><option value="right">右側</option></select><select id="signalDirFilter" aria-label="篩選方向"><option value="all">所有方向</option><option value="input">Input</option><option value="output">Output</option><option value="inout">Inout</option></select></div></div>
+ <div class="desk-search"><input id="signalSearch" type="search" placeholder="搜尋名稱、註解、分組、巨集…" aria-label="搜尋訊號"><div class="desk-filter-row"><select id="signalSideFilter" aria-label="篩選位置"><option value="all">所有位置</option><option value="left">左側</option><option value="right">右側</option></select><select id="signalDirFilter" aria-label="篩選方向"><option value="all">所有方向</option><option value="input">Input</option><option value="output">Output</option><option value="inout">Inout</option></select></div></div>
  <div class="desk-list-meta"><span id="signalResultCount"></span><button class="btn" id="clearFilters">清除篩選</button></div>
  <div class="signal-scroll"><table class="desk-table" aria-label="可編輯訊號列表"><thead><tr><th><input id="selectVisibleSignals" type="checkbox" aria-label="選取篩選結果"></th><th>訊號名稱</th><th>位寬</th><th>方向</th><th></th></tr></thead><tbody id="signalTableRows"></tbody></table><div id="signalsEmpty" class="desk-empty" hidden></div></div>
  <div class="desk-panel-foot"><button class="btn" id="tableAddLeft">＋ 左側</button><button class="btn" id="tableAddRight">＋ 右側</button><button class="btn" id="tableGap">＋ 間隔</button></div>
@@ -87,7 +103,7 @@
  <div class="desk-panel-header"><b id="inspectorTitle">選取屬性</b><button class="btn" id="closeInspector" aria-label="收合屬性">×</button></div>
  <div class="inspector-scroll"><div class="inspect-hint" id="inspectorEmpty">點選圖上的訊號或勾選左側列表。<br>多選後可一次修改共同屬性。</div>
  <section class="inspect-section"><label class="inspect-field">名稱<input id="inspectName" data-inspect-field="name" spellcheck="false" disabled></label><div class="inspect-grid"><label class="inspect-field">位寬<input id="inspectBits" data-inspect-field="bits" spellcheck="false" placeholder="1 / 8 / [W-1:0]" disabled></label><label class="inspect-field">型別<select id="inspectSigned" disabled><option value="">不同值</option><option value="0">Unsigned</option><option value="1">Signed</option></select></label></div><div class="port-width-guide"><p id="portWidthHint" role="status">位寬可填 512 或 [DATA_W-1:0]。</p><button id="portParameterSettings" type="button">參數與位寬</button></div><label class="inspect-field">註解<textarea id="inspectComment" data-inspect-field="comment" disabled placeholder="介面用途或備註"></textarea></label><div id="assignmentTools"></div></section>
- <details class="inspect-section r73-secondary"><summary>移動（可拖曳 ↕ 或右鍵）</summary><p class="inspect-help" id="positionSummary">尚未選取</p><div class="inspect-inline"><button class="btn" id="moveSignalsLeft" disabled>移至左側</button><button class="btn" id="moveSignalsRight" disabled>移至右側</button></div><p class="inspect-help">搬移保留方向、群組與編譯條件。</p><div class="inspect-inline"><button class="btn" id="moveSignalsUp" disabled>↑ 上移</button><button class="btn" id="moveSignalsDown" disabled>↓ 下移</button></div></details>
+ <details class="inspect-section r73-secondary"><summary>移動（可拖曳 ↕ 或右鍵）</summary><p class="inspect-help" id="positionSummary">尚未選取</p><div class="inspect-inline"><button class="btn" id="moveSignalsLeft" disabled>移至左側</button><button class="btn" id="moveSignalsRight" disabled>移至右側</button></div><p class="inspect-help">搬移保留方向、分組與編譯條件。</p><div class="inspect-inline"><button class="btn" id="moveSignalsUp" disabled>↑ 上移</button><button class="btn" id="moveSignalsDown" disabled>↓ 下移</button></div></details>
  <details class="inspect-section r73-secondary"><summary>選取操作與快捷鍵</summary><div class="inspect-inline"><button class="btn" id="locateSelected" disabled>定位圖面</button><button class="btn" id="clearSelected" disabled>取消選取</button></div><div class="inspect-inline" style="margin-top:7px"><button class="btn" id="duplicateSelected" disabled>複製一份</button><button class="btn" id="deleteSelected" disabled>刪除</button></div></details>
  <details class="inspect-section" id="styleDetails"><summary>文字與色彩</summary><div id="formatToolHost"></div></details>
  </div>
@@ -95,7 +111,7 @@
 </div><footer class="desk-status"><span id="workspaceTotals"></span><button id="issueToggle">✓ RTL 檢查通過</button><span class="spacer"></span><span class="status-tip">文字可直接編輯 · 線條點選 · Space 拖移 · F 配合畫面</span></footer>
   <div class="legacy-editor" aria-hidden="true"><div class="tabs"><button class="tab active" data-side="left">Left <em id="leftCount">0</em></button><button class="tab" data-side="right">Right <em id="rightCount">0</em></button></div><div id="groupBar"></div><table><tbody id="rows"></tbody></table><button id="addSignal"></button><span id="sideCount"></span></div>
 </div>
-<div id="quickHelp" hidden><section role="dialog" aria-modal="true" aria-labelledby="helpTitle"><button class="btn" id="helpClose" style="float:right">Close · Esc</button><h2 id="helpTitle">WrapItfUp 快速操作</h2><dl><dt>訊號表 / 屬性</dt><dd>左側搜尋、編輯固定字級的訊號表；勾選多列後在右側批次修改。文字欄位的複製貼上只作用於文字；線條點擊選取，不再切換方向。</dd><dt>開啟 / 儲存</dt><dd>開啟可讀回原始 PNG、PDF、SVG、VBS；.v 會進入匯入預覽。圖面匯出在上方「下載 VBS」與「其他匯出」；Ctrl+S 下載完整 .wiu.json 專案；Ctrl+F 尋找、Ctrl+H 取代目前模組的訊號。本機草稿不等於下載備份；請定期儲存專案。</dd><dt>模組名稱</dt><dd>點上方名稱或 Block 中央文字直接修改。Block、RTL、匯出檔名共用同一名稱；重新命名下載檔不會改變模組名稱。</dd><dt>文字編輯</dt><dd>單擊全選；← / → 移動游標。Enter 向下、Tab 換欄，Shift 反向。Esc 取消本次編輯。</dd><dt>多選 / 移動</dt><dd>Ctrl/Cmd 點選、Shift 範圍選取；拖 ↕ 可跨左右側。Ctrl+C/X/V 複製、剪下、貼上；Delete 刪除。</dd><dt>分組 / 條件</dt><dd>選訊號後 + Group / IFDEF / IFNDEF。名稱前加 // 可停用。條件與群組分開管理。</dd><dt>畫布</dt><dd>空白處拖移，或 Space + 拖移；滾輪縮放、F 配合畫面、F5 簡報。Ctrl+Z / Ctrl+Shift+Z 復原 / 重做。</dd></dl><p>預設每次開啟為範例，請匯出保留修改。巢狀條件與 else / elsif 尚未支援；匯入器會阻擋，避免改變介面語意。</p></section></div>
+<div id="quickHelp" hidden><section role="dialog" aria-modal="true" aria-labelledby="helpTitle"><button class="btn" id="helpClose" style="float:right">Close · Esc</button><h2 id="helpTitle">WrapItfUp 快速操作</h2><dl><dt>訊號表 / 屬性</dt><dd>左側搜尋、編輯固定字級的訊號表；勾選多列後在右側批次修改。文字欄位的複製貼上只作用於文字；線條點擊選取，不再切換方向。</dd><dt>開啟 / 儲存</dt><dd>開啟可讀回原始 PNG、PDF、SVG、VBS；.v 會進入匯入預覽。圖面匯出在上方「下載 VBS」與「其他匯出」；Ctrl+S 下載完整 .wiu.json 專案；Ctrl+F 尋找、Ctrl+H 取代目前模組的訊號。本機草稿不等於下載備份；請定期儲存專案。</dd><dt>模組名稱</dt><dd>點上方名稱或 Block 中央文字直接修改。Block、RTL、匯出檔名共用同一名稱；重新命名下載檔不會改變模組名稱。</dd><dt>文字編輯</dt><dd>單擊全選；← / → 移動游標。Enter 向下、Tab 換欄，Shift 反向。Esc 取消本次編輯。</dd><dt>多選 / 移動</dt><dd>Ctrl/Cmd 點選、Shift 範圍選取；拖 ↕ 可跨左右側。Ctrl+C/X/V 複製、剪下、貼上；Delete 刪除。</dd><dt>分組 / 條件</dt><dd>選訊號後 + Group / IFDEF / IFNDEF。名稱前加 // 可停用。條件與分組分開管理。</dd><dt>畫布</dt><dd>空白處拖移，或 Space + 拖移；滾輪縮放、F 配合畫面、F5 簡報。Ctrl+Z / Ctrl+Shift+Z 復原 / 重做。</dd></dl><p>預設每次開啟為範例，請匯出保留修改。巢狀條件與 else / elsif 尚未支援；匯入器會阻擋，避免改變介面語意。</p></section></div>
 <div class="rtl-import-backdrop" id="rtlImportBackdrop" hidden>
   <section class="rtl-import-dialog" id="rtlImportDialog" role="dialog" aria-modal="true" aria-labelledby="rtlImportTitle">
     <header class="rtl-import-head">
@@ -194,7 +210,13 @@
 <script data-wiu-source="issue-review-r131.js" src="./src/issue-review-r131.js"></script>
 <script data-wiu-source="net-review-r132.js" src="./src/net-review-r132.js"></script>
 <script data-wiu-source="group-compact.js" src="./src/group-compact.js"></script>
+<script data-wiu-source="diagram-bindings.js" src="./src/diagram-bindings.js"></script>
 <script data-wiu-source="group-diagram.js" src="./src/group-diagram.js"></script>
+<script data-wiu-source="architecture-flow.js" src="./src/architecture-flow.js"></script>
+<script data-wiu-source="architecture-actions.js" src="./src/architecture-actions.js"></script>
+<script data-wiu-source="usage-notice170.js" src="./src/usage-notice170.js"></script>
+<script data-wiu-source="architecture-editor.js" src="./src/architecture-editor.js"></script>
+<script data-wiu-source="frame-drag172.js" src="./src/frame-drag172.js"></script>
 <script data-wiu-source="group-diagram-ui.js" src="./src/group-diagram-ui.js"></script>
 <script data-wiu-source="workbook-view.js" src="./src/workbook-view.js"></script>
 <script data-wiu-source="port-widths.js" src="./src/port-widths.js"></script>
@@ -233,6 +255,17 @@
 <script data-wiu-source="page-atlas.js" src="./src/page-atlas.js"></script>
 <script src="./src/agent-tools.js"></script>
 <script src="./src/agent-panel.js"></script>
+<script src="./src/drawing-visio.js"></script>
+<script data-wiu-source="drawing-pages170.js" src="./src/drawing-pages170.js"></script>
+<script data-wiu-source="visio-scene170.js" src="./src/visio-scene170.js"></script>
+<script data-wiu-source="visio-vsdx170.js" src="./src/visio-vsdx170.js"></script>
+<script src="./src/rtl-inference.js"></script>
+<script src="./src/rtl-top-import.js"></script>
+<script src="./src/partial-drawing.js"></script>
+<script data-wiu-source="inspector169.js" src="./src/inspector169.js"></script>
+<script data-wiu-source="learn169.js" src="./src/learn169.js"></script>
+<script data-wiu-source="sketch-table170.js" src="./src/sketch-table170.js"></script>
+<script data-wiu-source="draft-shelf.js" src="./src/draft-shelf.js"></script>
 <script data-wiu-source="assembly-ui.js" src="./src/assembly-ui.js"></script>
 <script data-wiu-source="workspace-layout.js" src="./src/workspace-layout.js"></script>
 
@@ -364,5 +397,7 @@
 
 <script data-wiu-source="workspace-r116.js" src="./src/workspace-r116.js"></script>
 <script data-wiu-source="startup.js" src="./src/startup.js"></script>
+<script src="./src/presentation.js"></script>
+<script src="./src/studio.js"></script>
 </body>
 </html>

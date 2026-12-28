@@ -1,0 +1,10 @@
+WrapItfUp  |  使用聲明  /  Terms of use
+Copyright © 2026 XINYU0416
+作者 / Author  XINYU0416
+
+WrapItfUp 可供使用者建立並匯出自己的架構圖與 RTL。未經書面同意，不得複製、重新包裝、重新命名、散布，或將本專案或高度相似版本部署成公司內部／商業工具。使用者畫的圖與匯出的檔案屬於使用者。
+
+You may use WrapItfUp to create and export your own architecture diagrams and RTL. Without written permission, you may not copy, repackage, rename or distribute this project, or deploy this project or a substantially similar version as an internal corporate or commercial tool. You own the diagrams you create and the files you export.
+
+WIU-XINYU0416-ARCHITECTURE-EDITOR-2026
+

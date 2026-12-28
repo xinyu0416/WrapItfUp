@@ -1,6 +1,10 @@
 # WrapItfUp documentation
 
-- [r160 · 工作區操作 / Workspace guide](WORKSPACE.md)
+- [r173 · 圖表工作區 / Workspace](WORKSPACE.md)
+- [r173 · 測試與已知限制 / Verification](VERIFICATION-r173.md)
+- [r173 · 設計規範 / Design](../DESIGN.md)
+- [r173 · MCP](../mcp/README.md)
+- [r160 · 歷史操作說明 / Archived workspace guide](https://github.com/xinyu0416/WrapItfUp/blob/2211c33f55044820e23166af5df8d5d5adb409a9/docs/WORKSPACE.md)
 - [r160 · Linux tests, browser checks and build checksum](VERIFICATION-r160.md)
 - [r159 · Signal alignment](VERIFICATION-r159.md)
 - [r158 · Architecture, routing and verification](VERIFICATION-r158.md)
