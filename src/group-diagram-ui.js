@@ -221,6 +221,34 @@
       return fields+(options.inspector(n,e,p)||'');
     }
 
+    // Browsing existing contents must never offer to create a child definition.
+    function childTarget(){
+      const node=selection?.kind==='node'&&selectedNode();
+      if(!node?.instanceId||node.group||project().readOnlyDiagram)return null;
+      return options.canEnter?.(node.instanceId)?node:null;
+    }
+    function hierarchyTools(){
+      const item=(action,label,path)=>'<span>'+btn(action,
+        '<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+
+        '<rect x="1.5" y="1.5" width="10" height="6" rx="1"/><rect x="8.5" y="12.5" width="10" height="6" rx="1"/>'+
+        '<path d="'+path+'"/></svg><span>'+label+'</span>',
+        'disabled aria-label="'+label+'"')+'</span>';
+      return '<div role="group" class="hierarchy-nav" aria-label="'+tr('階層導覽','Hierarchy navigation')+'">'+
+        item('ascend',tr('上一層','Parent level'),'M6 16H3V10m-2 2 2-2 2 2')+
+        item('descend',tr('進入方塊','Open block'),'M14 4h3v6m-2-2 2 2 2-2')+'</div>';
+    }
+    function refreshHierarchy(){
+      const nav=q('.hierarchy-nav');if(!nav)return;
+      const parent=nav.querySelector('[data-arch-action=ascend]'),child=nav.querySelector('[data-arch-action=descend]');
+      const target=childTarget(),node=selection?.kind==='node'&&selectedNode();
+      parent.disabled=!options.scope?.();
+      child.disabled=!target;
+      parent.parentElement.title=parent.disabled?tr('上一層 · 已在最外層','Parent level · Already at the top'):tr('回到上一層','Return to parent level');
+      child.parentElement.title=target?tr('進入方塊 · ','Open block · ')+(target.title||target.name):
+        node?.instanceId&&!node.group?tr('進入方塊 · 已在最內層','Open block · No deeper level'):
+        tr('進入方塊 · 請先選取一個有內部結構的方塊','Open block · Select one block with internal structure');
+      for(const button of [parent,child])button.setAttribute('aria-description',button.parentElement.title);
+    }
     function canOpen(n){return n?.instanceId&&!n.group&&!project().readOnlyDiagram&&(options.openInside||options.canEnter?.(n.instanceId));}
     function enterInside(id){
       if(!id||project().readOnlyDiagram)return;
@@ -256,7 +284,7 @@
       const group=end?.group==='—'||end?.group===pin?'':end?.group;
       return [end?.instanceName,group,pin+(end?.range||'')].filter(Boolean).map(esc).join(' / ');
     }
-    const memberRow=(m,i)=>'<li data-arch-row><button type="button" data-arch-action="member" data-arch-member="'+i+'" aria-pressed="'+(memberKey(m)===chosenKey)+'"><strong>'+esc(m.net)+'</strong>'+(m.logic?'<span class="logic-formula"><b>'+tr('邏輯','Logic')+'</b> <code>'+esc(m.expression)+'</code></span>':'')+'<span><b>'+(m.from.direction==='inout'&&m.to.direction==='inout'?'I/O':tr('來源','Source'))+'</b> '+endpoint(m.from)+'</span><span><b>'+(m.from.direction==='inout'&&m.to.direction==='inout'?'I/O':tr('目的','Destination'))+'</b> '+endpoint(m.to)+'</span></button></li>';
+    const memberRow=(m,i)=>'<li data-arch-row><button type="button" data-arch-action="member" data-arch-member="'+i+'" aria-pressed="'+(memberKey(m)===chosenKey)+'"><strong>'+esc(m.net)+(m.rtlBits!==undefined?' · '+(m.rtlBits?m.rtlBits+'b':tr('位寬未知','Width unknown')):'')+'</strong>'+(m.logic?'<span class="logic-formula"><b>'+tr('邏輯','Logic')+'</b> <code>'+esc(m.expression)+'</code></span>':'')+'<span><b>'+(m.from.direction==='inout'&&m.to.direction==='inout'?'I/O':tr('來源','Source'))+'</b> '+endpoint(m.from)+'</span><span><b>'+(m.from.direction==='inout'&&m.to.direction==='inout'?'I/O':tr('目的','Destination'))+'</b> '+endpoint(m.to)+'</span></button></li>';
     function detailMarkup(){
       members=[];
       if(selection?.quiet||selection?.kind==='many'||(selectModifier&&!system))return '';
@@ -300,7 +328,7 @@
       if(!members.length)return '';
       if(!members.some(m=>memberKey(m)===chosenKey))chosenKey=memberKey(members[0]);
       const wireCount=new Set(members.map(m=>m.net)).size;
-      return '<aside class="r141-details" aria-label="'+tr('介面詳情','Interface details')+'"><header><strong>'+title+'</strong>'+close+'</header>'+detailExtra(null,selectedEdge(),selectedPort())+'<p>'+caption+' · '+wireCount+tr(' 條線',wireCount===1?' wire':' wires')+' · '+members.length+tr(' 組端點',members.length===1?' pin pair':' pin pairs')+'</p>'+choices+'<div class="r149-arch-jump">'+(members.length>2?'<input data-arch-query type="search" aria-label="'+tr('搜尋介面訊號或接腳','Find a wire or pin')+'" placeholder="'+tr('搜尋線或接腳','Find a wire or pin')+'" value="'+esc(memberQuery)+'">':'')+btn('pair',tr('兩端接線圖','Wiring view'))+btn('table',tr('兩端接線表','Wiring table'))+'</div><ul>'+members.map(memberRow).join('')+'</ul></aside>';
+      return '<aside class="r141-details" aria-label="'+tr('介面詳情','Interface details')+'"><header><strong>'+title+'</strong>'+close+'</header>'+detailExtra(null,selectedEdge(),selectedPort())+'<p>'+caption+' · '+wireCount+tr(' 條線',wireCount===1?' wire':' wires')+' · '+members.length+tr(' 組端點',members.length===1?' pin pair':' pin pairs')+'</p>'+choices+'<div class="r149-arch-jump">'+(members.length>2?'<input data-arch-query type="search" aria-label="'+tr('搜尋介面訊號或接腳','Find a wire or pin')+'" placeholder="'+tr('搜尋線或接腳','Find a wire or pin')+'" value="'+esc(memberQuery)+'">':'')+btn('pair',tr('兩端接線圖','Wiring view'))+btn('table',selectedEdge()?.widthInfo?tr('前往接腳','Go to pins'):tr('兩端接線表','Wiring table'))+'</div><ul>'+members.map(memberRow).join('')+'</ul></aside>';
     }
     function searchMembers(reset=false){
       const field=q('[data-arch-query]'),iface=q('[data-arch-interface]');if(!field&&!iface)return;
@@ -362,7 +390,7 @@
           '<div class="r141-selection" data-arch-selection>'+(hasRows?selectionMarkup():'')+'</div>'+
           (hasRows&&!model.partial&&!focus&&!scoped?choose:'')+search+filter+alt+
           (hasRows?'<div class="files168">'+btn('actual',tr('原始大小 1:1','Actual size 1:1'))+'</div>':'')+'</div></details>';
-        return '<section class="r141-architecture work168'+(!hasRows?' blank168':'')+'" aria-label="'+tr('架構圖','Architecture')+'"><div class="r141-toolbar">'+(can?editor.controls(hasRows):'')+(focus||scoped?choose:'')+(hasRows?layout:'')+
+        return '<section class="r141-architecture work168'+(!hasRows?' blank168':'')+'" aria-label="'+tr('架構圖','Architecture')+'"><div class="r141-toolbar">'+hierarchyTools()+(can?editor.controls(hasRows):'')+(focus||scoped?choose:'')+(hasRows?layout:'')+
           '<div class="tools168">'+actions+'</div>'+(hasRows?'<div class="slides-dock">'+zoomTools+'</div>'+files:'')+
           more+'</div><div class="r141-workspace" data-arch-workspace><div class="r141-picture" data-group-picture tabindex="0" aria-label="'+tr('架構畫布, 滾輪縮放, 拖曳空白框選，按住空白鍵拖曳平移','Drawing. Scroll to zoom. Drag to select. Hold Space and drag to pan.')+'">'+pictureMarkup()+'</div>'+detailMarkup()+'</div>'+editor.footer(can)+'</section>';
       }
@@ -517,13 +545,21 @@
       const paper=q('[data-group-picture]');if(paper)observeSize?.observe(paper);
       if(selection&&!filterOpen&&host.ownerDocument?.activeElement===host.ownerDocument?.body)focusCanvas();
       applyCamera();revealBehindDrawer(paper);filterChoices();searchMembers();q('.ref-list')?.remove();q('.r141-warning')?.remove();const warn=warningMarkup(),refs=references(),pop=q('.popup168');
-      editor.refresh();annotateMany();
+      editor.refresh();refreshHierarchy();annotateMany();
+      options.session?.mountInspector(q('.r141-details'),host);
       (pop||q('.r141-toolbar'))?.insertAdjacentHTML(pop?'afterbegin':'beforeend',warn+refs);
       if(pop){
         const head=q('.more168>summary');head.classList.toggle('problem168',!!warn);head.textContent=warn?tr('圖面待查','Review drawing'):refs?tr('更多 · ','More · ')+picture.scene.references.length+tr(' 對標記',' pairs'):tr('更多','More');
       }}
     function paint(){
-      if(!q('[data-group-picture]'))return;
+      // Keep the pressed SVG alive until the native click has been dispatched.
+      if(root.WIUInteractionR128)return root.WIUInteractionR128.paint('architecture',paintNow);
+      paintNow();
+    }
+    function paintNow(){
+      // A commit can invalidate the model before the queued selection paint.
+      // Only the pending full render can rebuild this view and its inspector.
+      if(!model||!q('[data-group-picture]'))return;
       picture=preview(true);const canvas=q('[data-group-picture]');canvas.innerHTML=pictureMarkup();
       q('[data-arch-selection]').innerHTML=selectionMarkup();
       q('.r141-details')?.remove();q('[data-arch-workspace]').insertAdjacentHTML('beforeend',detailMarkup());
@@ -627,15 +663,18 @@
       applyCamera();options.stash?.();
     }
     async function exportPicture(format){
-      const out=preview();if(!ready(out))return;if(format==='vbs')return options.drawingVBS(out.svg);if(format==='visio'||format==='visioAll')return options.drawingVSDX(out.svg,format==='visioAll');if(format==='copy')return root.WIUSlides.copyDrawing(out.svg,options.filename(),options.toast);const name=options.filename()+(mapMode()?'-architecture.':'-groups.')+format;
+      const out=preview();if(!ready(out))return;if(format==='vbs')return options.drawingVBS(out.svg);if(format.startsWith('visio'))return options.drawingVSDX(out.svg,format);if(format==='copy')return root.WIUSlides.copyDrawing(out.svg,options.filename(),options.toast);const name=options.filename()+(mapMode()?'-architecture.':'-groups.')+format;
       if(format==='svg')return options.download(name,out.svg,'image/svg+xml;charset=utf-8');
       const url=URL.createObjectURL(new Blob([out.svg],{type:'image/svg+xml;charset=utf-8'}));
       try{const img=new Image();img.src=url;await img.decode();const scale=Math.min(2,8192/out.width,8192/out.height,Math.sqrt(16000000/(out.width*out.height))),canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.ceil(out.width*scale));canvas.height=Math.max(1,Math.ceil(out.height*scale));canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));if(!blob)throw Error('PNG 編碼失敗');options.download(name,new Uint8Array(await blob.arrayBuffer()),'image/png');}catch(error){options.toast?.('無法產生 PNG, 可改下載 SVG. '+error.message);}finally{URL.revokeObjectURL(url);}
     }
     function action(name,button){
+      if(!model)sync();
       if(name==='layer'){button.closest?.('details')?.removeAttribute('open');if(layer===button.dataset.layer)return;layer=button.dataset.layer;return changeMap('flow',focus);}
       if(name==='expand-flow'){expand=!expand;if(expand&&model.nodes.length>32){expand=false;return changeMap('map');}return changeMap('flow');}
       if(model.partial&&['settings','table','pair','enter','bundle'].includes(name))return;
+      if(name==='ascend')return options.parent?.();
+      if(name==='descend'){const n=childTarget();if(n)options.enter(n.instanceId);return;}
       if(name==='enter')return enterInside(selectedNode()?.instanceId);
       if(name==='bundle'){
         const e=selectedEdge();if(!e?.groups)return;
@@ -750,6 +789,7 @@
     });
     host.ownerDocument?.addEventListener?.('pointerdown',e=>{if(!e.target.closest?.('.inside169'))closeInside();},true);
     host.addEventListener('click',e=>{
+      if(editor.click?.(e))return;
       const b=e.target.closest?.('[data-arch-action]');if(b){e.preventDefault();action(b.dataset.archAction,b);return;}
       if(suppressClick){suppressClick=false;return;}
       if(e.target.closest?.('[data-group-picture]')&&mapMode()&&!system&&!project().readOnlyDiagram){
@@ -796,6 +836,7 @@
       return Math.min(e.clientX-r.left,r.right-e.clientX,e.clientY-r.top,r.bottom-e.clientY)<8;
     }
     host.addEventListener('pointerdown',e=>{
+      if(e.defaultPrevented||e.target.closest?.('.inline168'))return;
       if(e.pointerType==='touch'&&e.target.closest?.('[data-group-picture]')){
         touches.set(e.pointerId,e);
         if(touches.size>1){
@@ -886,7 +927,7 @@
         }else paint();
         return;
       }
-      editor.stopClicks?.();
+      editor.cancelGesture?.();
       suppressClick=true;setTimeout(()=>suppressClick=false,0);
       if(cancel||owner!==d.owner||d.conflict){camera=d.view;paint();if(!cancel&&d.conflict)options.toast?.(tr('與 ','Position restored. Would overlap ')+d.conflict+tr(' 重疊, 已退回原位','.'));return;}
       if(d.kind==='pan'){options.stash?.();return;}
@@ -944,12 +985,34 @@
       }
     });
     let pendingLocation=null;
-    function locateInstance(id){pendingLocation={id,owner:project().workbook.projectId};}
+    function locateInstance(id){
+      if(options.session&&!options.session.canContinue(options.session.finish()))return;
+      if(!project().instances.some(i=>i.id===id))return;
+      const book=project().workbook.projectId;
+      // Reuse the current view for a visible instance. A collapsed group may
+      // share its first child's instanceId and is not a valid substitute.
+      const paper=options.activeEditor?.()&&model&&owner===book&&q('[data-group-picture]');
+      const node=paper&&picture?.scene.nodes.find(n=>n.instanceId===id&&!n.group);
+      if(!node){
+        pendingLocation={id,owner:book};
+        return options.showArchitecture();
+      }
+      pendingLocation=null;editor.reset();
+      // A zoomed or panned drawing can contain the node outside the viewport.
+      // Recenter only then, retaining the user's zoom and layer.
+      if(camera){
+        const {x,y,width,height}=node;
+        if(x<camera.x||y<camera.y||x+width>camera.x+camera.width||y+height>camera.y+camera.height){
+          camera={...camera,x:x+(width-camera.width)/2,y:y+(height-camera.height)/2};
+        }
+      }
+      select({kind:'node',key:node.key});
+    }
     return {
       placementAnchor:()=>selection?.kind==='node'&&!selection.quiet?selectedNode()?.instanceId:null,
       currentLayer:()=>flow()?layer:'',
       showAll:()=>{if(!system){layer='all';focus='';}},
-      finishLabel:()=>editor.finishLabel?.(),addTop:()=>editor.addTop(),inspectTop,render,afterRender,exportPicture,getLayer:()=>flow()?layer:'',reveal(id,sketch,kind){
+      editKey:e=>editor.editKey?.(e),addTop:()=>editor.addTop(),inspectTop,render,afterRender,exportPicture,getLayer:()=>flow()?layer:'',reveal(id,sketch,kind){
         editView=captureEditView(kind,sketch);
         editor.reset();model=null;focus='';mode='flow';filterOpen=false;viewport=scoped=returnScene=null;
         if(!editView)camera=null;

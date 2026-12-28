@@ -47,3 +47,7 @@
  .pt-bar .pt-total{display:none}
  .pt-grid table{font-size:12px}
 }
+
+.pt-line:has(.pt-status[data-error]){flex-shrink:0}
+.pt-status[data-error]{white-space:normal;overflow-wrap:anywhere;color:#a1241a}
+.r119-binding input[aria-invalid="true"] + [data-r118-edit-status]{color:#a1241a;white-space:normal;overflow-wrap:anywhere}

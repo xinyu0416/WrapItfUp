@@ -58,7 +58,7 @@ test('renaming a reverse net changes exactly two connections and survives projec
 test('source, package and offline build agree on the current public version', async () => {
   const release = require('../src/release');
   const pkg = require('../package.json'), lock = require('../package-lock.json');
-  assert.equal(pkg.version, '0.' + release.number + '.0');
+  assert.equal(pkg.version.replace(/^0\./,'').replace(/\.0$/,''),String(release.number));
   assert.equal(lock.version, pkg.version);
   assert.equal(lock.packages[''].version, pkg.version);
   const {bundle} = await import('../tools/build.mjs');

@@ -82,10 +82,10 @@ function exactMatches(project,plan){
  });
 }
 function apply(project,optionIds){
- const p=A().clone(project),plan=suggestions(project),choices=new Map(plan.options.map(o=>[o.id,o])),options=optionIds.map(id=>choices.get(id)),sharedInputs=new Map();
+ const p=project,plan=suggestions(project),choices=new Map(plan.options.map(o=>[o.id,o])),options=optionIds.map(id=>choices.get(id)),sharedInputs=new Map();
  if(options.some(o=>!o))throw Error('接線候選已變更，請重新預覽。');
  const targets=new Set(),sourceNets=new Map(),changes=[],nets=[],reserved=new Set([...p.nets.map(n=>n.name),...p.instances.map(i=>i.name),...Array.isArray(p.parameters)?p.parameters.map(x=>x.name):Object.keys(p.parameters||{})]),usedIds=new Set(p.nets.map(n=>n.id));
- const create=(name,width,direction,signed)=>{let n=name,i=2;while(reserved.has(n))n=name+'_'+i++;reserved.add(n);let id='review_net_'+n;while(usedIds.has(id))id+='_' ;usedIds.add(id);const row={id,name:n,range:width===1?'':'['+(width-1)+':0]',direction,signed:!!signed,group:'',comment:''};p.nets.push(row);nets.push(row);return n;};
+ const create=(name,width,direction,signed)=>{let n=name,i=2;while(reserved.has(n))n=name+'_'+i++;reserved.add(n);let id='review_net_'+n;while(usedIds.has(id))id+='_' ;usedIds.add(id);const row={id,name:n,range:width===1?'':'['+(width-1)+':0]',direction,signed:!!signed,group:'',comment:''};nets.push(row);return n;};
  for(const o of options){const target=o.target,key=target.instance+'::'+target.port;if(targets.has(key))throw Error('同一接腳不能選擇多個候選。');targets.add(key);
   let net=o.net;
   if(o.kind==='internal'){
@@ -96,11 +96,12 @@ function apply(project,optionIds){
   o.net=net;changes.push({instance:target.instance,port:target.port,expr:net});
  }
  const assigned=new Map();for(const c of changes){const key=c.instance+'::'+c.port;if(assigned.has(key)&&assigned.get(key)!==c.expr)throw Error('同一來源被指定到不同 net，請擇一接線或先建立共用 net。');assigned.set(key,c.expr);}
- const dedup=[...new Map(changes.map(c=>[c.instance+'::'+c.port,c])).values()];A().applyConnections(p,dedup);p.orgEdited=true;
+ const dedup=[...new Map(changes.map(c=>[c.instance+'::'+c.port,c])).values()];
+ const next=dep('WIUCommands','commands/connection').connection.apply(project,dedup,{nets}).project;
  const key=i=>i.code+'|'+JSON.stringify(i.ref)+'|'+i.message,before=new Set(C().validate(project).filter(i=>i.severity==='error').map(key));
- const errors=C().validate(p).filter(i=>i.severity==='error'&&!before.has(key(i))&&i.code!=='UNCONFIGURED_PIN');
+ const errors=C().validate(next).filter(i=>i.severity==='error'&&!before.has(key(i))&&i.code!=='UNCONFIGURED_PIN');
  if(errors.length)throw Error(errors.map(i=>i.message).join('\n'));
- return {project:p,changes:dedup,nets,options};
+ return {project:next,changes:dedup,nets,options};
 }
 return {identity,suggestions,exactMatches,apply};
 });

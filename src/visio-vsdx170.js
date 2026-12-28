@@ -1,6 +1,6 @@
 /* Native, macro-free Visio drawing. The SVG scene is shared with the
    browser/MCP exporters. ShapeSheet lengths are stored in inches, not px.
-   Part names/relations: [MS-VSDX] 2.3.3.3, .8, .9. No masters or assets. */
+   Part names/relations: [MS-VSDX] 2.3.3.3, .8, .9. Image parts are exclusive to picture mode. */
 (function(root){
   'use strict';
   const D='http://schemas.microsoft.com/office/visio/2012/main';
@@ -25,12 +25,12 @@
   const rootPart=(tag,inside)=>XML+'<'+tag+' xmlns="'+D+'" xmlns:r="'+R+'" xml:space="preserve">'+inside+'</'+tag+'>';
   const color=(v,fallback='#000000')=>/^#[\da-f]{6}$/i.test(v)?v.toUpperCase():fallback;
   const painted=value=>!!value&&!['none','transparent'].includes(value);
-  const offset=(term,d)=>term+(Math.abs(d)<1e-7?'':(d<0?'-':'+')+num(Math.abs(d)/px)+' IN');
+  const offset=(term,d)=>term+(Math.abs(d)<1e-7?'':(d<0?'-':'+')+num(Math.abs(d)/px)+'IN');
   function relative(name,d,span){
     if(Math.abs(span)<1e-7)return;
     if(Math.abs(d)<1e-7)return '0';
     if(Math.abs(d-span)<1e-7)return name;
-    return name+'*'+num(d/span);
+    return (d/span<0?'-':'')+name+'*'+num(Math.abs(d/span));
   }
   function pattern(s){
     if(!painted(s.stroke)||s.strokeWidth===0)return 0;
@@ -43,7 +43,7 @@
   }
   function style(s){
     const line=pattern(s);
-    return length('LineWeight',s.strokeWidth??1,null,'PT')+cell('LineColor',color(s.stroke))+
+    return length('LineWeight',s.strokeWidth??1)+cell('LineColor',color(s.stroke))+
       cell('LinePattern',line)+cell('LineCap',0)+cell('LineColorTrans',0)+
       cell('FillForegnd',color(s.fill,'#FFFFFF'))+cell('FillPattern',painted(s.fill)?1:0)+
       cell('FillForegndTrans',0)+cell('ShdwPattern',0)+
@@ -59,13 +59,14 @@
       length('PinY',parent.bottom-y+h/2,one?'(BeginY+EndY)*0.5':null)+
       length('Width',w,one?'GUARD(EndX-BeginX)':null)+length('Height',h,one?'GUARD(EndY-BeginY)':null)+
       length('LocPinX',w/2,'Width*0.5')+length('LocPinY',h/2,'Height*0.5')+
-      cell('Angle',0,one?'GUARD(0 deg)':null)+cell('FlipX',0)+cell('FlipY',0);
+      cell('Angle',0,one?'GUARD(0)':null)+cell('FlipX',0)+cell('FlipY',0)+cell('ResizeMode',0);
     if(one)return base+cell('ObjType',2)+cell('GlueType',4)+cell('ShapeRouteStyle',1)+cell('ConFixedCode',1);
     return base+cell('ObjType',s.type==='block'||s.role==='pin'?1:4);
   }
   function outline(s,box){
     const {x,y,w,h}=box;
-    const header=cell('NoFill',painted(s.fill)?0:1)+cell('NoLine',pattern(s)?0:1)+cell('NoShow',0);
+    const header=cell('NoFill',painted(s.fill)?0:1)+cell('NoLine',pattern(s)?0:1)+cell('NoShow',0)+
+      cell('NoSnap',0,'No Formula')+cell('NoQuickDrag',0,'No Formula');
     let body='';
     if(s.type==='ellipse'){
       body=row(1,length('X',w/2,'Width*0.5')+length('Y',h/2,'Height*0.5')+
@@ -107,7 +108,8 @@
         const dx=pt.x-target.x,dy=target.y+target.height-pt.y;
         rows.push(row(i,length('X',dx,relative('Width',dx,target.width))+
           length('Y',dy,relative('Height',dy,target.height))+
-          cell('DirX',0)+cell('DirY',0)+cell('Type',0),'Connection'));
+          cell('DirX',0)+cell('DirY',0)+cell('Type',0)+
+          cell('AutoGen',0,'No Formula')+cell('Prompt','','No Formula'),'Connection'));
         const to='Sheet.'+target.id+'!Connections.';
         const formula='PAR(PNT('+to+'X'+(i+1)+','+to+'Y'+(i+1)+'))';
         cells+=length(kind+'X',pt.x,formula)+length(kind+'Y',scene.height-pt.y,formula);
@@ -136,7 +138,11 @@
     });
     const height=lineHeight.reduce((a,b)=>a+b,0)+(edge?2:0);
     const {x,y,w,h}=box;
-    const centerX=(s.textX??x+w/2)-x,centerY=y-(s.textY??(y-h/2));
+    // Visio Viewer paints all fills before the connector stroke. A second
+    // rectangle within the connector cannot mask that stroke. Keep the path
+    // continuous (one pair of arrowheads) and lift only inline wire captions.
+    const lift=edge&&painted(s.textFill)&&lines.length===1?size(lines[0])*.69:0;
+    const centerX=(s.textX??x+w/2)-x,centerY=y-(s.textY??(y-h/2))+lift;
     const align=({left:0,center:1,right:2})[s.align]??1;
     const dx=align===0&&Number.isFinite(s.textLeft)?s.textLeft-x+width/2:
       align===2&&Number.isFinite(s.textRight)?s.textRight-x-width/2:
@@ -148,27 +154,17 @@
       cell('LeftMargin',0)+cell('RightMargin',0)+cell('TopMargin',0)+cell('BottomMargin',0);
     const chars=lines.map((l,i)=>row(i,cell('Font','Calibri')+cell('AsianFont','Microsoft JhengHei')+
       cell('ComplexScriptFont','Calibri')+cell('Color',color(l.color||s.color))+
-      cell('Style',(l.bold??s.bold)?1:0)+length('Size',size(l),null,'PT'))).join('');
+      cell('Style',(l.bold??s.bold)?1:0)+length('Size',size(l))+cell('FontScale',1)+cell('ColorTrans',0))).join('');
     const paras=lines.map((l,i)=>row(i,cell('HorzAlign',align)+cell('IndFirst',0)+cell('IndLeft',0)+
-      cell('IndRight',0)+cell('SpBefore',0)+cell('SpAfter',0)+length('SpLine',lineHeight[i],null,'PT'))).join('');
+      cell('IndRight',0)+cell('SpBefore',0)+cell('SpAfter',0)+(lines.length===1?cell('SpLine',-1):length('SpLine',lineHeight[i])))).join('');
     const text='<Text>'+lines.map((l,i)=>'<cp IX="'+i+'"/><pp IX="'+i+'"/>'+xml(l.text)).join('\n')+'</Text>';
-    // Only a label sitting *on* its wire needs a knockout. A second
-    // geometry follows the native text box as the endpoints move.
-    let mask='';
-    if(edge&&painted(s.textFill)){
-      const rect=[[0,0],[1,0],[1,1],[0,1],[0,0]].map(([u,v],i)=>row(i+1,
-        length('X',dx+(u-.5)*width,'TxtPinX-TxtLocPinX'+(u?'+TxtWidth':''))+
-        length('Y',centerY+(v-.5)*height,'TxtPinY-TxtLocPinY'+(v?'+TxtHeight':'')),
-        i?'LineTo':'MoveTo')).join('');
-      mask='<Section N="Geometry" IX="1">'+cell('NoFill',0)+cell('NoLine',1)+cell('NoShow',0)+rect+'</Section>';
-    }
-    return {cells,sections:section('Character',chars)+section('Paragraph',paras),text,mask};
+    return {cells,sections:section('Character',chars)+section('Paragraph',paras),text};
   }
   function pageContents(scene){
     const all=[...scene.shapes,...scene.connectors].sort((a,b)=>a.id-b.id);
     const valid=new Set(),children=new Map();
     for(const s of all){
-      if(!Number.isSafeInteger(s.id)||s.id<1||valid.has(s.id))throw Error('Invalid or duplicate Visio shape ID');
+      if(!Number.isSafeInteger(s.id)||s.id<5||valid.has(s.id))throw Error('Invalid or duplicate Visio shape ID');
       valid.add(s.id);
       if(s.owner!=null){
         if(!children.has(s.owner))children.set(s.owner,[]);
@@ -204,26 +200,29 @@
       const members=group?'<Shapes>'+group.map(k=>shape(k,{x:box.x,bottom:box.y})).join('')+'</Shapes>':'';
       const connections=ports.has(s.id)?section('Connection',ports.get(s.id).join('')):'';
       const kind=s.type[0].toUpperCase()+s.type.slice(1);
-      return '<Shape ID="'+s.id+'" NameU="'+kind+'.'+s.id+'" Type="'+(group?'Group':'Shape')+'" LineStyle="0" FillStyle="0" TextStyle="0">'+
-        position(s,box,parent)+(ends.get(s.id)||'')+style(text.mask?{...s,fill:s.textFill}:s)+text.cells+
+      return '<Shape ID="'+s.id+'" NameU="'+kind+'.'+s.id+'" Type="'+(group?'Group':'Shape')+'" Name="'+kind+'.'+s.id+'" LineStyle="0" FillStyle="0" TextStyle="0">'+
+        position(s,box,parent)+(ends.get(s.id)||'')+style(s)+text.cells+
         (group?cell('DisplayMode',1)+cell('SelectMode',1)+cell('IsTextEditTarget',titles.has(s.id)?0:1):'')+
-        text.sections+connections+outline(s,box)+(text.mask||'')+members+text.text+'</Shape>';
+        text.sections+connections+outline(s,box)+text.text+members+'</Shape>';
     }
     const shapes=all.filter(s=>s.owner==null).map(s=>shape(s,{x:0,bottom:scene.height})).join('');
     if(count!==all.length)throw Error('Missing Visio group');
     return rootPart('PageContents','<Shapes>'+shapes+'</Shapes>'+(records.length?'<Connects>'+records.join('')+'</Connects>':''));
   }
-  function documentPart(){
+  // Each native shape carries its own text and paragraph settings.
+  function documentPart(picture){
     return rootPart('VisioDocument',
-      '<DocumentSettings TopPage="0" DefaultTextStyle="0" DefaultLineStyle="0" DefaultFillStyle="0" DefaultGuideStyle="0"><GlueSettings>9</GlueSettings></DocumentSettings>'+
-      '<Colors><ColorEntry IX="0" RGB="#000000"/><ColorEntry IX="1" RGB="#FFFFFF"/></Colors>'+
-      '<FaceNames><FaceName NameU="Calibri"/><FaceName NameU="Microsoft JhengHei"/></FaceNames>'+
-      '<StyleSheets><StyleSheet ID="0" NameU="No Style" Name="No Style">'+
-      cell('EnableLineProps',1)+cell('EnableFillProps',1)+cell('EnableTextProps',1)+
-      cell('LinePattern',1)+cell('LineColor','#000000')+cell('FillPattern',1)+cell('FillForegnd','#FFFFFF')+
-      section('Character',row(0,cell('Font','Calibri')+cell('AsianFont','Microsoft JhengHei')+
-        cell('Size',1/6,null,'PT')+cell('Color','#000000')))+
-      section('Paragraph',row(0,cell('HorzAlign',1)))+'</StyleSheet></StyleSheets>');
+      '<DocumentSettings TopPage="0" DefaultTextStyle="0" DefaultLineStyle="0" DefaultFillStyle="0" DefaultGuideStyle="0"/>'+
+      (picture?'':'<FaceNames><FaceName NameU="Calibri"/><FaceName NameU="Microsoft JhengHei"/></FaceNames>')+
+      '<StyleSheets><StyleSheet ID="0" NameU="No Style" Name="No Style"'+
+      (picture?'/></StyleSheets>': '>'+cell('ShdwPattern',0)+cell('LinePattern',1)+cell('FillPattern',0)+
+        '</StyleSheet></StyleSheets><DocumentSheet NameU="TheDoc" IsCustomNameU="1" Name="TheDoc" IsCustomName="1" LineStyle="0" FillStyle="0" TextStyle="0"/>'));
+  }
+  function drawingWindow(scene){
+    const w=scene.width/px,h=scene.height/px;
+    return rootPart('Windows','<Window ID="1" WindowType="Drawing" WindowState="1073741824" Page="0"'+
+      ' ViewCenterX="'+num(w/2)+'" ViewCenterY="'+num(h/2)+'" ViewScale="'+num(Math.min(1,10/w,7/h))+'">'+
+      '<ShowGrid>0</ShowGrid><ShowGuides>0</ShowGuides></Window>');
   }
   function pageName(name,index,seen){
     const base=String(name||'').replace(/[\x00-\x1f\\:?*[\]/]/g,'_').trim().slice(0,100)||'Page-'+(index+1);
@@ -232,46 +231,75 @@
     seen.add(label.toLowerCase());
     return xml(label);
   }
-  function pageRecord(scene,index,name){
+  function pageRecord(scene,index,name,picture){
     if(!(scene.width>0&&scene.height>0))throw Error('Invalid Visio page dimensions');
     return '<Page ID="'+index+'" NameU="Page-'+(index+1)+'" Name="'+name+'" IsCustomName="1">'+
-      '<PageSheet LineStyle="0" FillStyle="0" TextStyle="0">'+
-      length('PageWidth',scene.width,null,'IN')+length('PageHeight',scene.height,null,'IN')+
-      cell('PageScale',1,null,'IN')+cell('DrawingScale',1,null,'IN')+
-      cell('DrawingSizeType',0)+cell('DrawingScaleType',0)+cell('InhibitSnap',0)+
-      cell('PageLockReplace',0)+cell('PageLockDuplicate',0)+cell('PageShapeSplit',1)+
-      cell('LineJumpCode',0)+cell('DrawingResizeType',0)+
+      (picture?'<PageSheet>':'<PageSheet LineStyle="0" FillStyle="0" TextStyle="0">')+
+      length('PageWidth',scene.width)+length('PageHeight',scene.height)+cell('PageScale',1)+cell('DrawingScale',1)+
+      (picture?'':cell('DrawingScaleType',0)+cell('DrawingSizeType',3))+
       '</PageSheet><Rel r:id="rId'+(index+1)+'"/></Page>';
   }
   function rels(items){
     return XML+'<Relationships xmlns="'+OPC+'relationships">'+items.map(([kind,target],i)=>
-      '<Relationship Id="rId'+(i+1)+'" Type="'+VR+kind+'" Target="'+target+'"/>').join('')+'</Relationships>';
+      '<Relationship Id="rId'+(i+1)+'" Type="'+(kind==='image'?R+'/':VR)+kind+'" Target="'+target+'"/>').join('')+'</Relationships>';
   }
-  function exportVSDX(pages){
+  function pictureContents({width:w,height:h}){
+    return rootPart('PageContents','<Shapes><Shape ID="1" Type="Foreign" NameU="Diagram" Name="Diagram" LineStyle="0" FillStyle="0" TextStyle="0">'+
+      length('PinX',w/2)+length('PinY',h/2)+length('Width',w)+length('Height',h)+
+      length('LocPinX',w/2,'Width*0.5')+length('LocPinY',h/2,'Height*0.5')+
+      cell('Angle',0)+cell('FlipX',0)+cell('FlipY',0)+cell('LinePattern',0)+cell('FillPattern',0)+
+      cell('LockAspect',1)+cell('ImgOffsetX',0)+cell('ImgOffsetY',0)+
+      length('ImgWidth',w,'Width')+length('ImgHeight',h,'Height')+
+      '<ForeignData ForeignType="Bitmap" CompressionType="PNG"><Rel r:id="rId1"/></ForeignData></Shape></Shapes>');
+  }
+  function writePackage(pages,images){
     if(!Array.isArray(pages)||!pages.length)throw Error('No Visio pages to export');
     const Scene=root.WIUVisioScene||require('./visio-scene170');
     const Bundle=root.WIUBundle||require('./assembly-bundle');
     const parts=[],overrides=[],pageIndex=[],links=[],seen=new Set();
     function add(path,text,type){
-      parts.push({path,text});
+      const part={path,text};parts.push(part);
       if(type)overrides.push('<Override PartName="/'+path+'" ContentType="application/vnd.ms-visio.'+type+'+xml"/>');
+      return part;
     }
+    // Match WaveASecond's part sequence. Keep the directory before the pages.
+    const types=add('[Content_Types].xml','');
     add('_rels/.rels',rels([['document','visio/document.xml']]));
-    add('visio/document.xml',documentPart(),'drawing.main');
-    add('visio/_rels/document.xml.rels',rels([['pages','pages/pages.xml']]));
+    add('visio/document.xml',documentPart(!!images),'drawing.main');
+    const docLinks=[['pages','pages/pages.xml']];
+    if(!images)docLinks.push(['windows','windows.xml']);
+    add('visio/_rels/document.xml.rels',rels(docLinks));
+    const view=images?null:add('visio/windows.xml','','windows');
+    const index=add('visio/pages/pages.xml','','pages');
+    const relations=add('visio/pages/_rels/pages.xml.rels','');
     pages.forEach(({svg,name},i)=>{
       const scene=Scene.parse(svg),filename='page'+(i+1)+'.xml';
-      pageIndex.push(pageRecord(scene,i,pageName(name,i,seen)));
+      if(view&&i===0)view.text=drawingWindow(scene);
+      pageIndex.push(pageRecord(scene,i,pageName(name,i,seen),!!images));
       links.push(['page',filename]);
-      add('visio/pages/'+filename,pageContents(scene),'page');
+      add('visio/pages/'+filename,images?pictureContents(scene):pageContents(scene),'page');
+      if(images){
+        const media='media/image'+(i+1)+'.png';
+        add('visio/pages/_rels/'+filename+'.rels',rels([['image','../'+media]]));
+        parts.push({path:'visio/'+media,data:images[i]});
+      }
     });
-    add('visio/pages/pages.xml',rootPart('Pages',pageIndex.join('')),'pages');
-    add('visio/pages/_rels/pages.xml.rels',rels(links));
-    add('[Content_Types].xml',XML+'<Types xmlns="'+OPC+'content-types">'+
+    index.text=rootPart('Pages',pageIndex.join(''));
+    relations.text=rels(links);
+    types.text=XML+'<Types xmlns="'+OPC+'content-types">'+
       '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'+
-      '<Default Extension="xml" ContentType="application/xml"/>'+overrides.join('')+'</Types>');
-    return Bundle.zip(parts);
+      '<Default Extension="xml" ContentType="application/xml"/>'+
+      (images?'<Default Extension="png" ContentType="image/png"/>':'')+overrides.join('')+'</Types>';
+    return Bundle.zip(parts,{asciiPaths:true});
   }
-  root.WIUVisioVSDX={export:exportVSDX};
+  async function picture(pages,raster=root.WIUSlides.raster){
+    const images=[];
+    for(const page of pages){
+      const blob=await raster(page.svg,false);
+      images.push(new Uint8Array(await blob.arrayBuffer()));
+    }
+    return writePackage(pages,images);
+  }
+  root.WIUVisioVSDX={export:pages=>writePackage(pages),picture};
   if(typeof module==='object'&&module.exports)module.exports=root.WIUVisioVSDX;
 })(globalThis);

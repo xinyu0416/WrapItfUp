@@ -15,7 +15,7 @@
       label:s.label??s.name,width:s.width,rtl:s.name
     }));
   }
-  function create({shell,project,commit,render,nav,undo,redo}){
+  function create({shell,session,project,commit,render,nav,undo,redo}){
     const links=()=>project().workbook?.sketchLinks||[];
     const q=s=>shell.querySelector(s);
     let mode='auto',hasPins=false,lastProject,excluded=new Set();
@@ -87,35 +87,38 @@
       if(!next)return;
       next.focus({preventScroll:true});next.select();next.scrollIntoView({block:'nearest',inline:'nearest'});
     }
-    function save(el,next){
-      if(!el.isConnected)return true;
-      if(el.value===el.defaultValue){
-        if(next)focus(next.id,next.kind);
-        return true;
-      }
-      const key=el.dataset.cell170,id=rowId(el),scroll=q('.sketch-scroll170');
-      const top=scroll.scrollTop,left=scroll.scrollLeft;
-      try{
-        const result=X.updateSketch(project(),id,{[key]:el.value});
-        el.defaultValue=el.value;
-        commit(result.project,key==='width'?t('修改草圖位寬','Edit sketch width'):t('修改草圖線名','Edit sketch label'));
-        root.requestAnimationFrame(()=>{
-          const box=q('.sketch-scroll170');
-          if(box){box.scrollTop=top;box.scrollLeft=left;status();}
-          if(next)focus(next.id,next.kind);
-        });
-        return true;
-      }catch(error){
-        notice(describe(error),true);
-        el.setAttribute('aria-invalid','true');el.focus({preventScroll:true});el.select();
-        return false;
-      }
+    const locate=target=>fields().find(el=>rowId(el)===target.id&&el.dataset.cell170===target.field);
+    function beginCell(event){
+      const el=event.target;
+      if(!el.hasAttribute('data-cell170')||el===session.field)return;
+      if(!session.canContinue(session.finish()))return;
+      const target=session.target('sketch',rowId(el),el.dataset.cell170);
+      session.begin({el,target,original:el.defaultValue,locate,
+        format:message=>describe({message}),
+        errorView:message=>message?notice(message,true):status(),
+        submit(value,cell){
+          const result=X.updateSketch(project(),cell.id,{[cell.field]:value});
+          const line=result.project.workbook.sketchLinks.find(s=>s.id===cell.id);
+          commit(result.project,cell.field==='width'?t('修改草圖位寬','Edit sketch width'):t('修改草圖線名','Edit sketch label'),result.command);
+          const field=locate(cell);
+          if(field){
+            field.value=field.defaultValue=cell.field==='width'?String(line.width??''):line.label??line.name;
+            field.classList.toggle('missing170',cell.field==='width'&&line.width==null);
+          }
+          status();
+        },
+        close(reason){if(reason==='cancel')locate(target)?.blur();},
+        move(key,shift){
+          const current=locate(target),all=fields();
+          if(!current)return;
+          const adjacent=all[all.indexOf(current)+(shift?-1:1)*(key==='Enter'?1:2)];
+          if(adjacent)focus(rowId(adjacent),adjacent.dataset.cell170);
+          else current.blur();
+        }
+      });
     }
     function complete(){
-      // A click can follow an unsuccessful focusout. Do not silently use the
-      // previous width when the visible cell is invalid.
-      const dirty=fields().find(el=>el.value!==el.defaultValue);
-      if(dirty&&!save(dirty))return;
+      if(!session.canContinue(session.finish()))return;
       const chosen=links().filter(s=>!excluded.has(s.id));
       const empty=chosen.find(s=>s.width==null);
       if(empty){status();focus(empty.id,'width');return;}
@@ -146,39 +149,25 @@
         status();
       }
     });
-    shell.addEventListener('input',e=>{
-      if(e.target.hasAttribute('data-cell170'))e.target.removeAttribute('aria-invalid');
-    });
-    shell.addEventListener('focusout',e=>{
-      const el=e.target;
-      if(!el.hasAttribute('data-cell170')||!el.isConnected||el.value===el.defaultValue)return;
-      const next=e.relatedTarget;
-      save(el,next?.hasAttribute('data-cell170')?{id:rowId(next),kind:next.dataset.cell170}:null);
-    });
+    shell.addEventListener('focusin',beginCell);
+    shell.addEventListener('pointerdown',beginCell);
     shell.addEventListener('keydown',e=>{
       const el=e.target;
       if(e.isComposing||e.keyCode===229||e.altKey||!el.closest('.sketch170')||!el.matches('input'))return;
-      if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){
-        e.preventDefault();
-        if(!e.repeat&&(!el.hasAttribute('data-cell170')||save(el)))q('.wiu-save')?.click();
-        return;
-      }
       if(e.ctrlKey||e.metaKey){
         const key=e.key.toLowerCase();
-        if(['z','y'].includes(key)&&(!el.hasAttribute('data-cell170')||el.value===el.defaultValue)){
-          e.preventDefault();(key==='y'||e.shiftKey?redo:undo)();
+        if(key==='s'){
+          e.preventDefault();
+          if(!e.repeat&&session.canContinue(session.finish())){
+            q('.wiu-save')?.click();
+            if(el.isConnected&&el===document.activeElement)beginCell(e);
+          }
+          return;
         }
-        return;
+        if(['z','y'].includes(key)&&(!el.hasAttribute('data-cell170')||el.value===el.defaultValue)){
+          e.preventDefault();if(session.canContinue(session.finish()))(key==='y'||e.shiftKey?redo:undo)();
+        }
       }
-      if(!el.hasAttribute('data-cell170'))return;
-      if(e.key==='Escape'){
-        e.preventDefault();el.value=el.defaultValue;el.removeAttribute('aria-invalid');el.blur();status();return;
-      }
-      if(!['Enter','Tab'].includes(e.key))return;
-      const all=fields(),adjacent=all[all.indexOf(el)+(e.shiftKey?-1:1)*(e.key==='Enter'?1:2)];
-      if(!adjacent&&e.key==='Tab')return;
-      e.preventDefault();
-      if(save(el,adjacent?{id:rowId(adjacent),kind:adjacent.dataset.cell170}:null)&&!adjacent)el.blur();
     });
     return {active,only,switcher,html:()=>{root.requestAnimationFrame(status);return html();}};
   }

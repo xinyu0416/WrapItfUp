@@ -23,7 +23,7 @@
       <div class="r69-global-tools">${root.WIUWorkspaceView.finder()}
         <button data-action="h-report" class="h-report">${errors?'全案 '+errors+' 錯誤':'檢查全案'}</button>
         <button data-action="${practice?'wb-practice-save':'save'}" class="wiu-save" title="下載完整工作簿">${practice?'另存專案':'儲存'}</button>
-        <details class="r69-menu wiu-output-menu"><summary>匯出</summary><div>${drawing}<button data-tab="bundle">RTL · 全部階層</button><details class="more-menu169"><summary>進階</summary><div>${drawing?'<button data-action="view-output" data-output="vbs">Visio · VBS</button><button data-action="view-output" data-output="slide">簡報 16:9</button>':''}<button data-action="view-output" data-output="visioAll">Visio · 全部階層 (.vsdx)</button><button data-action="atlas-vbs">接線圖 VBS · 全部階層</button></div></details></div></details>
+        <details class="r69-menu wiu-output-menu"><summary>匯出</summary><div>${drawing}<button data-tab="bundle">RTL · 全部階層</button><details class="more-menu169"><summary>進階</summary><div>${drawing?'<button data-action="view-output" data-output="vbs">Visio · VBS</button><button data-action="view-output" data-output="slide">簡報 16:9</button>':''}<button data-action="view-output" data-output="visioAll">Visio · 全部階層 (.vsdx)</button>${drawing?root.WIUWorkspaceView.pictureVisio(true):''}<button data-action="atlas-vbs">接線圖 VBS · 全部階層</button></div></details></div></details>
       </div></div>`;
   }
   function rail(p,local,nav=''){

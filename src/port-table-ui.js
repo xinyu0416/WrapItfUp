@@ -13,7 +13,7 @@
     state=saved?{id,name:saved.name,group:saved.group,query:String(saved.query||''),
       x:Number(saved.x)||0,y:Number(saved.y)||0,a:origin(),b:origin()}:null;
   }
-  function mount(host,{project,commit,openDialog,dialog,toast,esc,preferred}){
+  function mount(host,{project,commit,openDialog,dialog,toast,esc,preferred,session,save,parallel,shell,getProject}){
     const mods=P.modules(project);
     if(state?.id!==project.workbook.projectId){
       const name=mods.find(m=>m.instances.some(i=>i.id===preferred))?.name;
@@ -21,8 +21,19 @@
     }
     const s=state;
     if(!mods.some(m=>m.name===s.name)){s.name=mods[0].name;s.group=null;s.query='';clear();}
-    let mod,rows,list,groups,grid,actions,status,editor,drag=false,highlight=[];
+    let mod,rows,list,groups,grid,actions,status,drag=false,highlight=[];
+    const keyOf=pin=>pin.instance+'::'+pin.port;
+    const activeCell=()=>session.active?.field==='parallel';
+    const gridNow=()=>shell.querySelector('.pt-grid');
+    const findCell=id=>gridNow()?.querySelector('td[data-pin-key="'+CSS.escape(id)+'"]');
     const get=q=>host.querySelector(q);
+    const hint='Enter 往右 · Tab 往下 · Esc 取消 · NC 不接 · UNSET 清除';
+    function report(msg){
+      const line=shell.querySelector('.pt-status');
+      if(!line)return;
+      line.toggleAttribute('data-error',!!msg);
+      line.title=line.textContent=msg||hint;
+    }
     const area=()=>({left:Math.min(s.a.c,s.b.c),right:Math.max(s.a.c,s.b.c),
       top:Math.min(s.a.r,s.b.r),bottom:Math.max(s.a.r,s.b.r)});
     // A row/column heading can represent a one-cell range after filtering.
@@ -30,7 +41,7 @@
     const single=()=>!s.header&&s.a.r===s.b.r&&s.a.c===s.b.c;
     function init(){
       mod=mods.find(m=>m.name===s.name)||mods[0];s.name=mod.name;
-      list=P.rows(project,mod);
+      list=P.rows(getProject(),mod);
       groups=[...new Set(list.map(r=>r.group))];
       if(!groups.includes(s.group))s.group=null;
       host.innerHTML=`<div class="pt-bar">
@@ -51,27 +62,25 @@
         const btn=e.target.closest('button');if(!btn)return;
         if(btn.dataset.pt==='copy'){copySelection();return;}
         try{preview(P.fill(rows,area(),btn.hasAttribute('data-token')?Number(btn.dataset.token):null));}
-        catch(err){toast(err.message);}
+        catch(err){report(err.message);}
       };
       grid.onscroll=()=>{if(grid.isConnected){s.x=grid.scrollLeft;s.y=grid.scrollTop;}};
       grid.onkeydown=keys;
-      grid.finishPortEdit=()=>!editor||finish();
-      grid.oncopy=e=>{if(!editor&&rows.length){e.preventDefault();e.clipboardData.setData('text/plain',P.copy(rows,area()));}};
+      grid.oncopy=e=>{if(!activeCell()&&rows.length){e.preventDefault();e.clipboardData.setData('text/plain',P.copy(rows,area()));}};
       grid.onpaste=e=>{
-        if(editor||!rows.length)return;
+        if(activeCell()||!rows.length)return;
         e.preventDefault();
         try{preview(P.paste(rows,area(),e.clipboardData.getData('text/plain')));}
-        catch(err){toast(err.message);}
+        catch(err){report(err.message);}
       };
       grid.onmousedown=e=>{
-        if(e.button!==0||e.target===editor||!rows.length)return;
+        if(e.button!==0||e.target===session.field||!rows.length)return;
         const td=e.target.closest('td,th');
         if(!td){
           if(e.target===grid&&e.offsetX<grid.clientWidth&&e.offsetY<grid.clientHeight){s.header=true;mark();}
           return;
         }
         e.preventDefault();
-        if(editor&&!finish())return;
         if(!grid.isConnected)return;
         grid.focus({preventScroll:true});
         const {r,c}=td.dataset;
@@ -92,7 +101,25 @@
       grid.onmouseup=()=>{drag=false;};
       grid.ondblclick=e=>{
         const td=e.target.closest('td[data-r]');
-        if(td&&!editor&&single()&&td===cell(s.a))edit();
+        if(td&&!activeCell()&&single()&&td===cell(s.a))edit();
+      };
+      grid.cellStep=(id,k,reverse)=>{
+        const td=findCell(id);if(!td)return;
+        const start={r:Number(td.dataset.r),c:Number(td.dataset.c)},d=reverse?-1:1;
+        select(start);
+        if(k)select({r:start.r+(k==='Tab'?d:0),c:start.c+(k==='Enter'?d:0)});
+        grid.focus({preventScroll:true});reveal();
+      };
+      grid.refreshPin=(id,expr)=>{
+        const td=findCell(id),pin=list.flatMap(r=>r.cells).find(p=>keyOf(p)===id);
+        if(!pin)return;
+        pin.expr=expr;
+        if(td){
+          td.classList.toggle('pt-empty',!pin.expr);
+          td.querySelector('span').textContent=P.value(pin);
+          td.title=P.at(pin)+' · '+(pin.error||pin.width+'b')+' · '+P.value(pin);
+          mark();
+        }
       };
       draw();
       if(s.focus){grid.focus({preventScroll:true});reveal();s.focus=false;}
@@ -116,12 +143,12 @@
         const dir={input:'IN',output:'OUT',inout:'I/O'}[first.direction]||first.direction;
         html+=`<tr><th data-r="${r}" title="選取 ${esc(name)} 整列"><b>${esc(name)}</b><small>${esc([dir,bit,group].filter(Boolean).join(' · '))}</small></th>`;
         cells.forEach((p,c)=>{
-          html+=`<td data-r="${r}" data-c="${c}" class="${p.expr?'':'pt-empty'}" title="${esc(P.at(p)+' · '+(p.error||p.width+'b')+' · '+P.value(p))}"><span>${esc(P.value(p))}</span></td>`;
+          html+=`<td data-pin-key="${esc(keyOf(p))}" data-r="${r}" data-c="${c}" class="${p.expr?'':'pt-empty'}" title="${esc(P.at(p)+' · '+(p.error||p.width+'b')+' · '+P.value(p))}"><span>${esc(P.value(p))}</span></td>`;
         });
         html+='</tr>';
       });
       grid.innerHTML=html+'</tbody></table>';
-      grid.scrollLeft=s.x;grid.scrollTop=s.y;mark();
+      grid.scrollLeft=s.x;grid.scrollTop=s.y;mark();if(activeCell())session.restore();
     }
     function select(to,extend=false){
       if(!rows[to.r]?.cells[to.c])return;
@@ -138,6 +165,7 @@
       const pin=rows[a.top].cells[a.left],count=highlight.length;
       status.textContent=count===1?P.at(pin)+'  ·  '+(pin.error||pin.width+'b')+'  →  '+P.value(pin):
         '選取 '+count+' 格 · '+P.at(pin)+' 至 '+P.at(rows[a.bottom].cells[a.right]);
+      status.removeAttribute('data-error');
       status.title=status.textContent;
       let buttons=count>1?'<button data-pt="copy">複製</button>':'';
       if(a.right>a.left&&pin.expr!=null){
@@ -167,64 +195,62 @@
       catch{if(!document.execCommand('copy'))toast('請用 Ctrl+C 複製。');}
     }
     function edit(initial){
+      if(!single()||!session.canContinue(session.finish()))return;
       select(s.a);reveal();
-      const td=cell(s.a),p=rows[s.a.r].cells[s.a.c];
-      editor=document.createElement('input');editor.id='pt-inline-value';editor.spellcheck=false;editor.setAttribute('aria-label',P.at(p));
-      editor.value=initial??(p.expr==null?'':P.value(p));
-      td.append(editor);editor.focus();if(initial==null)editor.select();
-      editor.onblur=()=>{if(editor&&!finish()&&editor)cancel();};
-      status.textContent='Enter 往右 · Tab 往下 · Esc 取消 · NC 不接 · UNSET 清除';
-    }
-    function cancel(){
-      editor.onblur=null;editor.remove();editor=null;mark();
-    }
-    function finish(next){
-      try{
-        const pin=rows[s.a.r].cells[s.a.c],raw=editor.value.trim();
-        const plan=raw?P.plan(project,[{pin,raw}]):{changes:[],errors:[]};
-        if(plan.errors.length)throw Error(plan.errors[0]);
-        cancel();
-        if(next)select(next);
-        if(plan.changes.length){
-          s.focus=!!next;commit(plan.changes);
-        }else if(next){grid.focus();reveal();}
-        return true;
-      }catch(e){toast(e.message);return false;}
+      const pin=rows[s.a.r].cells[s.a.c],id=keyOf(pin);
+      const target=session.target('pin',id,'parallel'),submit=parallel(target,pin);
+      const locate=()=>{
+        const td=findCell(id);if(!td)return;
+        const input=document.createElement('input');
+        input.id='pt-inline-value';input.spellcheck=false;input.setAttribute('aria-label',P.at(pin));
+        td.append(input);return input;
+      };
+      const el=locate();if(!el)return;
+      session.begin({target,el,locate,initial,original:pin.expr==null?'':P.value(pin),
+        save,ignoreEmpty:true,select:initial==null,errorView:report,
+        submit:raw=>submit(raw,expr=>gridNow()?.refreshPin(id,expr)),
+        close:reason=>{
+          findCell(id)?.querySelector('input')?.remove();
+          if(reason==='cancel')gridNow()?.cellStep(id);
+        },
+        move:(key,reverse)=>gridNow()?.cellStep(id,key,reverse)
+      });
+      report('');
     }
     function keys(e){
-      if(!rows.length||e.isComposing||e.keyCode===229)return;
+      if(activeCell()||!rows.length||e.isComposing||e.keyCode===229)return;
       if(e.ctrlKey||e.metaKey){
-        if(!editor&&e.key.toLowerCase()==='a'){
+        if(e.key.toLowerCase()==='a'){
           e.preventDefault();s.header=true;s.a=origin();select({r:rows.length-1,c:mod.instances.length-1},true);
         }
         return;
       }
       if(e.altKey)return;
       const k=e.key,d=e.shiftKey?-1:1;
-      if(k==='Escape'){e.preventDefault();if(editor)cancel();else select(s.a);grid.focus();return;}
+      if(k==='Escape'){e.preventDefault();select(s.a);grid.focus();return;}
       if(k==='Tab'||k==='Enter'){
-        if(!editor&&!single())return;
+        if(!single())return;
         const next={r:s.a.r+(k==='Tab'?d:0),c:s.a.c+(k==='Enter'?d:0)};
-        if(k==='Tab'&&!rows[next.r]&&!editor)return;
+        if(k==='Tab'&&!rows[next.r])return;
         e.preventDefault();
-        if(editor)finish(next);else{select(next);reveal();}
-      }else if(!editor&&k.startsWith('Arrow')){
+        select(next);reveal();
+      }else if(k.startsWith('Arrow')){
         e.preventDefault();
         const from=e.shiftKey?s.b:s.a;
         select({r:from.r+(k==='ArrowDown')-(k==='ArrowUp'),c:from.c+(k==='ArrowRight')-(k==='ArrowLeft')},e.shiftKey);
         reveal();
-      }else if(!editor&&(k==='F2'||k.length===1)){
+      }else if((k==='F2'||k.length===1)){
         e.preventDefault();
         if(single())edit(k==='F2'?undefined:k);
       }
     }
     function preview(entries){
-      const {diff,errors,changes}=P.plan(project,entries);
+      const {diff,errors,changes}=P.plan(getProject(),entries);
       if(!diff.length){toast('沒有接線變更。');return;}
       const bad=errors.length>0;
       const count=new Set(diff.map(d=>d.name.split('.')[0])).size;
       const title='接線預覽 · '+diff.length+' 格';
-      const notice=bad?`<p class="a-note a-warn">未套用。${esc(errors[0])}${errors.length>1?' 等 '+errors.length+' 項問題':''}</p>`:'';
+      const notice=errors.map(error=>`<p class="a-note a-warn">未套用。${esc(error)}</p>`).join('');
       const body=notice+`<div class="pt-summary"><strong>${esc(mod.name)} · ${count} 個方塊</strong><input type="search" placeholder="篩選變更" aria-label="篩選接線變更"></div><div class="pt-diff"></div>`;
       openDialog(title,body,bad?'':'套用 '+diff.length+' 格',()=>{
         if(!host.isConnected||bad)throw Error('工程已變更。請重新預覽。');

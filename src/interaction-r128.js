@@ -16,7 +16,7 @@ function wireValue(value,currentRange){
  return {name:m[1],range:m[2]??currentRange??''};
 }
 const jobs=new Map();let pointer=false,timer=null;
-function key(el){if(!el?.matches?.('input,textarea,select')||el.closest?.('.inline168'))return null;
+function key(el){if(!el?.matches?.('input,textarea,select')||el.matches('[data-session-input],[data-wire171]')||el.closest?.('.inline168'))return null;
  if(el.id)return '#'+el.id;
  const d=el.dataset,owner=el.closest('[data-id],[data-desk-id],[data-inline-group],[data-side]');
  return JSON.stringify([el.tagName,d.gridField||d.deskField||d.inspectField||d.act||'',d.id||owner?.dataset.id||owner?.dataset.deskId||'',d.side||owner?.dataset.side||'',d.connection||'',d.net||'',d.assign||'',d.field||'',d.wireName||'',el.hasAttribute('data-inline-module'),owner?.dataset.inlineGroup||'',el.hasAttribute('data-inline-group-name')]);

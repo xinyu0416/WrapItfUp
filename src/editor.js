@@ -379,7 +379,7 @@ function applyPaletteColor(value){if(colorTarget==="line")applySignalColor("line
 function nextDirection(d){return d==="input"?"output":d==="output"?"inout":"input"}
 function directionLabel(d){return d==="input"?"IN":d==="output"?"OUT":"I/O"}
 function styleSpec(sig){return normalizeFormatRuns(sig?.formatRuns,String(sig?.name??"").length).map(r=>`${r.start},${r.end},${r.style}`).join(";")}
-function save(){ensureLayoutState();document.title=String(state.moduleName||"Untitled")+" · WrapItfUp "+(window.WIURelease?.label||"r74");const n=$("#projectName");if(n){n.textContent=state.moduleName||"Untitled";n.title="Edit Block name · RTL: "+rtlModuleName()}renderDesk()}
+function save(){ensureLayoutState();document.title=String(state.moduleName||"Untitled")+" · WrapItfUp "+(window.WIURelease?.label||"");const n=$("#projectName");if(n){n.textContent=state.moduleName||"Untitled";n.title="Edit Block name · RTL: "+rtlModuleName()}renderDesk()}
 function toast(t){const n=$("#toast");n.textContent=t;n.classList.add("show");clearTimeout(toast.t);toast.t=setTimeout(()=>n.classList.remove("show"),1700)}
 function snapshotState(){return JSON.stringify(state)}
 function updateHistoryUI(){$("#undoBtn")?.toggleAttribute("disabled",history.undo.length===0);$("#redoBtn")?.toggleAttribute("disabled",history.redo.length===0)}

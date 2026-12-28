@@ -18,7 +18,9 @@ test('only the interactive drawing exposes a width-specific target, independent 
     assert.equal(W.read(W.envelope(actual)).project.workbook.sketchLinks[0].width,64);
   }
   const real=X.connect(p,wire.id).project;
-  const updated=X.wireEdit(real,draw(real,true).scene.edges[0],{width:'64'}).project;
+  const updated=structuredClone(real);
+  assert.throws(()=>X.wireEdit(updated,draw(updated,true).scene.edges[0],{width:'64'}),/接腳/);
+  assert.deepEqual(updated,real);
   assert.equal(C.exportVerilog(real),C.exportVerilog(updated));
   assert.deepEqual(updated.connections,real.connections);
 });

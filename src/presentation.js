@@ -321,6 +321,6 @@ async function copyDrawing(source,title,toast=()=>{}){
    toast(en?'Image copied. Paste it into your slides.':'已複製圖面, 可直接貼到投影片.');
  }catch{toast(en?'Clipboard unavailable. Download PNG instead.':'瀏覽器不允許複製圖片, 請改用 PNG 下載.');}
 }
-root.WIUSlides={architecture,system,png,openDrawing,copyDrawing};
+root.WIUSlides={architecture,system,raster,png,openDrawing,copyDrawing};
 })(globalThis);
 
