@@ -3,6 +3,20 @@
 const dep=n=>root[n]||(typeof require==='function'?require({'WIUActions':'./assembly-actions.js','WIUCore':'./assembly-core.js','WIUParser':'./assembly-parser.js'}[n]):null);
 const A=()=>dep('WIUActions'),C=()=>dep('WIUCore'),P=()=>dep('WIUParser');
 const clone=x=>JSON.parse(JSON.stringify(x)),uid=()=> 'w_'+Math.random().toString(36).slice(2,12),arr=x=>Array.isArray(x)?x:[];
+// A frame may survive with one member after deletion. Only real block IDs
+// can be members, and a block belongs to at most one frame on this sheet.
+function pruneFrames(p){
+ const w=p.workbook;
+ if(w?.frames===undefined)return;
+ const available=new Set(p.instances.map(i=>i.id)),seen=new Set();
+ w.frames=arr(w.frames).filter(frame=>{
+  if(!frame?.id||seen.has(frame.id)||typeof frame.name!=='string'||!frame.name.trim())return false;
+  frame.blocks=arr(frame.blocks).filter(id=>available.delete(id));
+  if(!frame.blocks.length)return false;
+  seen.add(frame.id);
+  return true;
+ });
+}
 function normalize(input,previous){
  const p=A().normalizeProject(input),old=previous||input;
  if(p.top==='dual_lane_wrapper'&&!p.rtlSources?.length)for(const m of p.modules)if(['mac_pair','phy_link'].includes(m.name)&&!m.source&&!m.originalSource)m.interfaceOnly=true;
@@ -10,6 +24,7 @@ function normalize(input,previous){
  if(p.workbook&&p.workbook.schema!==1)throw Error('不支援這個 Workbook 資料版本。');
  p.workbook=p.workbook||{schema:1,projectId:uid(),diagrams:{},recovered:[]};
  p.workbook.projectId=p.workbook.projectId||uid();p.workbook.diagrams=p.workbook.diagrams||{};p.workbook.recovered=arr(p.workbook.recovered);
+ pruneFrames(p);
  // A generated instance name follows its module; a deliberate custom name does not.
  for(const i of p.instances){
   const b=i.nameBinding;
@@ -202,6 +217,7 @@ function removeInstanceWithLayout(project,id){
  const G=root.WIUTopScene,w=project.workbook||{};
  const previous=G&&(G.validFreeze(project)||(w.graphAutoR99?.pendingRouting&&w.graphAutoR99.layoutIdentity===G.layoutIdentity(project)?w.graphAutoR99:null));
  const removal=A().removeInstance(project,id),removedNets=new Set(removal.nets.map(n=>n.id));
+ pruneFrames(project);
  const owns=key=>String(key||'').startsWith(id+'::');
  const clearRoutes=routes=>{for(const key of Object.keys(routes||{})){const parts=key.split('|');if(parts.slice(0,2).some(owns)||removedNets.has(parts[2]))delete routes[key];}};
  if(w.graphPositions)delete w.graphPositions[id];
@@ -213,7 +229,8 @@ function removeInstanceWithLayout(project,id){
   const ownsArchitecture=key=>{try{const parts=JSON.parse(key);return Array.isArray(parts)&&parts[0]==='instance'&&parts[1]===id;}catch{return false;}};
   for(const field of ['nodes','ports','compactNodes','architecture'])for(const key of Object.keys(architecture[field]||{}))if(ownsArchitecture(key))delete architecture[field][key];
   for(const key of Object.keys(architecture.bundleLayouts||{})){
-    try{if(JSON.parse(key).slice(1).some(ownsArchitecture))delete architecture.bundleLayouts[key];}catch{}
+    try{if(JSON.parse(key).slice(1).some(ownsArchitecture))delete architecture.bundleLayouts[key];
+        else{const local=architecture.bundleLayouts[key]?.architecture;for(const node of Object.keys(local||{}))if(ownsArchitecture(node))delete local[node];}}catch{}
   }
   if(Array.isArray(architecture.hiddenGroups))architecture.hiddenGroups=architecture.hiddenGroups.filter(key=>!ownsArchitecture(key));
   for(const key of Object.keys(architecture.labels||{})){

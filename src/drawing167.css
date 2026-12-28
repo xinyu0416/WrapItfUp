@@ -1,0 +1,17 @@
+body dialog:has(.partial-drawing){width:min(1390px,96vw)!important;max-width:96vw!important;max-height:96vh!important}
+body dialog:has(.partial-drawing) :is(.a-dialog-head,.a-dialog-foot){padding:10px 16px!important}
+body dialog:has(.partial-drawing) .a-dialog-content{padding:8px 16px!important;overflow:auto!important}
+.partial-drawing{min-width:0}
+.partial-actions{display:flex;gap:6px;align-items:center;margin:0 0 8px;flex-wrap:wrap}
+.partial-actions span{flex:1 1 190px;font-size:13px;color:#465e6b}
+.partial-actions button{min-height:30px}
+.partial-art{overflow:auto;max-height:65vh;border:1px solid #d2dfe4}
+.partial-art>svg{display:block;width:100%;min-width:680px;height:auto;max-height:64vh}
+.partial-drawing details{margin-top:8px;font-size:13px}
+.partial-drawing details summary{cursor:pointer;color:#075f59;font-weight:600}
+.partial-drawing details>div{padding:7px 0;border-bottom:1px solid #e0e9eb;overflow-wrap:anywhere}
+.partial-drawing details pre{white-space:pre-wrap;margin:3px 0;background:#f4f7f9;padding:4px 8px}
+.r141-details .logic-formula{display:block;padding:5px;color:#8a420d;background:#fff3dc}
+.r141-details .logic-formula code{white-space:pre-wrap;overflow-wrap:anywhere;color:#613914}
+body .r141-toolbar .r141-warning[open] li{overflow-wrap:anywhere}
+

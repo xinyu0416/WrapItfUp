@@ -6,17 +6,18 @@
  root.WIUCheckDisplay={
    counts(list) {
      let errors=0,pending=0,warnings=0;
-     for(const i of list)if(i.severity==='warning')warnings++;else if(i.code==='UNCONFIGURED_PIN')pending++;else errors++;
+     for(const i of list)if(i.code==='SKETCH_LINK'&&i.severity==='warning')pending+=i.count||1;else if(i.severity==='warning')warnings++;else if(i.code==='UNCONFIGURED_PIN')pending++;else errors++;
      return {errors,pending,warnings,text:errors+' 錯誤 · '+pending+' 待接 · '+warnings+' 提醒'};
    },
    message(i){
+     const wiring=root.WIUWorkflowR119?.wiringMessage?.(i);if(wiring)return wiring;
      const s=String(i.message||i.reason||i);
      switch(i.code){
        case 'OPEN_INPUT': return s.replace(' is intentionally open; verify the floating input is intended',' 輸入刻意浮接 (NC), 請確認電路允許浮接.');
        case 'UNUSED_DRIVER': return s.replace(/^Internal net (.+) has no sinks$/, '內部線 $1 有驅動, 沒有負載.');
        case 'UNCONFIGURED_PIN':return s.replace('Set a connection or explicit open for ','待接 · ');
        case 'MULTIPLE_DRIVERS':return s.replace(' driven by ',' 多重驅動 · ').replace(' and ',' / ');
-       case 'NO_INSTANCES':return 'Top 沒有子模組實例. 外部 gen_top 可能需要 -noinst.';
+       case 'NO_INSTANCES':return 'Top 沒有子模組方塊. 外部 gen_top 可能需要 -noinst.';
        case 'UNUSED_NET':return s.replace(/^Unused /,'未使用的 ');
        default:return s;
      }
@@ -109,34 +110,34 @@
   function banner(){const p=get();if(!['eight-lane-v1','eight-lane-v2'].includes(p.flow?.tutorial))return '';const steps=F.tutorialTasks(p),next=steps.find(x=>!x.done),done=steps.filter(x=>x.done).length;return '<section class="ux-advanced-guide" aria-label="8 通道練習的目前步驟"><p class="a-hint">8 通道練習 · '+done+' / '+steps.length+' 步已完成<\/p><h3>'+esc(next?.title||'範例接線已完成')+'<\/h3><p>'+esc(next?.why||'到Linux 工作包核對暫代 Top 輸出，然後下載完整檔案。')+'<\/p>'+(next?'<button class="a-primary" data-action="flow-tutorial-step" data-id="'+esc(next.id)+'">'+(next.id==='package'?'核對Linux 工作包':'核對並完成這一步 →')+'<\/button>':'<button class="a-primary" data-action="bundle-open">核對Linux 工作包<\/button>')+'<details class="a-reference-details"><summary>查看全部步驟與練習說明<\/summary><p>'+(p.flow.mode==='top-down'?'從 Top 介面開始':'從子模組 RTL 開始')+' · 每條通道把 req 經過兩個示範模組送到 ack；這是接線練習。<\/p><ol>'+steps.map(s=>'<li>'+esc((s.done?'已完成 · ':'')+s.title)+'<\/li>').join('')+'<\/ol><button data-action="flow-tutorial-stop">退出練習，返回我的專案<\/button><\/details><\/section>';}
   function example(){h.startPractice(root.WIUFocusGuide.createTemplate(),'graph');h.dialog.close();}
   function topInterface(){h.openDialog('先建立 Top 介面','<p>每行 <code>方向 名稱 範圍<\/code>，例如 <code>input req [63:0]<\/code>；也能貼上 module 的完整介面。只增加／核對宣告，既有接線保留。<\/p><label>Top 名稱<input id="f-top-name" value="'+esc(get().top)+'" spellcheck="false"><\/label><label>介面清單<textarea id="f-interface" spellcheck="false" placeholder="input clk_a&#10;input rst_n_a&#10;input req [63:0]&#10;output ack [63:0]"><\/textarea><\/label>','預覽介面',()=>{const p=A.clone(get());p.top=$('#f-top-name').value.trim();p.entryRoute='top-down';if(!C.validName(p.top))throw Error('Top 名稱不是有效識別字。');applyPlan('核對 Top 介面',F.addTopInterface(p,$('#f-interface').value),'ports');});}
-  function moduleInterface(){h.openDialog('先定義子模組介面','<p>RTL 還沒完成也能先接線。這裡生成標記清楚的暫代 RTL，輸出不預設接零；介面骨架尚未實作功能。<\/p><div class="a-grid2"><label>Module 名稱<input id="f-module-name" placeholder="例如 cemac_core"><\/label><label>建立幾個 instances<input id="f-module-count" type="number" min="1" max="64" value="1"><\/label><\/div><label>介面清單<textarea id="f-module-ports" spellcheck="false" placeholder="input clk&#10;input req [7:0]&#10;output ack [7:0]"><\/textarea><\/label>','預覽暫代模組',()=>{const p=A.clone(get()),name=$('#f-module-name').value.trim(),n=Number($('#f-module-count').value);if(p.modules.some(m=>m.name===name))throw Error('同名 module 已存在。請用匯入 RTL 更新介面。');if(!Number.isInteger(n)||n<1||n>64)throw Error('Instance 數量請填 1～64。');const result=F.makePlaceholder(name,$('#f-module-ports').value,{config:p.defineConfig});if(result.issues?.some(x=>x.severity==='error'))throw Error(result.issues.map(x=>x.message).join('\n'));p.modules.push(result.module);p.rtlSources.push({name:result.filename,text:result.source});for(let i=0;i<n;i++)p.instances.push({id:'f_'+name+'_'+i,name:name+'_inst'+(n===1?'':'_'+i),module:name,parameters:{}});applyPlan('核對暫代介面',{project:p,changes:[name+'：'+result.module.ports.length+' ports，建立 '+n+' instances。'],issues:result.issues},'modules');});}
+  function moduleInterface(){h.openDialog('先定義子模組介面','<p>RTL 還沒完成也能先接線。這裡生成標記清楚的暫代 RTL，輸出不預設接零；介面骨架尚未實作功能。<\/p><div class="a-grid2"><label>Module 名稱<input id="f-module-name" placeholder="例如 cemac_core"><\/label><label>建立幾個方塊<input id="f-module-count" type="number" min="1" max="64" value="1"><\/label><\/div><label>介面清單<textarea id="f-module-ports" spellcheck="false" placeholder="input clk&#10;input req [7:0]&#10;output ack [7:0]"><\/textarea><\/label>','預覽暫代模組',()=>{const p=A.clone(get()),name=$('#f-module-name').value.trim(),n=Number($('#f-module-count').value);if(p.modules.some(m=>m.name===name))throw Error('同名 module 已存在。請用匯入 RTL 更新介面。');if(!Number.isInteger(n)||n<1||n>64)throw Error('方塊數量請填 1～64。');const result=F.makePlaceholder(name,$('#f-module-ports').value,{config:p.defineConfig});if(result.issues?.some(x=>x.severity==='error'))throw Error(result.issues.map(x=>x.message).join('\n'));p.modules.push(result.module);p.rtlSources.push({name:result.filename,text:result.source});for(let i=0;i<n;i++)p.instances.push({id:'f_'+name+'_'+i,name:name+'_inst'+(n===1?'':'_'+i),module:name,parameters:{}});applyPlan('核對暫代介面',{project:p,changes:[name+'：'+result.module.ports.length+' ports，建立 '+n+' instances。'],issues:result.issues},'modules');});}
   function auto(){
  const R=root.WIUConnectionReview,original=get(),signature=JSON.stringify(original),plan=R.suggestions(original);
  const byId=new Map(plan.options.map(o=>[o.id,o])),inputs=plan.rows.filter(r=>r.pin.direction!=='output'),outputs=plan.rows.filter(r=>r.pin.direction==='output');
- const unique=inputs.filter(r=>!r.separate&&r.candidates.length===1&&r.candidates[0].kind==='internal');
+ const unique=R.exactMatches(original,plan),exact=new Set(unique),sources=new Map(outputs.map(r=>[r.pin.instance+'::'+r.pin.port,r]));
  const choices=new Map(),paged=plan.rows.length>80,pageSize=36;
  let query='',mode='all',offset=0;
  const hint=o=>o.kind==='internal'?o.sourceLabel:(o.kind==='top'?'新增 ':'沿用 ')+'Top.'+o.net;
  function table(rows,output=false){
    if(!rows.length)return '';
-   return '<div class="a-tablebox" style="margin-top:10px"><table class="a-table r149-review"><thead><tr><th style="width:39%">'+(output?'輸出接腳':'目的接腳')+'</th><th>'+(output?'對外提供給 Top':'選擇來源')+'</th></tr></thead><tbody>'+rows.map(r=>'<tr><td><b>'+esc(r.pin.instanceName+'.'+r.pin.port)+'</b><small>'+esc(r.pin.direction+' · '+(r.pin.width||'?')+' bit')+'</small></td><td>'+(r.candidates.length?'<select data-r126-choice="'+r.index+'" aria-label="選擇 '+esc(r.pin.instanceName+'.'+r.pin.port)+' 的接線"><option value="">保持未設定'+(r.candidates.length>1?' ('+r.candidates.length+' 個候選)':'')+'</option>'+r.candidates.map(o=>'<option value="'+o.id+'">'+esc(hint(o))+(o.id===r.shared&&o.id!==r.separate?' (共用)':'')+'</option>').join('')+'</select><small data-r126-reason></small>':esc(r.reason||'沒有相容候選'))+'</td></tr>').join('')+'</tbody></table></div>';
+   return '<div class="a-tablebox" style="margin-top:10px"><table class="a-table r149-review"><thead><tr><th style="width:39%">'+(output?'輸出接腳':'目的接腳')+'</th><th>'+(output?'對外提供給 Top':'選擇來源')+'</th></tr></thead><tbody>'+rows.map(r=>'<tr><td><b>'+esc(r.pin.instanceName+'.'+r.pin.port)+'</b><small>'+esc(r.pin.direction+' · '+(r.pin.width||'?')+' bit')+'</small></td><td>'+(r.candidates.length?exact.has(r)?'<label style="display:inline-flex;flex-direction:row;align-items:center;gap:6px;margin:0"><input type="checkbox" data-r166-exact="'+r.index+'" data-r126-choice="'+r.index+'" value="'+r.candidates[0].id+'" aria-label="採用 '+esc(hint(r.candidates[0]))+' 接到 '+esc(r.pin.instanceName+'.'+r.pin.port)+'"> '+esc(hint(r.candidates[0]))+'</label>':'<select data-r126-choice="'+r.index+'" aria-label="選擇 '+esc(r.pin.instanceName+'.'+r.pin.port)+' 的接線"><option value="">保持未設定'+(r.candidates.length>1?' ('+r.candidates.length+' 個候選)':'')+'</option>'+r.candidates.map(o=>'<option value="'+o.id+'">'+esc(hint(o))+(o.id===r.shared&&o.id!==r.separate?' (共用)':'')+'</option>').join('')+'</select><small data-r126-reason></small>':esc(r.reason||'沒有相容候選'))+'</td></tr>').join('')+'</tbody></table></div>';
  }
  const groups=plan.groups.length?'<div class="r149-note"><strong>Clock / Reset</strong>　同名、同寬仍可能跨域. 請核對時脈域、重設來源與極性, 再選共用或分開.</div>'+plan.groups.map((g,index)=>'<div class="r149-domain" data-r149-domain="'+index+'"><strong><code>'+esc(g.port)+'</code> · '+g.width+' bit'+(g.signed?' signed':'')+' × '+g.rows.length+'</strong><button type="button" data-r149-shared="'+esc(g.port)+'">共用 Top.'+esc(g.net)+(g.existing?' (沿用)':'')+'</button><button type="button" data-r149-separate="'+esc(g.port)+'">分開建立 '+g.rows.length+' 個</button><button type="button" data-r149-clear>清除此組</button></div>').join(''):'';
- const quick=unique.length?'<button type="button" data-r149-matched>選入唯一的內部來源 ('+unique.length+')</button>':'';
+ const quick=unique.length?'<label style="display:inline-flex;flex-direction:row;align-items:center;gap:6px;margin:0" title="完全同名且唯一的內部輸出或既有 Top input。Clock、Reset 與新 Top 接腳須逐項確認。"><input type="checkbox" data-r149-matched> 全選唯一同名來源 ('+unique.length+')</label>':'<span class="r149-sub">沒有可整批採用的唯一同名來源。</span>';
  function choose(){
    h.openDialog('同名建議 · 核對來源與目的',plan.rows.length?
      '<div class="r149-head"><strong>全專案 · '+plan.rows.length+' 個未接腳</strong><span>保留既有接線, 預覽後才套用.</span></div>'+groups+
      '<div class="r149-row" style="margin-top:12px">'+quick+'<span class="r149-sub" role="status" id="r149-selected"></span></div>'+
-     (paged?'<p class="r149-sub">上方批次按鈕對整個專案生效. 搜尋只篩選下方清單, 已選接腳會跨頁保留.</p><div class="r149-row r149-pager"><input id="r149-lookup" type="search" placeholder="搜尋實例、接腳或候選來源" aria-label="搜尋同名建議"><select id="r149-show" aria-label="篩選同名建議"><option value="all">全部接腳</option><option value="input">只看輸入</option><option value="output">只看輸出</option><option value="picked">已選接腳</option><option value="multi">多個候選</option></select><span id="r149-page" role="status" class="r149-sub"></span><button type="button" id="r149-prev">上一頁</button><button type="button" id="r149-next">下一頁</button></div><div id="r149-roster"></div>':table(inputs)+(outputs.length?'<details><summary>對外輸出 · '+outputs.length+' 個 output</summary><p>內部來源會隨 input 接好, 只有對外提供訊號才需要選取.</p>'+table(outputs,true)+'</details>':'')):'<p>所有接腳都已設定.</p>',plan.rows.length?'預覽選取接線':'',()=>{
+     (paged?'<p class="r149-sub">上方批次按鈕對整個專案生效. 搜尋只篩選下方清單, 已選接腳會跨頁保留.</p><div class="r149-row r149-pager"><input id="r149-lookup" type="search" placeholder="搜尋方塊、接腳或候選來源" aria-label="搜尋同名建議"><select id="r149-show" aria-label="篩選同名建議"><option value="all">全部接腳</option><option value="input">只看輸入</option><option value="output">只看輸出</option><option value="picked">已選接腳</option><option value="multi">多個候選</option></select><span id="r149-page" role="status" class="r149-sub"></span><button type="button" id="r149-prev">上一頁</button><button type="button" id="r149-next">下一頁</button></div><div id="r149-roster"></div>':table(inputs)+(outputs.length?'<details><summary>對外輸出 · '+outputs.length+' 個 output</summary><p>內部來源會隨 input 接好, 只有對外提供訊號才需要選取.</p>'+table(outputs,true)+'</details>':'')):'<p>所有接腳都已設定.</p>',plan.rows.length?'預覽選取接線':'',()=>{
        if(JSON.stringify(get())!==signature)throw Error('專案已變更, 請重新檢查.');
        const ids=plan.rows.map(r=>choices.get(r.index)).filter(Boolean);
        if(!ids.length)throw Error('請選擇至少一個候選.');
        const result=R.apply(get(),ids),names=new Map(get().instances.map(i=>[i.id,i.name]));
        const top=result.nets.filter(n=>n.direction!=='wire');
-       const preview='<div class="r149-head"><strong>'+result.changes.length+' 筆綁定 · 新增 '+top.length+' 個 Top 接腳</strong><span>整批可一次復原</span></div>'+
+       const preview='<div class="r149-head"><strong>'+result.changes.length+' 筆接線 · 新增 '+top.length+' 個 Top 接腳</strong><span>整批可一次復原</span></div>'+
          (plan.rows.some(r=>r.separate&&choices.get(r.index))?'<div class="r149-note">套用前請再次確認 Clock / Reset 的來源與時脈域.</div>':'')+
          '<div class="a-tablebox"><table class="a-table r149-review"><thead><tr><th>來源</th><th>目的</th><th>實際線名 / 宣告</th></tr></thead><tbody>'+result.options.map(o=>'<tr><td>'+esc(o.sourceLabel)+'</td><td>'+esc(o.direction==='output'?'Top.'+o.net:o.target.instanceName+'.'+o.target.port)+'</td><td><code>'+esc(o.net)+'</code><small>'+esc(o.kind==='top'?'新增 Top '+o.direction:o.kind==='internal'?'內部連線':'沿用宣告')+'</small></td></tr>').join('')+'</tbody></table></div>'+
-         '<details><summary>新增宣告與完整綁定</summary><pre>'+esc(result.nets.map(n=>n.direction+' '+(n.range||'')+' '+n.name).concat(result.changes.map(c=>names.get(c.instance)+'.'+c.port+' = '+c.expr)).join('\n'))+'</pre></details>';
+         '<details><summary>新增宣告與完整接線</summary><pre>'+esc(result.nets.map(n=>n.direction+' '+(n.range||'')+' '+n.name).concat(result.changes.map(c=>names.get(c.instance)+'.'+c.port+' = '+c.expr)).join('\n'))+'</pre></details>';
        h.openDialog('確認接線與 Top 介面變更',preview,'確認套用',()=>{
          if(JSON.stringify(get())!==signature)throw Error('專案已變更, 請重新預覽.');
          h.commit(()=>h.setProject(result.project,root.document?.querySelector('.a-shell:not([hidden]) .r145-pair')?'pairGraph':'connections'),'已套用選取接線, 可一次復原.');h.dialog.close();
@@ -145,9 +146,15 @@
      });
    if(!plan.rows.length)return;
    const selectors=new Map(),count=$('#r149-selected');
+   const all=$('[data-r149-matched]');
+   function blocked(row){
+     const src=row.candidates[0].source;
+     return src&&choices.has(sources.get(src.instance+'::'+src.port)?.index);
+   }
    function set(row,id){
      if(id)choices.set(row.index,id);else choices.delete(row.index);
      const el=selectors.get(row.index);if(!el)return;
+     if(el.type==='checkbox'){el.checked=!!id;return;}
      el.value=id||'';
      const o=byId.get(el.value);
      el.parentElement.querySelector('[data-r126-reason]').textContent=o?o.reason:row.candidates.length===1?'候選　'+hint(row.candidates[0]):'請核對來源與用途.';
@@ -155,6 +162,16 @@
    function refresh(){
      const hidden=paged?choices.size-[...selectors.keys()].filter(k=>choices.has(k)).length:0;
      count.textContent='已選 '+choices.size+' 個接腳'+(hidden?' · 本頁外 '+hidden+' 個':'');
+     if(all){
+       const picked=unique.filter(r=>choices.has(r.index)).length;
+       const available=unique.filter(r=>!blocked(r)||choices.has(r.index)).length;
+       all.checked=picked>0&&picked===available;all.indeterminate=picked>0&&picked<available;all.disabled=!available;
+       for(const check of $$('[data-r166-exact]')){
+         const row=plan.rows[Number(check.dataset.r166Exact)];
+         check.checked=choices.has(row.index);check.disabled=!check.checked&&!!blocked(row);
+         check.title=check.disabled?'來源已選擇提供給 Top，請先取消該輸出設定。':'';
+       }
+     }
      plan.groups.forEach((g,i)=>{
        const host=$('[data-r149-domain="'+i+'"]');
        for(const key of ['shared','separate'])host.querySelector('[data-r149-'+key+']').setAttribute('aria-pressed',String(g.rows.every(r=>choices.get(r.index)===r[key])));
@@ -173,7 +190,7 @@
      selectors.clear();
      for(const el of $$('[data-r126-choice]')){
        const i=Number(el.dataset.r126Choice),row=plan.rows[i];selectors.set(i,el);set(row,choices.get(i));
-       el.onchange=()=>{set(row,el.value);if(paged&&mode==='picked')renderRows();else refresh();};
+       el.onchange=()=>{set(row,el.type==='checkbox'&&!el.checked?'':el.value);if(paged&&mode==='picked')renderRows();else refresh();};
      }
      refresh();
    }
@@ -191,7 +208,7 @@
      const host=$('[data-r149-domain="'+i+'"]');
      for(const key of ['shared','separate','clear'])host.querySelector('[data-r149-'+key+']').onclick=()=>{for(const r of g.rows)set(r,r[key]);if(paged&&mode==='picked')renderRows();else refresh();};
    });
-   if(unique.length)$('[data-r149-matched]').onclick=()=>{for(const r of unique)set(r,r.candidates[0].id);if(paged&&mode==='picked')renderRows();else refresh();};
+   if(all)all.onchange=()=>{for(const r of unique)if(!all.checked||!blocked(r))set(r,all.checked?r.candidates[0].id:'');if(paged&&mode==='picked')renderRows();else refresh();};
    refresh();
  }
  choose();
@@ -201,19 +218,19 @@
     const plan=F.planInstances(get(),moduleName,{count:1});
     if(plan.issues.length)throw Error(plan.issues.map(x=>x.message).join('；'));
     const inst=plan.added[0];
-    h.commit(()=>h.setProject(plan.project,'graph'),'已放入 '+inst.name+'；Ctrl+Z 復原。',{scope:'top',label:'新增 instance '+inst.name});
+    h.commit(()=>h.setProject(plan.project,'graph'),'已放入 '+inst.name+'；Ctrl+Z 復原。',{scope:'top',label:'新增方塊 '+inst.name});
     h.dialog.close();h.locateInstance?.(inst.id);
   }
   function instances(moduleName){
     const p=get();if(!p.modules.length)throw Error('先匯入 RTL 或定義子模組介面。');
     const chosen=p.modules.find(m=>m.name===moduleName)||p.modules[0];
-    h.openDialog('批次放入 instances','<p>只新增 instances，既有名稱、參數、接線與圖面位置不變。遇到已使用的名稱會跳過該編號。</p><label>Module<select id="f-repeat-module">'+p.modules.map(m=>'<option value="'+esc(m.name)+'" '+(m.name===chosen.name?'selected':'')+'>'+esc(m.name)+'</option>').join('')+'</select></label><div class="a-grid2"><label>新增幾顆<input id="f-repeat-count" type="number" min="1" max="64" value="1"></label><label>起始編號<input id="f-repeat-start" type="number" min="0" value="0"></label></div><label>名稱前綴<input id="f-repeat-base" value="'+esc(chosen.name+'_inst_')+'" spellcheck="false"></label><p class="a-hint">例如 lane 搭配編號會產生 lane0、lane1。統一既有 gen_top 名稱需另外執行「核對 gen_top 名稱」。</p>','預覽新增名稱',()=>{
+    h.openDialog('批次放入方塊','<p>只新增方塊，既有名稱、參數、接線與圖面位置不變。遇到已使用的名稱會跳過該編號。</p><label>Module<select id="f-repeat-module">'+p.modules.map(m=>'<option value="'+esc(m.name)+'" '+(m.name===chosen.name?'selected':'')+'>'+esc(m.name)+'</option>').join('')+'</select></label><div class="a-grid2"><label>新增幾顆<input id="f-repeat-count" type="number" min="1" max="64" value="1"></label><label>起始編號<input id="f-repeat-start" type="number" min="0" value="0"></label></div><label>名稱前綴<input id="f-repeat-base" value="'+esc(chosen.name+'_inst_')+'" spellcheck="false"></label><p class="a-hint">例如 lane 搭配編號會產生 lane0、lane1。統一既有 gen_top 名稱需另外執行「核對 gen_top 名稱」。</p>','預覽新增名稱',()=>{
       const before=JSON.stringify(get()),plan=F.planInstances(get(),$('#f-repeat-module').value,{count:Number($('#f-repeat-count').value),base:$('#f-repeat-base').value,start:Number($('#f-repeat-start').value),numbered:true});
       if(plan.issues.length)throw Error(plan.issues.map(x=>x.message).join('；'));
       const mod=plan.project.modules.find(m=>m.name===plan.added[0].module),params=(mod.parameters||[]).filter(p=>!p.local);
-      h.openDialog('放入 '+plan.added.length+' 顆 instances','<p>保留 '+get().instances.length+' 顆既有 instances。以下可逐顆覆寫參數；空白沿用模組預設。</p><div class="a-tablebox"><table class="a-table"><thead><tr><th>新 instance</th>'+params.map(p=>'<th>'+esc(p.name)+'<small>預設 '+esc(p.value)+'</small></th>').join('')+'</tr></thead><tbody>'+plan.added.map(i=>'<tr><td><code>'+esc(i.name)+'</code></td>'+params.map(p=>'<td><input data-r119-inst="'+esc(i.id)+'" data-r119-param="'+esc(p.name)+'" aria-label="'+esc(i.name+'.'+p.name)+'" placeholder="模組預設"></td>').join('')+'</tr>').join('')+'</tbody></table></div><div id="r119-repeat-impact" role="status"></div>','放入 Top',()=>{
+      h.openDialog('放入 '+plan.added.length+' 顆方塊','<p>保留 '+get().instances.length+' 顆既有方塊。以下可逐顆覆寫參數；空白沿用模組預設。</p><div class="a-tablebox"><table class="a-table"><thead><tr><th>新方塊</th>'+params.map(p=>'<th>'+esc(p.name)+'<small>預設 '+esc(p.value)+'</small></th>').join('')+'</tr></thead><tbody>'+plan.added.map(i=>'<tr><td><code>'+esc(i.name)+'</code></td>'+params.map(p=>'<td><input data-r119-inst="'+esc(i.id)+'" data-r119-param="'+esc(p.name)+'" aria-label="'+esc(i.name+'.'+p.name)+'" placeholder="模組預設"></td>').join('')+'</tr>').join('')+'</tbody></table></div><div id="r119-repeat-impact" role="status"></div>','放入 Top',()=>{
         if(JSON.stringify(get())!==before)throw Error('專案已變更，請重新預覽。');const next=root.WIUWorkflowR119.namedParameters(plan.project,plan.added,collect());
-        h.commit(()=>h.setProject(next,'graph'),'已放入 '+plan.added.length+' 顆；可一次復原。',{scope:'top',label:'新增 '+plan.added.length+' 顆 instances'});
+        h.commit(()=>h.setProject(next,'graph'),'已放入 '+plan.added.length+' 顆；可一次復原。',{scope:'top',label:'新增 '+plan.added.length+' 顆方塊'});
         h.dialog.close();h.locateInstance?.(plan.added[0].id);
       });
       function collect(){const values={};for(const el of $$('[data-r119-inst]')){values[el.dataset.r119Inst]||={};values[el.dataset.r119Inst][el.dataset.r119Param]=el.value;}return values;}
@@ -223,8 +240,8 @@
     });
     $('#f-repeat-module').addEventListener('change',e=>{$('#f-repeat-base').value=e.target.value+'_inst_';});
   }
-  function parameters(){const p=get(),params=Array.isArray(p.parameters)?p.parameters:Object.entries(p.parameters||{}).map(([name,value])=>({name,value:String(value)}));h.openDialog('Top 參數','<p class="a-note a-warn">Top parameter 和 localparam 會寫入 org 的 module 內、生成區外。每個 instance 的參數覆寫在實例設定中調整。<\/p><p>每行 <code>名稱 = 值<\/code>，例如 <code>DATA_W = 64<\/code>。內部常數可寫 <code>localparam NAME = 值<\/code>。給單個 instance 的覆寫值，請到「放入模組」展開「已放入 Top」，在對應 instance 的「設定」填入。<\/p><textarea id="f-parameters" spellcheck="false">'+esc(params.map(x=>(x.local?'localparam ':'')+x.name+' = '+x.value).join('\n'))+'<\/textarea>','預覽參數',()=>{const rows=$('#f-parameters').value.split(/\n/).filter(x=>x.trim()).map(x=>{const m=/^\s*(?:(localparam|parameter)\s+)?([A-Za-z_][\w$]*)\s*=\s*(.+?)\s*$/.exec(x);if(!m)throw Error('每行需為 名稱 = 值。');const old=params.find(p=>p.name===m[2]);return {...(old||{}),name:m[2],value:m[3],local:m[1]==='localparam'};});if(new Set(rows.map(x=>x.name)).size!==rows.length)throw Error('參數名稱重複。');const p=A.clone(get());p.parameters=rows;const ctx=C.resolveParameters({parameters:C.projectView(p).parameters},{});if(ctx.errors.length)throw Error(ctx.errors.map(x=>x.message||x).join('\n'));applyPlan('核對 Top 參數',{project:p,changes:rows.map(x=>x.name+' = '+x.value),issues:[]},'ports');});}
-  function standard(){const p=A.clone(get()),plan=C.standardNamesPlan(p);const changes=plan.changes||plan.mappings||[];for(const x of changes){const i=p.instances.find(i=>i.id===(x.id||x.instance));if(i){i.name=x.after||x.to||x.name;delete i.nameBinding;}}applyPlan('核對 gen_top 標準 instance 名稱',{project:plan.project||p,changes:changes.map(x=>(x.before||x.from)+' → '+(x.after||x.to||x.name)),issues:(plan.conflicts||[]).map(x=>({...x,severity:'error'}))});}
+  function parameters(){const p=get(),params=Array.isArray(p.parameters)?p.parameters:Object.entries(p.parameters||{}).map(([name,value])=>({name,value:String(value)}));h.openDialog('Top 參數','<p class="a-note a-warn">Top parameter 和 localparam 會寫入 org 的 module 內、生成區外。每個方塊的參數覆寫在方塊設定中調整。<\/p><p>每行 <code>名稱 = 值<\/code>，例如 <code>DATA_W = 64<\/code>。內部常數可寫 <code>localparam NAME = 值<\/code>。給單個方塊的覆寫值，請到「放入模組」展開「已放入 Top」，在對應方塊的「設定」填入。<\/p><textarea id="f-parameters" spellcheck="false">'+esc(params.map(x=>(x.local?'localparam ':'')+x.name+' = '+x.value).join('\n'))+'<\/textarea>','預覽參數',()=>{const rows=$('#f-parameters').value.split(/\n/).filter(x=>x.trim()).map(x=>{const m=/^\s*(?:(localparam|parameter)\s+)?([A-Za-z_][\w$]*)\s*=\s*(.+?)\s*$/.exec(x);if(!m)throw Error('每行需為 名稱 = 值。');const old=params.find(p=>p.name===m[2]);return {...(old||{}),name:m[2],value:m[3],local:m[1]==='localparam'};});if(new Set(rows.map(x=>x.name)).size!==rows.length)throw Error('參數名稱重複。');const p=A.clone(get());p.parameters=rows;const ctx=C.resolveParameters({parameters:C.projectView(p).parameters},{});if(ctx.errors.length)throw Error(ctx.errors.map(x=>x.message||x).join('\n'));applyPlan('核對 Top 參數',{project:p,changes:rows.map(x=>x.name+' = '+x.value),issues:[]},'ports');});}
+  function standard(){const p=A.clone(get()),plan=C.standardNamesPlan(p);const changes=plan.changes||plan.mappings||[];for(const x of changes){const i=p.instances.find(i=>i.id===(x.id||x.instance));if(i){i.name=x.after||x.to||x.name;delete i.nameBinding;}}applyPlan('核對 gen_top 標準方塊名稱',{project:plan.project||p,changes:changes.map(x=>(x.before||x.from)+' → '+(x.after||x.to||x.name)),issues:(plan.conflicts||[]).map(x=>({...x,severity:'error'}))});}
   function deliveryOverview(p,cfg,outs){
     const values=outs.slice(0,3).map(o=>'<code>'+esc(o.port+' = '+o.expr)+'<\/code>（'+(o.defaulted?'預設':'自訂')+'）').join('、')+(outs.length>3?'，其餘 '+(outs.length-3)+' 個請看核對表':'');
     return '<section class="ux-file-purpose" aria-label="正常設計與可選 Empty 的差別"><h3>一般使用，從正常 Top 開始<\/h3><dl><div><dt>正常設計<\/dt><dd><code>'+esc(p.top)+'.v<\/code> ＋子模組，保留你設定的接線。使用 ASIC define；FPGA 模擬再加入 FPGA define。<\/dd><\/div><div><dt>可選 Empty<\/dt><dd><code>'+esc(p.top)+'.empty.v<\/code> 保留同名模組的介面，替換其內部實作；原本的子模組與接線不保留。<code>.output.cfg<\/code> 只設定這份暫代電路'+(values?'；目前為 '+values:'')+'。<\/dd><\/div><\/dl><p class="a-hint">若 '+esc(p.top)+' 被 chip_top 引用，它就是 chip_top 的子模組；Empty 可作為該子模組的暫代版本。正常與 Empty 擇一編譯。單一輸出留空 <code>.pin()<\/code> 是另一件事，仍保留正常模組功能。<\/p><button data-action="bundle-review">核對實際接線、留空與 Empty 值<\/button><\/section>';
@@ -236,7 +253,7 @@
     const val=key=>esc(c[key]);
     const reviewField=(row,i)=>row?.renameReview?'<label><input type="checkbox" data-script-review="'+i+'"> 已確認外部 RTL 與改名後的專案一致。若要用工作包內的 RTL，請清空上方路徑。<\/label>':'';
     const argFields='<label>gen_top 參數（每行一個參數，不加 shell 引號）<textarea id="f-script-gen-args">'+esc(c.genTopArgs.join('\n'))+'<\/textarea><\/label><label>Python 參數（例如 -u，每行一個）<textarea id="f-script-python-args">'+esc(c.pythonArgs.join('\n'))+'<\/textarea><\/label><details><summary>Grid 與共用環境（選用）<\/summary><p>本機執行可留白。Grid 請填會等待工作完成的 launcher；只提交不代表成功。Bash 環境檔會在 worker 載入，產生、編譯與模擬共用此設定。<\/p><label>Launcher 執行檔及參數（每行一個）<textarea id="f-script-launcher">'+esc(c.launcher.join('\n'))+'<\/textarea><\/label><label>Bash 環境設定檔路徑<input id="f-script-env" value="'+esc(c.environmentScript)+'"><\/label><\/details>';
-    h.openDialog('Linux 執行設定','<p>設定會隨專案保存，也會同步到下載的 .sh 與 README。相對路徑以解壓後、與 .sh 同層的資料夾為基準；直接填 Linux 實際路徑。<\/p><div class="ux-script-fields"><label>Top module 名稱<input id="f-script-top" value="'+esc(p.top)+'" spellcheck="false"><\/label><p class="a-hint">這是專案本身的 Top 名稱，會一起更新 RTL、org、cfg 與腳本檔名。<\/p><h3>1. Define 檔案<\/h3><p>留白使用網站下載的檔案；填入路徑則改用指定的 define。外部檔案需與網站 Defines 設定一致。<\/p><label>ASIC／共用 define 路徑<input id="f-script-asic" value="'+val('asicDefine')+'" placeholder="留白：./&lt;top&gt;_asic_define.v" spellcheck="false"><\/label><label>FPGA define 路徑<input id="f-script-fpga" value="'+val('fpgaDefine')+'" placeholder="留白：./&lt;top&gt;_fpga_define.v" spellcheck="false"><\/label><h3>2. 子模組 RTL 來源／link<\/h3><p>一種 module 設定一次，多個 instances 共用。留白使用下載檔；填入完整檔案路徑，腳本會建立 <code>&lt;module&gt;.v<\/code> link。<\/p><div class="a-tablebox"><table class="a-table ux-script-sources"><thead><tr><th>Module／下載來源<\/th><th>外部 RTL 檔案路徑（可留白）<\/th><\/tr><\/thead><tbody>'+used.map((m,i)=>{const row=c.sources.find(r=>r.moduleId?r.moduleId===m.id:r.module===m.name);return '<tr><td><b>'+esc(m.name)+'<\/b><small>'+esc(m.sourceFilename||m.filename||m.name+'.v')+'<\/small><\/td><td><input data-script-source="'+i+'" value="'+esc(row?.path||'')+'" placeholder="例如 ../../blocks/'+esc(m.name)+'/src_rtl/'+esc(m.name)+'.v" spellcheck="false">'+reviewField(row,i)+'<\/td><\/tr>';}).join('')+'<\/tbody><\/table><\/div><h3>3. 外部工具位置<\/h3><label>gen_empty.py 路徑<input id="f-script-empty" value="'+val('genEmpty')+'" spellcheck="false"><\/label><p class="a-hint">預設 ./gen_empty.py 表示你會把自備的工具放在解壓後、與 .sh 同層的資料夾；ZIP 不附這支 Python。<\/p><div class="ux-script-tool-grid"><label>gen_top 執行檔名稱／路徑（不含參數）<input id="f-script-gen-top" value="'+val('genTop')+'" spellcheck="false"><\/label><label>Python 執行檔名稱／路徑（不含參數）<input id="f-script-python" value="'+val('python')+'" spellcheck="false"><\/label><\/div>'+argFields+'<p class="a-hint">例如 python -u：執行檔填 python，參數填 -u。合法路徑可含空白，不要加外層引號；不展開 shell 變數。<\/p><p class="a-hint">路徑會寫入工作包. 網站無法讀取或驗證這些路徑下的 RTL 或 define 檔案.請使用與此專案匯入來源相同的版本。<\/p><\/div>','預覽設定',()=>{
+    h.openDialog('Linux 執行設定','<p>設定會隨專案保存，也會同步到下載的 .sh 與 README。相對路徑以解壓後、與 .sh 同層的資料夾為基準；直接填 Linux 實際路徑。<\/p><div class="ux-script-fields"><label>Top module 名稱<input id="f-script-top" value="'+esc(p.top)+'" spellcheck="false"><\/label><p class="a-hint">這是專案本身的 Top 名稱，會一起更新 RTL、org、cfg 與腳本檔名。<\/p><h3>1. Define 檔案<\/h3><p>留白使用網站下載的檔案；填入路徑則改用指定的 define。外部檔案需與網站 Defines 設定一致。<\/p><label>ASIC／共用 define 路徑<input id="f-script-asic" value="'+val('asicDefine')+'" placeholder="留白：./&lt;top&gt;_asic_define.v" spellcheck="false"><\/label><label>FPGA define 路徑<input id="f-script-fpga" value="'+val('fpgaDefine')+'" placeholder="留白：./&lt;top&gt;_fpga_define.v" spellcheck="false"><\/label><h3>2. 子模組 RTL 來源／link<\/h3><p>一種 module 設定一次，多個方塊共用。留白使用下載檔；填入完整檔案路徑，腳本會建立 <code>&lt;module&gt;.v<\/code> link。<\/p><div class="a-tablebox"><table class="a-table ux-script-sources"><thead><tr><th>Module／下載來源<\/th><th>外部 RTL 檔案路徑（可留白）<\/th><\/tr><\/thead><tbody>'+used.map((m,i)=>{const row=c.sources.find(r=>r.moduleId?r.moduleId===m.id:r.module===m.name);return '<tr><td><b>'+esc(m.name)+'<\/b><small>'+esc(m.sourceFilename||m.filename||m.name+'.v')+'<\/small><\/td><td><input data-script-source="'+i+'" value="'+esc(row?.path||'')+'" placeholder="例如 ../../blocks/'+esc(m.name)+'/src_rtl/'+esc(m.name)+'.v" spellcheck="false">'+reviewField(row,i)+'<\/td><\/tr>';}).join('')+'<\/tbody><\/table><\/div><h3>3. 外部工具位置<\/h3><label>gen_empty.py 路徑<input id="f-script-empty" value="'+val('genEmpty')+'" spellcheck="false"><\/label><p class="a-hint">預設 ./gen_empty.py 表示你會把自備的工具放在解壓後、與 .sh 同層的資料夾；ZIP 不附這支 Python。<\/p><div class="ux-script-tool-grid"><label>gen_top 執行檔名稱／路徑（不含參數）<input id="f-script-gen-top" value="'+val('genTop')+'" spellcheck="false"><\/label><label>Python 執行檔名稱／路徑（不含參數）<input id="f-script-python" value="'+val('python')+'" spellcheck="false"><\/label><\/div>'+argFields+'<p class="a-hint">例如 python -u：執行檔填 python，參數填 -u。合法路徑可含空白，不要加外層引號；不展開 shell 變數。<\/p><p class="a-hint">路徑會寫入工作包. 網站無法讀取或驗證這些路徑下的 RTL 或 define 檔案.請使用與此專案匯入來源相同的版本。<\/p><\/div>','預覽設定',()=>{
       p.top=$('#f-script-top').value.trim();
       const sources=c.sources.filter(r=>!used.some(m=>r.moduleId?m.id===r.moduleId:m.name===r.module));
       for(const [i,m] of used.entries()){
@@ -361,7 +378,7 @@
       warnings:uniqueIssues(issues.filter(i=>i.severity==='warning')),...extra};
   }
   function normalTopFile(){
-    const p=get();return {path:p.top+'.v',text:C.exportVerilog(p),description:'目前組態的 Top 接線。編譯時請一併提供子模組 RTL 與相同的 Defines。'};
+    const p=get();return {path:(root.WIUArchitectureActions?.filename?.(p)||p.top)+'.v',text:C.exportVerilog(p),description:'目前組態的 Top 接線。編譯時請一併提供子模組 RTL 與相同的 Defines。'};
   }
   function orgFile(){
     const p=get();return {path:p.top+'.v.org',text:K.org(p),description:'目前組態的 gen_top 輸入。請在 Linux 使用相符的子模組來源與 Defines。'};
@@ -408,7 +425,7 @@
   function repair(issue){
     const code=issue.code||'',ref=issue.ref;
     if(code==='MULTIPLE_DRIVERS'&&ref?.drivers?.length)return root.WIUCheckDisplay.driverButtons(issue,esc);
-    if(code==='COMPANY_NO_INSTANCES')return get().modules.length?button('flow-instances','加入實例'):button('wb-add','新增子模組');
+    if(code==='COMPANY_NO_INSTANCES')return get().modules.length?button('flow-instances','加入方塊'):button('wb-add','新增子模組');
     if(code==='COMPANY_PROFILES'||/^PROFILE_/.test(code))return button('bundle-profile-options','管理組態');
     if(/^COMPANY_SCRIPT_/.test(code))return button('bundle-script-settings','修改工具路徑');
     if(['COMPANY_MODE_CFG','STUB_OUTPUT','STUB_DUPLICATE','STUB_EXPRESSION','STUB_CYCLE'].includes(code)){
@@ -417,7 +434,7 @@
     if(code==='STUB_TOP')return button('project-name','修改 Top 名稱');
     if(['STUB_RANGE','STUB_DIRECTION','STUB_PORT','STUB_DUPLICATE_PORT'].includes(code))return button('wb-open','編輯 Top 介面',{attrs:'data-id="top"'});
     if(['BUNDLE_TOP_PARAMETER','ORG_TOP_PARAMETERS','STUB_PARAMETER'].includes(code))return button('flow-parameters','編輯 Top 參數');
-    if(code==='BUNDLE_INSTANCE_NAME')return button('flow-standard-names','核對實例名稱');
+    if(code==='BUNDLE_INSTANCE_NAME')return button('flow-standard-names','核對方塊名稱');
     if(['COMPANY_MODE_DEFINES','COMPANY_MODE_ORG','STUB_CONFIG','BUNDLE_MACRO_STATE','BUNDLE_MODE_SELECTOR'].includes(code)||ref?.type==='defines')return button('defines-open','編輯 Defines');
     if(['COMPANY_MULTI_MODULE','COMPANY_MODE_SOURCES'].includes(code)||/(?:缺少.+RTL\s*原始碼|Missing.+RTL)/i.test(issue.message||''))return button('import-rtl','匯入來源');
     if(ref?.type&&['net','module','assign','instance','connection','advanced','prelude','top'].includes(ref.type))
@@ -458,10 +475,10 @@
   function normalDelivery(row){
     const p=get(),disabled=!!row.errors.length;
     const noChild=!p.instances.length,hasLogic=p.nets.length||p.assigns?.length||p.advanced||p.prelude;
-    const child=noChild?'<h3>Top 尚未放入實例</h3><p>'+esc(p.top)+'.v 不含任何子模組. '+(p.modules.length?'可先下載子模組, 或加入 Top 再接線.':'請先建立或匯入子模組.')+'</p>'+(p.modules.length?childArea(p):button('wb-add','新增子模組',{primary:true})+button('import-rtl','匯入 RTL')):'';
-    return child+'<h3>'+esc(p.top)+'.v</h3><p>'+(noChild?(hasLogic?'保留 Top 現有宣告與邏輯, 不含子模組實例.':'只有 Top 外殼, 不含子模組與接線.'):'保留完整 Top 接線. 編譯時需另備子模組 RTL 和相同的 Defines.')+'</p>'+
+    const child=noChild?'<h3>Top 尚未放入方塊</h3><p>'+esc(p.top)+'.v 不含任何子模組. '+(p.modules.length?'可先下載子模組, 或加入 Top 再接線.':'請先建立或匯入子模組.')+'</p>'+(p.modules.length?childArea(p):button('wb-add','新增子模組',{primary:true})+button('import-rtl','匯入 RTL')):'';
+    return child+'<h3>'+esc(p.top)+'.v</h3><p>'+(noChild?(hasLogic?'保留 Top 現有宣告與邏輯, 不含子模組方塊.':'只有 Top 外殼, 不含子模組與接線.'):'保留完整 Top 接線. 編譯時需另備子模組 RTL 和相同的 Defines.')+'</p>'+
       blockers(row.errors)+'<div class="a-actions">'+
-      button('delivery-normal-download',noChild?(hasLogic?'仍下載 0 實例 Top':'仍下載空 Top'):'下載 Top RTL',{primary:!noChild,disabled})+
+      button('delivery-normal-download',noChild?(hasLogic?'仍下載 0 方塊 Top':'仍下載空 Top'):'下載 Top RTL',{primary:!noChild,disabled})+
       button('delivery-normal-preview','預覽與複製',{disabled})+'</div>'+notices(row.warnings)+(noChild?'':childArea(p))+
       details('其他格式與專案備份','<p>一般下載保留產生器註解。需要精簡檔案時，可另外下載不含產生器與線路註解的版本。</p><div class="a-actions">'+
         button('download-output','下載精簡 .v',{disabled,attrs:'data-kind="verilog"'})+button('save','儲存可續編專案 .wiu.json')+'</div>');
@@ -477,14 +494,14 @@
       button('download-output','下載 Define 檔',{disabled:D.validate(p.defineConfig).some(i=>i.severity==='error'),attrs:'data-kind="defines"'})+'</div>'+
       (raw?'<p>進階原文需要另外核對，候選檔須交由外部工具驗證。</p>'+button('download-raw','確認並下載含原文的候選檔…',{disabled:!rawReady}):'')+
       notices(row.warnings)+details('格式、原始指令與相容性','<div class="a-actions"><button data-tab="advanced">編輯 org 格式與原文</button>'+
-      (p.originalOrg?button('original-org','下載匯入時的原始 org'):'')+button('flow-standard-names','核對實例名稱')+'</div>'+
+      (p.originalOrg?button('original-org','下載匯入時的原始 org'):'')+button('flow-standard-names','核對方塊名稱')+'</div>'+
       compatibilityNotices(p).map(i=>'<p><code>'+esc(i.ref)+'</code>　'+esc(i.message)+'</p>').join(''));
   }
   function emptyFiles(){
     const p=get(),result=K.stub(p);return [
       {path:p.top+'.empty.v',text:result.verilog,description:'網站生成的目前組態 Empty RTL；與正常 Top 同名，編譯時擇一。'},
       {path:p.top+'.output.cfg',text:result.configText,description:'供外部 gen_empty 使用的輸出覆寫；未列出的輸出預設接 0。'},
-      {path:'README.md',text:'# '+p.top+' Empty\n\n此包由 WrapItfUp 網站生成，尚未執行外部 gen_empty、編譯或模擬。\n\n- '+p.top+'.empty.v：目前單一組態的暫代 Top，保留對外介面，內部不包含原始 instances 與接線。\n- '+p.top+'.output.cfg：外部 gen_empty 輸出覆寫；沒有列出的 output 預設接 0。\n- 正常 Top 與 Empty 為同名模組，請擇一編譯。\n- 需要 ASIC／FPGA 分支與外部工具鏈執行腳本，請下載 Linux 工作包。\n',description:'Empty 使用方式'}
+      {path:'README.md',text:'# '+p.top+' Empty\n\n此包由 WrapItfUp 網站生成，尚未執行外部 gen_empty、編譯或模擬。\n\n- '+p.top+'.empty.v：目前單一組態的暫代 Top，保留對外介面，內部不包含原始方塊與接線。\n- '+p.top+'.output.cfg：外部 gen_empty 輸出覆寫；沒有列出的 output 預設接 0。\n- 正常 Top 與 Empty 為同名模組，請擇一編譯。\n- 需要 ASIC／FPGA 分支與外部工具鏈執行腳本，請下載 Linux 工作包。\n',description:'Empty 使用方式'}
     ];
   }
   function emptyDelivery(row){
@@ -517,8 +534,8 @@
         button('bundle-cfg-import','貼上 output.cfg',{disabled:!outputCount})+'</div>'+
         (!disabled?deliveryOverview(p,cfg,row.validation.outputs||[]):'<p>修正上述項目後即可核對完整接線。</p>')+
         '<p>未列的輸出預設為 0。即使所有輸出都接 0，仍需保留空 cfg。</p>')+
-      details('組態、Defines 與實例名稱','<div class="a-actions">'+button('defines-open','編輯 Defines')+
-        button('bundle-profile-save','保存組態快照')+button('flow-standard-names','核對實例名稱')+'</div>'+
+      details('組態、Defines 與方塊名稱','<div class="a-actions">'+button('defines-open','編輯 Defines')+
+        button('bundle-profile-save','保存組態快照')+button('flow-standard-names','核對方塊名稱')+'</div>'+
         profilesHtml(cfg),'id="ux-bundle-profile-options"');
   }
   function bundle(){
@@ -529,12 +546,12 @@
     const siteWarnings=warnings.length?details('查看 '+warnings.length+' 項提醒',warnings.map(i=>'<p>'+esc(root.WIUCheckDisplay.message(i))+'</p>').join('')):'';
     const siteKeys=new Set(warnings.map(issueKey));
     const specific={...selected,warnings:selected.warnings.filter(i=>!siteKeys.has(issueKey(i)))};
-    return '<div class="wiu-delivery"><div class="wiu-delivery-title"><h2>匯出</h2><span><code>'+esc(p.top)+'</code> · '+p.instances.length+' 個實例 · '+p.modules.length+' 個模組定義</span>'+button(h.isPractice()?'wb-practice-save':'save','儲存可續編專案 .wiu.json')+'</div>'+
+    return '<div class="wiu-delivery"><div class="wiu-delivery-title"><h2>匯出</h2><span><code>'+esc(p.top)+'</code> · '+p.instances.length+' 個方塊 · '+p.modules.length+' 個模組定義</span>'+button(h.isPractice()?'wb-practice-save':'save','儲存可續編專案 .wiu.json')+'</div>'+
       '<section class="wiu-site-check"><div><b>網站接線檢查</b><button type="button" data-action="review-queue">'+counts.text+'</button><span>外部編譯 / 模擬未執行</span></div>'+siteWarnings+'</section>'+
       '<div class="wiu-delivery-content"><nav aria-label="選擇匯出內容">'+rows.map(r=>{
         const count=r.errors.length;
         const stat=root.WIUCheckDisplay.counts(r.errors);
-        const state=r.deferred?'點選檢查':count?[stat.errors?stat.errors+' 項阻擋':'',stat.pending?stat.pending+' 待接':''].filter(Boolean).join(' · '):(!p.instances.length&&r.id==='rtl'?'0 實例 · 先選擇內容':'可下載');
+        const state=r.deferred?'點選檢查':count?[stat.errors?stat.errors+' 項阻擋':'',stat.pending?stat.pending+' 待接':''].filter(Boolean).join(' · '):(!p.instances.length&&r.id==='rtl'?'0 方塊 · 先選擇內容':'可下載');
         return '<button type="button" data-action="delivery-purpose" data-id="'+r.id+'" aria-pressed="'+(selected===r)+'"><strong>'+r.label+'</strong><small class="'+(r.deferred?'deferred':count?'blocked':'ready')+'">'+state+'</small></button>';
       }).join('')+'</nav><section aria-label="'+selected.label+'">'+show[deliveryPurpose](specific)+'</section></div>'+
       '<p class="wiu-delivery-hint">各檔案分別檢查下載條件. 外部 gen_top / gen_empty 尚未執行. 需保留接線與圖面供下次編輯時, 請另存 .wiu.json.</p></div>';

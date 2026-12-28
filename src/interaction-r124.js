@@ -1,7 +1,7 @@
 (function(root){'use strict';
 const W=()=>root.WIUWorkbook||(typeof require==='function'?require('./workbook'):null);
 const C=()=>root.WIUCore||(typeof require==='function'?require('./assembly-core'):null);
-function disclosures(raw){return Object.fromEntries(Object.entries(raw||{}).filter(([key,value])=>typeof value==='boolean'&&(key.startsWith('module:')||['design','recovered'].includes(key))));}
+function disclosures(raw){return Object.fromEntries(Object.entries(raw||{}).filter(([key,value])=>typeof value==='boolean'&&(key.startsWith('module:')||['design','recovered','modules'].includes(key))));}
 function disclosureOpen(state,key,search=false){return Object.hasOwn(state||{},key)?state[key]:!!search;}
 function nameError(project,id,value){
  const name=String(value).trim();

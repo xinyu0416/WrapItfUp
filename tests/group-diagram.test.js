@@ -32,10 +32,11 @@ test('group view keeps opposite sides distinct, while the instance map merges re
   assert.equal(merged[0].groups.size,3);
   const reverse=merged[0].members.find(m=>m.net==='link_2_p1');
   assert.deepEqual([reverse.from.key,reverse.to.key],['u1::out_p1','u0::in_p1']);
-  assert.match(map.svg,/u_cell_p0 ↔ u_cell_p1 · 5 nets/);
+  assert.match(map.svg,/個方塊<\/text>/);
+  assert.match(map.svg,/u_cell_p0 ↔ u_cell_p1 · 5 條線/);
   const hide=new Set(m.groups.filter(g=>g.key!==e.a.key&&g.key!==e.b.key).map(g=>g.key));
   const selected=diagram.draw(m,hide);
-  assert.equal(selected.count,1);assert.match(selected.svg,/u_cell_p0 \/ Bus → u_cell_p1 \/ Bus · 3 nets/);
+  assert.equal(selected.count,1);assert.match(selected.svg,/u_cell_p0 \/ Bus → u_cell_p1 \/ Bus · 3 條線/);
   assert.doesNotMatch(selected.svg,/<title>[^<]*u_cell_p2/);
   assert.deepEqual(diagram.blockMap(m,hide).scene.edges[0].nets,e.nets);
   hide.add(e.a.key);assert.equal(diagram.draw(m,hide).count,0);assert.equal(JSON.stringify(p),original);
@@ -97,9 +98,12 @@ test('an internal group loop uses distinct pins, and disjoint selections remain 
   const included=()=>build(p).edges.some(e=>e.a!==e.b&&e.nets.has('link_1_p1'));
   bind('u1','in_p1','link_1_p1[6]');assert.ok(included());
   bind('u1','in_p1','link_1_p1[0]');assert.ok(included());
-  for (const expr of ['link_1_p1[4]', 'link_1_p1[10]', '~link_1_p1']) {
+  for (const expr of ['link_1_p1[4]', 'link_1_p1[10]']) {
     bind('u1','in_p1',expr);assert.equal(included(),false);
   }
+  bind('u1','in_p1','~link_1_p1');
+  const links=build(p).edges.filter(e=>e.a!==e.b&&e.nets.has('link_1_p1'));
+  assert.ok(links.length&&links.every(e=>e.logic&&e.expression==='~link_1_p1'));
 });
 
 test('group panel exports only selected interfaces and keeps all edits in display state',async()=>{
@@ -111,25 +115,30 @@ test('group panel exports only selected interfaces and keeps all edits in displa
     commit:groupDiagram=>{view={...p,workbook:{...p.workbook,groupDiagram}};},
     download:(...args)=>downloads.push(args)
   });
-  assert.match(ui.render(),/顯示的 Group/);
+  assert.match(ui.render(),/顯示的分組/);
   assert.match(ui.render(),/展開全部介面/);
   listeners.click({preventDefault(){},target:{closest:()=>({dataset:{archAction:'toggle-map'}})}});
   ui.selectAll(false);
   const empty=ui.render();
   assert.match(empty,/0 組介面/);
-  for(const format of ['svg','png'])assert.ok(empty.includes('data-arch-action="'+format+'" disabled'));
-  await ui.exportPicture('svg');assert.equal(downloads.length,0);
+  // The picture toolbar owns Copy only. PNG and SVG share its readiness
+  // guard and are launched from the common export menu.
+  assert.doesNotMatch(empty,/data-arch-action="(?:svg|png)"/);
+  assert.match(empty,/data-arch-action="copy"[^>]* disabled/);
+  for(const format of ['svg','png'])await ui.exportPicture(format);
+  assert.equal(downloads.length,0);
   const e=build(p).edges.find(e=>e.a.instance==='u_cell_p0'&&e.b.instance==='u_cell_p1');
   const choose=key=>listeners.change({target:{hasAttribute:name=>name==='data-arch-visible',dataset:{archVisible:key},checked:true}});
   choose(e.a.key);assert.match(ui.render(),/0 組介面/);
   choose(e.b.key);
   const preview=ui.render();assert.match(preview,/1 組介面/);
-  assert.doesNotMatch(preview,/data-arch-action="(?:svg|png)" disabled/);
+  assert.match(preview,/data-arch-action="copy"/);
+  assert.doesNotMatch(preview,/data-arch-action="copy"[^>]* disabled/);
   await ui.exportPicture('svg');
   assert.equal(downloads.length,1);assert.equal(downloads[0][0],p.top+'-groups.svg');
   const svg=downloads[0][1];
   assert.equal(svg,diagram.draw(build(p),new Set(ui.getHidden())).svg);
-  assert.match(svg,/u_cell_p0 \/ Bus → u_cell_p1 \/ Bus · 3 nets/);
+  assert.match(svg,/u_cell_p0 \/ Bus → u_cell_p1 \/ Bus · 3 條線/);
   assert.doesNotMatch(svg,/data-arch-edge|<title>[^<]*u_cell_p2/);
   assert.equal(JSON.stringify(p),before);
 });

@@ -70,3 +70,9 @@
 .r132-endpoint-list{display:grid;gap:7px;max-height:60vh;overflow:auto}.r132-endpoint-list button{text-align:left;padding:12px;background:#f7faf9;border:1px solid #ccd9d6;border-radius:6px}.r132-endpoint-list small{display:block;margin-top:6px}
 .wb-canvas .r132-located{outline:3px solid #dc870b!important;outline-offset:5px;background:#fff1b9!important;z-index:15!important;box-shadow:0 0 0 9px #fff7dcbb!important}
 .wb-canvas .r132-located-block{outline:2px solid #d49431!important;outline-offset:8px}
+
+/* At the Nets jump, reserve space for the sticky selection column and
+   all three editable columns side by side on a 390 px screen. */
+@media(max-width:410px){
+ body .fg-shell .fg-panel .r146-table-box .r132-review-table th:nth-child(5){width:21%!important}
+}

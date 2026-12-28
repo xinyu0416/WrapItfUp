@@ -135,7 +135,7 @@ function sceneKey(p){
  const modules=usedModules(p).map(({id,name,ports,parameters})=>({id,name,ports,parameters}));
  const ids=new Set(['top',...modules.map(m=>m.id)]),wb=p.workbook||{};
  const diagrams=Object.fromEntries(Object.entries(wb.diagrams||{}).filter(([id])=>ids.has(id)));
- return JSON.stringify({top:p.top,parameters:p.parameters,modules,instances:p.instances,nets:p.nets,connections:p.connections,assigns:p.assigns,defineConfig:p.defineConfig,workbook:{diagrams,...Object.fromEntries(['graphPositions','topPortY','wireRoutes','topStyle','graphAutoR99','instanceLayouts','routingSpace','routingCorridorPass','topPortSideCopies','wireLabels'].map(k=>[k,wb[k]]))}});
+ return JSON.stringify({top:p.top,parameters:p.parameters,modules,instances:p.instances,nets:p.nets,connections:p.connections,assigns:p.assigns,defineConfig:p.defineConfig,workbook:{diagrams,blockTitles:wb.displayNames?.blocks,...Object.fromEntries(['graphPositions','topPortY','wireRoutes','topStyle','graphAutoR99','instanceLayouts','routingSpace','routingCorridorPass','topPortSideCopies','wireLabels'].map(k=>[k,wb[k]]))}});
 }
 function peek(p){return sceneCache.get(sceneKey(p));}
 function prime(p,scene){sceneCache.set(sceneKey(p),scene);while(sceneCache.size>4)sceneCache.delete(sceneCache.keys().next().value);return scene;}
@@ -482,10 +482,12 @@ function create(project,{fast=false,full=false,layoutOnly=false}={}){
  // Block, labels and port glyphs together, not just the backing rectangle.
  const paintFor=(owner,fn)=>paint.push(()=>{const start=items.length;fn();for(let j=start;j<items.length;j++)items[j].ownerInstance=owner;});
  for(const b of placed){const {instance:i,module:m,x,y,width:bw}=b;
+  const alias=project.workbook?.displayNames?.blocks?.[i.id],heading=alias??m.name;
+  const titleSize=alias?Math.min(17,17*(bw-34)/Math.max(1,measure(heading,'bold 17px')*1.1)):17;
   if(b.shape==='bar'){
    paintFor(i.id,()=>{
     rect(x,y,bw,b.height,{fill:'#ffffff',weight:1.4,role:'instance',instance:i.id});
-    text(m.name,x+18,y+25,'start',{size:17,bold:true,role:'module-name'});text(i.name+' · 水平長條',x+18,y+45,'start',{size:11,color:muted,role:'instance-name'});
+    text(heading,x+18,y+25,'start',{size:titleSize,bold:true,role:'module-name'});text(i.name+' · 水平長條',x+18,y+45,'start',{size:11,color:muted,role:'instance-name'});
     b.parameterRows.forEach((r,j)=>text(r.text,x+18,y+68+j*21,'start',{size:11,color:muted,role:'instance-parameter',instance:i.id,parameter:r.name,source:r.source}));
     for(const g of b.barGroups){const gy=g.side==='top'?y+b.headerHeight:y+b.height-b.detailHeight+8;
      text(g.name+' · '+g.members.length+' pins',x+g.x+6,gy,'start',{size:12,bold:true,role:'bar-group-name'});
@@ -507,7 +509,7 @@ function create(project,{fast=false,full=false,layoutOnly=false}={}){
    }
    continue;
   }
-  paintFor(i.id,()=>{rect(x,y,bw,b.height,{fill:'#ffffff',weight:1.4,role:'instance',instance:i.id});rect(x,y,bw,54,{fill:style.monochrome?'#eeeeee':'#f0ecf4',role:'instance-header'});text(m.name,x+16,y+20,'start',{size:17,bold:true,role:'module-name'});text(i.name,x+16,y+41,'start',{size:11,color:muted,role:'instance-name'});});
+  paintFor(i.id,()=>{rect(x,y,bw,b.height,{fill:'#ffffff',weight:1.4,role:'instance',instance:i.id});rect(x,y,bw,54,{fill:style.monochrome?'#eeeeee':'#f0ecf4',role:'instance-header'});text(heading,x+16,y+20,'start',{size:titleSize,bold:true,role:'module-name'});text(i.name,x+16,y+41,'start',{size:11,color:muted,role:'instance-name'});});
   if(b.parameterRows.length)paintFor(i.id,()=>{
    b.parameterRows.forEach((r,j)=>text(r.text,x+16,y+70+j*21,'start',{size:11,color:r.error?(style.monochrome?'#222222':'#9b302b'):muted,role:'instance-parameter',instance:i.id,parameter:r.name,source:r.source}));
    line(x+12,y+54+b.parameterHeight,x+bw-12,y+54+b.parameterHeight,{color:style.monochrome?'#bbbbbb':'#ddd6e4'});

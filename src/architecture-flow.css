@@ -1,0 +1,51 @@
+
+/* One drawing surface, with the same tools in system and Top views. */
+body .sy-overview>.sy-tools,body .sy-overview .sy-body>.sy-side,body .sy-overview .sy-head .studio-detail{display:none!important}
+body .fg-shell .sy-overview .sy-body{grid-template-columns:minmax(0,1fr)!important;display:flex!important;flex:1;min-height:0}
+body .fg-shell .sy-overview .sy-body>.sy-stage{padding:0!important;overflow:hidden;flex:1;min-width:0;display:flex!important;flex-direction:column;height:100%;min-height:0}
+body .fg-shell .sy-overview .r141-architecture{display:flex;flex-direction:column;flex:1;min-height:0}
+body .fg-shell .sy-overview .r141-architecture .r141-workspace{height:auto!important;max-height:none;min-height:0;flex:1;border:0}
+body .fg-shell .sy-overview .r141-toolbar{display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:4px 10px}
+body .fg-shell .r141-toolbar .flow-layers{display:inline-flex;gap:0;min-width:0;flex-wrap:wrap;align-items:center}
+body .fg-shell .r141-toolbar .flow-layers button{border-color:transparent!important;border-radius:3px!important;min-height:29px;font-size:13px!important;box-shadow:none}
+body .fg-shell .r141-toolbar .flow-layers button[aria-pressed=true]{background:#d9f1eb!important;color:#00584d!important;font-weight:650}
+body .fg-shell .r141-toolbar select{min-height:30px;height:31px;font-size:13px;max-width:min(185px,46vw)}
+body .fg-shell .r141-toolbar select[data-flow-mode]{font-weight:650;width:auto;color:#16435c}
+body .fg-shell .r141-picture [data-arch-edge]:is(:hover,:focus-visible) text{fill:#a54106;text-decoration:underline}
+body .fg-shell .r141-picture [data-arch-edge]:is(:hover,:focus-visible) [data-group-wire]{stroke:#b34807;stroke-width:4px}
+body .fg-shell .r141-selection .flow-primary{background:#00675f;color:white}
+body .fg-shell .r141-details p{white-space:normal;overflow-wrap:anywhere}
+body .fg-shell .r141-toolbar .r141-filter-content{z-index:80}
+body .fg-shell .sy-overview .sy-stage:has(.r141-filter[open]){overflow:visible}
+@media(max-width:740px){
+body .fg-shell .sy-overview .sy-head .sy-pg{flex-wrap:wrap}
+body .fg-shell .sy-overview .r141-workspace .r141-picture{min-height:0;flex:1;height:auto}
+body .fg-shell .r141-workspace .r141-details{max-height:45%}
+body .fg-shell .r141-toolbar .flow-layers{order:5;flex:1 0 100%}
+body .fg-shell .r141-toolbar .flow-layers button{font-size:12px!important}
+}
+
+
+body .fg-shell .flow-enter{display:none!important}
+body .fg-shell .r141-toolbar .flow-layers{flex-shrink:0}
+@media(max-width:850px){
+ body .fg-shell .r141-toolbar .flow-layers{flex-shrink:1}
+ body .fg-shell .r141-details .flow-enter{display:block!important}
+ body .fg-shell .r141-toolbar .flow-layers button{padding-inline:5px!important}
+ body .fg-shell .r141-toolbar [data-arch-pick]{width:120px!important}
+ body .fg-shell .sy-overview .sy-head .sy-pg{display:flex;gap:0}
+ body:has(.wiu-main.h-head) .fg-panel .wiu-top-tabs .studio-system{display:inline-flex!important}
+ body .fg-shell .r141-details .r149-arch-jump{display:flex;flex-wrap:wrap}
+}
+/* Filters remain visible over a narrow or right-aligned drawing. */
+body .fg-shell .r141-filter[open] .r141-filter-content{position:fixed!important;left:auto!important;right:16px;top:clamp(146px,21vh,200px);max-height:calc(100dvh - 212px);overflow:auto}
+body .fg-shell .r141-filter-tools{flex-wrap:wrap}
+@media(max-width:740px){
+ body .fg-shell .r141-toolbar select[data-flow-mode]{max-width:90px!important}
+ body .fg-shell .r141-toolbar select[data-arch-pick]{max-width:99px!important}
+ body .fg-shell .r141-filter .r141-filter-content{position:fixed!important;left:10px!important;right:10px!important;top:155px!important;width:calc(100vw - 24px)!important;min-width:0}
+ body .fg-shell .r141-filter[open] .r141-filter-content{top:32vh!important;right:10px!important;max-height:64dvh}
+ body .fg-shell .r141-filter-tools input{flex-basis:100%;width:100%;min-height:34px}
+ body .fg-shell .r141-filter-tools button{padding:5px!important;font-size:12px!important}
+ body .fg-shell .r141-filter .r141-choices{max-height:37dvh!important;overflow:auto}
+}

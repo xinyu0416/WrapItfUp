@@ -10,22 +10,21 @@ const actions=s=>Array.from(s.matchAll(/data-action="([^"]+)"/g),m=>m[1]);
 const selected=s=>actions([...s.matchAll(/<button[^>]*aria-current="page"[^>]*>/g)].map(m=>m[0]).join(' '));
 test('view order and active destination survive collapsing the rail',()=>{
  const p=example();
- for(const [tab,view,action] of [['graph','graph','wb-graph'],['groupGraph','groupGraph','group-view'],['connections','table','graph-table'],['connections','multi','ports-view']]){
+ for(const [tab,view,action] of [['graph','graph','group-view'],['groupGraph','groupGraph','group-view'],['connections','table','graph-table'],['connections','multi','graph-table']]){
   const side=V.rail(p,'top','assembly',{tab,connectionView:view,multi:true}).split('</nav>')[0];
-  const tabs=UI.tabs(view,false,true).split('</div>')[0];
-  assert.deepEqual(actions(side),['group-view','wb-graph','graph-table','ports-view','wb-open']);
-  assert.deepEqual(actions(tabs),actions(side));
-  for(const s of [tabs,side])assert.deepEqual(selected(s),[action]);
+  assert.deepEqual(actions(side),['group-view','graph-table']);
+  assert.deepEqual(selected(side),[action]);
+  if(tab==='connections')assert.ok(UI.tabs(view,false,true).includes('value="'+view+'" selected'));
  }
 });
 test('sheets select one definition, and filtering modules retains navigation and the top sheet',()=>{
  const p=example();
  const sheet=V.rail(p,p.modules[0].id,'diagram',{tab:'connections'});
- assert.deepEqual(selected(sheet),['wb-open']);
+ assert.deepEqual(selected(sheet),['group-view','wb-open']);
  assert.ok(sheet.includes('data-id="'+p.modules[0].id+'" aria-current="page"'));
  const empty=V.rail(p,'top','diagram',{tab:'graph',query:'z_nonexistent'});
  assert.ok(empty.includes('沒有符合的模組'));
- assert.ok(empty.includes('data-id="top" aria-current="page"'));
+ assert.deepEqual(selected(empty),['group-view']);
  assert.ok(actions(empty).includes('graph-table'));
  assert.ok(!actions(empty).includes('ports-view'));
 });
@@ -56,14 +55,14 @@ test('auto routing is a direct preview action and the lesson is visible on a bla
  assert.ok(toolbar.indexOf('graph-optimize')<toolbar.indexOf('id="layout"'));
  assert.match(toolbar,/先預覽自動走線/);
  const home=V.home({modules:[],nets:[],instances:[]});
- assert.deepEqual(actions(home).slice(0,4),['wb-start-design','import-rtl','load','first-wire']);
+ assert.deepEqual(actions(home).slice(0,5),['wb-start-design','quick-link','import-rtl','load','first-wire']);
  assert.equal(actions(UI.header({working:false,version:'r160'})).filter(a=>a==='tool-directory').length,1);
 });
 
 test('nested views use local ports, exclude project commands and restrict Enter shortcuts',()=>{
  const nav=UI.designNav('stage_2','top','assembly',{nested:true,tab:'graph'});
- assert.ok(nav.includes('邊界接腳')&&!nav.includes('Top 對外接腳'));
- assert.deepEqual(selected(nav),['wb-graph']);
+ assert.deepEqual(actions(nav),['group-view','graph-table']);
+ assert.deepEqual(selected(nav),['group-view']);
  const tools=E.tools({nested:true});
  assert.match(tools,/data-tool-action="h-up"/);
  assert.match(tools,/data-tool-tab="ports"/);

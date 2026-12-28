@@ -21,6 +21,8 @@
 .a-dialog .r149-grid .a-table{white-space:normal;overflow-wrap:anywhere}
 .a-dialog .r149-note{font-size:14px;color:#1c433a;background:#f0f7f4;border-left:3px solid #277859;padding:10px 13px;margin:12px 0}
 .a-dialog .r149-note strong{font-variant-numeric:tabular-nums}
+.a-dialog .r149-note[data-invalid]{background:#fff4ed;color:#873607;border-color:#b4490c;overflow-wrap:anywhere}
+.a-dialog #r166-import-mode{max-width:min(60vw,34rem)}
 .a-dialog .r149-domain{padding:8px 0;border-bottom:1px solid var(--a-line,#dae3e0)}
 .a-dialog .r149-domain>strong{flex:1 0 130px;min-width:0;overflow-wrap:anywhere}
 .a-dialog .r149-domain button{overflow-wrap:anywhere;white-space:normal}

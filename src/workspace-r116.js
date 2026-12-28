@@ -96,9 +96,9 @@ if(native){
  const add=button('＋ 左側接腳',()=>root.WIUSignalTable.addSide('left'),'在左側新增接腳，方向預設為 IN');
  const right=button('＋ 右側接腳',()=>root.WIUSignalTable.addSide('right'),'在右側新增接腳，方向預設為 OUT');
  const gap=button('＋ 間隔',()=>root.WIUSignalTable.spacer(),'在選取列後插入空白間隔，不產生 RTL');
- const grp=$('#addGroupInline');text(grp,'＋ 群組');
+ const grp=$('#addGroupInline');text(grp,'＋ 分組');
  const create=group('module-create');create.append(add,right,gap,grp);
- const props=$('#toggleInspector');text(props,'接腳屬性');props.title='檢視或變更選取接腳的方向、群組、條件與外觀';
+ const props=$('#toggleInspector');text(props,'接腳屬性');props.title='檢視或變更選取接腳的方向、分組、條件與外觀';
  const rtl=$('#r69-diagram-rtl');text(rtl,'RTL 預覽');
  $('#workbench').after($('#rtlPanelResizer'),$('#rtlPanel'));text($('#rtlCopy'),'複製介面宣告');
  rtl.title='展開介面 RTL，複製或下載宣告';
@@ -107,7 +107,7 @@ if(native){
  exitPreview.classList.add('module-preview-back');
  const exitFocus=button('結束專注',focus,'Esc 返回一般工作區');
  exitFocus.classList.add('module-focus-back');
- const showGroups=$('#toggleGroups');text(showGroups,'管理群組');
+ const showGroups=$('#toggleGroups');text(showGroups,'管理分組');
  const focusBtn=button('專注編輯',focus,'收合側欄，Esc 返回');focusBtn.dataset.r110Focus='';
  focusBtn.setAttribute('aria-pressed',String(d.body.classList.contains('r110-focus')));
  const names=$('[data-port-command="names"]');if(names)names.onclick=()=>root.WIUProjectHost.pastePortText();

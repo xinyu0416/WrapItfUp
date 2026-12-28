@@ -1,0 +1,35 @@
+/* r169 — keep the same two destinations on every editable surface. */
+body.wb-active.narrow169:not(:has(.modules169[open],.wb-recovered)) {--wb-rail:94px!important}
+body.wb-active .wb-rail .main169{display:grid!important;grid-template-columns:1fr!important;gap:4px;padding:0 0 8px!important;margin:0!important}
+body.wb-active .wb-rail .main169 button{display:flex!important;align-items:center;justify-content:flex-start;gap:8px;font-size:14px!important;height:36px!important;padding:0 12px!important;width:100%!important}
+body.wb-active .main169 .wiu-icon{width:17px!important;height:17px!important;display:inline-block!important}
+#presentation[aria-hidden="true"]{visibility:hidden}
+.wiu-logo-mark{display:flex}
+body .modules169{border-top:1px solid #d9e1e6;padding:5px 0;color:#40566a}
+body .modules169>summary{display:flex;align-items:center;gap:5px;cursor:pointer;padding:8px 4px;font-size:13px;white-space:nowrap;line-height:18px}
+body .modules169>summary:before{content:"";width:6px;height:6px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(-45deg);margin:0 3px}
+body .modules169[open]>summary:before{transform:rotate(45deg)}
+body .modules169>summary span{font-variant-numeric:tabular-nums;font-size:12px}
+body .modules169 .h-children button{display:grid!important;height:auto!important;grid-template-columns:minmax(0,1fr) 14px!important;padding-block:5px!important}
+body .modules169 .h-children button b,body .modules169 .h-children button small{grid-column:1;display:block;white-space:normal!important;overflow-wrap:anywhere;line-height:1.4!important}
+body .modules169 .h-children button span{grid-column:2;grid-row:1/3}
+body .modules169>summary:hover,body .more-menu169>summary:hover{background:#e5f0f0;color:#005c57}
+body .modules169[open] .wiu-module-actions{display:flex!important;gap:4px!important}
+body .modules169[open] .wiu-module-actions>button{display:flex!important;align-items:center;justify-content:center;flex:1;min-width:0!important;font-size:12px!important;padding:0 4px!important}
+body .r69-menu>.more-menu169,body .r69-menu>div .more-menu169{border-block-start:1px solid #d6e2e7;padding-top:4px}
+body .r69-menu .more-menu169>summary{color:#314458!important;font:inherit;font-weight:500!important;cursor:pointer;display:flex!important;justify-content:space-between!important;gap:12px!important;width:100%!important;padding:7px 10px!important;align-items:center}
+body .r69-menu .more-menu169>summary:after{content:"⌄";font-size:15px}
+body .r69-menu .more-menu169[open]>summary:after{transform:rotate(180deg)}
+body .r69-menu .more-menu169>div{display:grid;gap:2px}
+body .r69-menu .more-menu169 button{width:100%!important;text-align:left!important;justify-content:flex-start!important}
+body .r69-menu .more-menu169 strong{font-size:12px;color:#546677;padding:7px 10px}
+body .wiu-main .r69-menu>div{max-height:calc(100dvh - 66px)!important;overflow:auto!important;min-width:216px}
+body .wiu-output-menu>div{right:0!important;left:auto!important}
+body .table-mode169{display:flex;align-items:center;gap:6px;min-width:0;flex:none;white-space:nowrap}
+body .table-mode169 select{width:108px!important;max-width:116px!important;font-weight:600!important;color:#015d58!important;background-color:#f1f8f7!important;height:32px!important;border:1px solid #b2ceca!important;padding:0 4px!important}
+body .a-panel>.table-mode169,body .r119-connections>.table-mode169{padding:6px 0}
+body .table-mode169 .wiu-range{display:flex;align-items:center;gap:4px;white-space:nowrap}
+body .table-mode169 svg{width:16px;height:16px}
+body .wiu-main>.ux-brand{cursor:default!important}
+@media(max-width:850px){body.wb-active.narrow169 .wb-rail{width:min(85vw,270px)!important}}
+

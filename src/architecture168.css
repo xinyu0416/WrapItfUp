@@ -1,0 +1,84 @@
+.partial-rail{padding:14px 10px;color:#354f5b;font-size:13px;line-height:1.55;overflow:auto;overflow-wrap:anywhere}
+.partial-rail p{margin:6px 0 14px}
+.inspect168 summary{cursor:pointer;color:#075e59;font-weight:600}
+.inspect168 div{padding:7px 0;border-bottom:1px solid #dce4e7}.inspect168 pre{white-space:pre-wrap;margin:4px 0}
+.readonly168 .wiu-main{display:flex;gap:8px;align-items:center;width:100%;padding:4px 9px;height:100%}
+.read-label{color:#854609;background:#fff2d9;padding:4px 9px;white-space:nowrap}
+.read-name{flex:1;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.readonly168 .r141-details [data-arch-action="pair"],.readonly168 .r141-architecture [data-action]{display:none}
+.r141-details .logic-formula{display:block;padding:5px;color:#8a420d;background:#fff3dc}
+.r141-details .logic-formula code{white-space:pre-wrap;overflow-wrap:anywhere;color:#613914}
+
+
+body:has(.work168) .wiu-module-actions{display:none!important}
+body:has(.work168) .wiu-section{margin-bottom:5px}
+body .a-panel .r141-architecture.work168{display:grid;grid-template-rows:42px minmax(0,1fr) 42px!important;grid-template-columns:minmax(0,1fr);height:100%;min-height:0;isolation:isolate;container-type:inline-size}
+.work168 .r141-toolbar,.work168 .arch-foot168{display:flex!important;align-items:center;gap:5px;padding:5px 9px;white-space:nowrap;min-width:0;background:#fff}
+body .work168 .r141-toolbar{flex-wrap:nowrap;overflow:visible;z-index:5;position:relative;min-height:0;border-bottom:1px solid #d4dfe2}
+.work168 .tools168,.work168 .modes168,.work168 .slides-dock,.work168 .files168{display:flex;align-items:center;gap:2px;flex:none}
+.work168 .tools168{margin-left:auto}
+.work168 .modes168{padding-right:6px;border-right:1px solid #d9e2e5}
+.work168 .modes168 button{min-width:66px}
+.work168 kbd{font:600 11px/1.3 ui-monospace,Consolas,monospace;color:#486275;background:#f3f6f8;border:1px solid #dce4e8;padding:0 3px;border-radius:3px}
+.work168 .modes168 button[aria-pressed=true]{background:#d7f0eb!important;color:#005952!important;box-shadow:inset 0 -2px #007368}
+.work168 .modes168 button[aria-pressed=true] kbd{background:white;border-color:#a7d2c9;color:#006158}
+.work168 :is(.r141-toolbar,.arch-foot168) button,.work168 .more168>summary{font-size:13px;line-height:1.25;min-height:30px;white-space:nowrap;flex:none;border-radius:4px;padding:4px 8px}
+.work168 .arch-foot168{border-top:1px solid #d4dfe2}
+.work168 .arch-foot168 button{border:1px solid #c3d2d6}
+.work168 .arch-hint168{padding-left:10px;color:#375462;font-size:13px;overflow:hidden;text-overflow:ellipsis}
+.work168 .arch-foot168 [data-action=undo]{color:#00635c;border-color:transparent}
+.work168 .more168{position:relative;flex:none}
+.work168 .more168>summary{display:flex;align-items:center;gap:7px;cursor:pointer}
+.work168 .more168>summary:after{content:"";width:6px;height:6px;border:solid currentColor;border-width:0 1px 1px 0;transform:translateY(-2px) rotate(45deg)}
+.work168 .more168>summary:hover,.work168 .more168[open]>summary{background:#edf3f5}
+.work168 .popup168{position:absolute;z-index:30;right:0;top:35px;width:276px;display:flex;flex-flow:column;gap:6px;border:1px solid #c4d1d6;padding:9px;background:white;border-radius:6px;box-shadow:0 4px 18px #142b3b18;max-height:calc(100dvh - 160px);overflow:auto}
+.work168 .popup168 :is(select,.r141-selection){width:100%!important;max-width:100%;min-width:0;flex:none}
+.work168 .popup168 .r141-selection{display:flex;flex-wrap:wrap;height:auto;gap:4px;white-space:normal;border-bottom:1px solid #d8e1e6;padding:0 0 6px;overflow-wrap:anywhere}
+.work168 .popup168 .r141-selection>*{white-space:normal}
+.work168 .r141-picture{position:relative;min-height:0}
+.work168 .r141-toolbar>.r141-warning{position:absolute;top:calc(100% + 4px);left:8px;background:white;z-index:2}
+.work168 .r141-toolbar>.ref-list{left:auto;right:8px}
+.work168 .start168{position:absolute;inset:0;display:grid;align-content:center;justify-items:center;gap:9px;color:#4a6372;font-size:14px;padding:12px;background:radial-gradient(#dce5e8 .8px,transparent 1px) 0 0/20px 20px}
+.work168 .start168 strong{font-size:19px;color:#203a48;font-weight:600;margin-bottom:5px}
+.work168[data-tool=a] [data-arch-node]{cursor:crosshair}
+.work168[data-tool=d] :is([data-arch-node],[data-arch-edge]){cursor:text}
+.work168:is([data-tool=a],[data-tool=d]) [data-arch-node]:is(:hover,.source168) rect:first-of-type{fill:#c9ede4;stroke:#08786b;stroke-width:3px}
+.work168 .pending168{pointer-events:none;position:absolute;transform-origin:left center;border-top:3px dashed #08786b}
+.inline168{position:absolute;z-index:4;background:white;border:1px solid #007d70;box-shadow:0 2px 7px #1137471a;border-radius:3px}
+.inline168 input{width:100%;padding:5px 8px;font:14px/1.4 Consolas,monospace}
+.work168 [role=alert]:not(:empty){color:#9a2720;font-size:13px;white-space:normal;padding:4px 7px}
+.work168 aside.draft168{display:flex;flex-direction:column;gap:12px;overflow:auto;padding:12px}
+.work168 .draft168 label{display:grid;gap:4px;color:#35505e;overflow-wrap:anywhere}
+.work168 .draft168 input{width:100%;min-width:0}
+.readonly168 .r141-architecture :is([data-arch-action="table"],[data-arch-action="settings"],[data-arch-action="bundle"],[data-arch-action="pair"]){display:none!important}
+@container (max-width:1100px){
+ .work168 .r141-toolbar{gap:2px!important;padding-inline:4px!important}
+ .work168 .r141-toolbar button,.work168 .more168>summary{padding-inline:5px!important;font-size:12px!important}
+ .work168 .modes168 button{min-width:54px}
+}
+@container (max-width:930px){
+ .work168 .r141-toolbar [data-duplicate168],.work168 .r141-toolbar>button svg,.work168 [data-action=quick-link]{display:none}
+}
+@container (max-width:800px){
+ .work168 .r141-toolbar{overflow-x:auto!important;scrollbar-width:thin}
+ .work168 .arch-foot168{padding-inline:3px;gap:2px}
+ .work168 .arch-foot168 button{padding-inline:4px;font-size:12px}
+ .work168 .popup168{position:fixed;right:6px;top:42px}
+}
+
+body .work168 .arch-foot168 [data-action=arch-add],body .work168 .draft168 [data-complete168]{background:#006860!important;color:white!important;border-color:#006058}
+body .work168 .arch-foot168 [data-action=arch-add]:hover,body .work168 .draft168 [data-complete168]:hover{background:#00514b!important}
+.work168 .slides-dock{background:none!important;border:0!important}
+.work168 .r141-picture:focus{outline-offset:-1px!important;outline-width:1px!important}
+.work168 .r141-picture:focus:not(:focus-visible){outline:none}
+.work168 .start168{gap:5px}
+
+.work168 .popup168 .r141-warning,.work168 .popup168 .r141-filter-content,.work168 .popup168 .r141-warning[open]>:not(summary){position:static!important;display:revert;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+.work168 .meta168{color:#55717d;font-size:12px;white-space:normal}
+.work168 .more168 .problem168{color:#a23318;background:#fff0dd}
+.work168 .popup168 .r141-choices{max-height:215px;overflow:auto}
+.work168 .popup168 .r141-filter-tools{display:flex;flex-wrap:wrap}
+.work168 .popup168 .r141-filter-tools input{max-width:100%}
+
+/* Keep other blocks reachable during successive in-place renames. */
+.work168 .r141-picture:has(.inline168) ~ .r141-details{visibility:hidden;pointer-events:none}

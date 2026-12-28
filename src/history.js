@@ -13,6 +13,13 @@ function same(a,b){
 function changes(a,b,path=[],out=[]){
  if(same(a,b))return out;
  const object=x=>x&&typeof x==='object'&&!Array.isArray(x);
+ // A generated name and its suffix are one binding. Restoring a missing
+ // suffix as a standalone patch would append it after lastGenerated and
+ // change the serialized identity of the original routing snapshot.
+ if(path.at(-1)==='nameBinding'&&object(a)&&object(b)){
+  out.push({path,before:copy(a),after:copy(b)});
+  return out;
+ }
  if(object(a)&&object(b)){for(const k of new Set([...Object.keys(a),...Object.keys(b)]))changes(a[k],b[k],path.concat(k),out);}
  else if(Array.isArray(a)&&Array.isArray(b)&&a.length===b.length&&a.every((v,i)=>!v?.id||v.id===b[i]?.id)){for(let i=0;i<a.length;i++)changes(a[i],b[i],path.concat(i),out);}
  else out.push({path,before:copy(a),after:copy(b)});

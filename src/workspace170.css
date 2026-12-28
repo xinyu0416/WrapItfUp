@@ -1,0 +1,28 @@
+body.readonly168 .wiu-main .r118-breadcrumb{display:flex!important;flex-flow:row nowrap!important;align-items:center;gap:9px;min-width:0;flex:1;white-space:nowrap}
+body.readonly168 .read-name{font:600 13px Consolas,monospace;min-width:0;overflow:hidden;text-overflow:ellipsis}
+body #r124-name[data-drawing-title]::placeholder{color:#738697}
+body .wiu-main .r118-breadcrumb .read-label{font-size:13px}
+html[lang="en"] body .table-mode169 select{width:132px!important;max-width:136px!important}
+html[lang="en"] .modules169 summary:before{flex-shrink:0}
+html[lang="en"] body .modules169>summary{font-size:12px;gap:3px;padding-left:0}
+/* The notice gets only the space left over by the hint and actions. */
+.usage-slot170{flex:1 1 0px;min-width:0;container-type:inline-size;display:flex;align-items:center;justify-content:flex-end;overflow:hidden;text-align:right;color:#546876;line-height:16px;font-size:11px;font-weight:400;white-space:nowrap}
+.usage-slot170>span{display:none;flex:none}
+@container (min-width:310px){html:not([lang="en"]) .usage-slot170>span{display:block}}
+@container (min-width:465px){html[lang="en"] .usage-slot170>span{display:block}}
+.sketch170 .sketch-msg170{display:flex;align-items:center;gap:8px}
+.usage-terms170{margin-top:14px;border-top:1px solid #d8e1e4;padding-top:12px;color:#274452}
+.work168 .arch-foot168 .usage-slot170{margin-left:-5px}
+body .fg-shell .fg-panel .studio-foot .studio-readout:not([data-value]){flex:0 1 auto;min-width:0}
+.studio-foot:has([data-value]) .usage-slot170{display:none}
+.studio-foot .usage-slot170{margin-right:8px}
+.usage-terms170 h3{font-size:14px;margin:0;font-weight:650}
+.usage-terms170 p{font-size:13px;line-height:1.65;margin:5px 0 8px}
+.usage-terms170 code{font:12px/1.5 Consolas,monospace;color:#536775;overflow-wrap:anywhere}
+/* Inspecting an object must not resize the SVG. Keep inline editors above the drawer. */
+.work168 .r141-workspace{position:relative}
+.work168 .r141-workspace>.r141-details{position:absolute;top:0;bottom:0;right:0;z-index:3}
+@media(max-width:720px){.work168 .r141-workspace>.r141-details{top:auto}}
+
+.r132-review-table .r132-endpoint .r171-caption{display:block;font:600 13px/17px var(--ui-sans,system-ui);color:#153646;white-space:nowrap}
+body .fg-shell .r146-table-box .r132-review-table .r171-caption+.r132-instance{font-size:11px;color:#506877}

@@ -37,7 +37,9 @@ function group(rows,pathFor){
 }
 function map(node,{width,title,depth,folded,selected,header}){
  const W=Math.max(288,Math.round(width)),gap=14,x0=16;
- const cols=Math.max(1,Math.floor((W-gap)/221));
+ // Use the actual identifier lengths before adding another column.
+ const leafW=rows=>Math.max(184,...rows.map(r=>Math.min(420,Math.ceil(51+Array.from(r.name||'').reduce((a,c)=>a+(c.charCodeAt(0)>255?13.5:8.64),0)))));
+ const cols=Math.max(1,Math.floor((W-gap)/Math.max(221,leafW(node.members)+21)));
  const leaf=(row,x,y,w)=>{
   const active=selected===row.id,isBus=row.role==='bus',fill=active?'#def4ee':isBus?'#deebf6':'white';
   return hit('pick',row.id,row.name+' · '+row.module,
@@ -58,7 +60,7 @@ function map(node,{width,title,depth,folded,selected,header}){
      for(const child of n.kids.values()){
        const sub=draw(child,x+9,cy,w-18,d-1,theme,level+1);inside+=sub.svg;cy+=sub.h+7;
      }
-     const c=Math.max(1,Math.floor((w-11)/184)),cw=(w-18-(c-1)*7)/c;
+     const c=Math.max(1,Math.floor((w-11)/leafW(n.leaves))),cw=(w-18-(c-1)*7)/c;
      n.leaves.forEach((r,i)=>{inside+=leaf(r,x+9+i%c*(cw+7),cy+41*Math.floor(i/c),cw);});
      cy+=41*Math.ceil(n.leaves.length/c);
    }
@@ -81,7 +83,7 @@ function map(node,{width,title,depth,folded,selected,header}){
    }
    y+=height+gap;i+=nm;
  }
- const count=Math.max(1,Math.floor((W-x0)/205)),lw=(W-x0*2-(count-1)*10)/count;
+ const count=Math.max(1,Math.floor((W-x0)/Math.max(205,leafW(node.leaves)))),lw=(W-x0*2-(count-1)*10)/count;
  node.leaves.forEach((row,i)=>{s+=leaf(row,x0+(lw+10)*(i%count),y+Math.floor(i/count)*44,lw)});
  const h=y+Math.ceil(node.leaves.length/count)*44+4;
  return frame(W,h,box(1,1,W-2,h-2,'white','#c6d6de',8)+box(2,2,W-4,46,'#f2f7fa','none',6)+
