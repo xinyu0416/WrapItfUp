@@ -1,8 +1,8 @@
-# WrapItfUp r175.6 · 畫圖與接線工具
+# WrapItfUp r176.2 · 畫圖與接線工具
 
-HTML 和離線檔名使用 `r175.6`. MCP 初始化回傳 `serverInfo.version` 為 `0.175.6`, 與 `package.json` 相同. `protocolVersion` 是通訊協定日期.
+HTML 和離線檔名使用 `r176.2`. MCP 初始化回傳 `serverInfo.version` 為 `0.176.2`, 與 `package.json` 相同. `protocolVersion` 是通訊協定日期.
 
-WrapItfUp r175.6 reports `0.175.6` as the MCP server version. Use `editWire` with `width` to change the width of an eligible RTL wire. Older display labels that disagree with the RTL width appear alongside the actual value.
+WrapItfUp r176.2 reports `0.176.2` as the MCP server version. Use `editWire` with `width` to change the width of an eligible RTL wire. Older display labels that disagree with the RTL width appear alongside the actual value.
 
 ## 從零畫一張圖 / Draw from scratch
 

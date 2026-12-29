@@ -14,12 +14,13 @@ async function run(browser,width){
   const settle=()=>p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r()))));
   const get=()=>p.evaluate(()=>window.__WIU_ASSEMBLY__.getProject());
   const picture=()=>at('[data-group-picture] svg');
-  const action=key=>at('[data-arch-action='+key+']').click();
+  const action=key=>(key==='ascend'?p.locator('[data-arch-action=ascend]:visible').last():at('[data-arch-action='+key+']')).click();
   const rows='.wiu-rail-content [data-action=graph-locate-instance]';
   const screenshot=async k=>{if(shots)await p.screenshot({path:path.join(shots,'locate-'+k+'-'+width+'.png')})};
   async function openList(){
-    if(!await at('.modules169').count())await at('[data-action=rail-toggle]').click();
-    if(!await at('.modules169[open]').count())await at('.modules169>summary').click();
+    const toggle=at('[data-action=rail-toggle]');
+    if(await toggle.getAttribute('aria-expanded')!=='true')await toggle.click();
+    await at('.modules169[open]').waitFor();
     if(!await at(rows).count())await at('.wb-instance-list>summary').click();
     await at(rows).waitFor();await settle();
   }
@@ -52,14 +53,14 @@ async function run(browser,width){
     console.log('PASS',width,key?'Enter':'click',item.name,result.layer,result.zoom);
   }
   try{
-    await p.goto(pathToFileURL(path.resolve(site)).href);await at('.work168 .r141-toolbar').waitFor();
+    await p.goto(pathToFileURL(path.resolve(site)).href);await at('.wiu-main').waitFor();
     if(!await at('[data-action=load]').count())await at('.wiu-project summary').click();
     const [fc]=await Promise.all([p.waitForEvent('filechooser'),at('[data-action=load]').click()]);
     await fc.setFiles(file||{name:'demo.wiu.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(workbook.envelope(demo.create())))});
     await at('dialog[open] [data-dialog=apply]').click();await picture().waitFor();await settle();
     if(!file){
       await p.locator('[data-arch-node]:visible').filter({hasText:'p0'}).first().click();
-      await action('descend');await at('.h-path strong').waitFor();
+      await action('descend');await at('.drawing-path strong[aria-current=page]').waitFor();
     }
     await openList();
     // Tripwire before entering synchronous full routing, even if a future fixture takes minutes.
@@ -80,14 +81,14 @@ async function run(browser,width){
       await pick(0);
       assert.ok(await at('[data-arch-action=descend]').isEnabled());
       await at('.h-inst [data-action=h-in]').click();await settle();
-      assert.equal(await at('.h-path strong').innerText(),'u_ctrl');
-      await action('ascend');await settle();assert.equal(await at('.h-path strong').innerText(),'p0');
+      assert.equal(await at('.drawing-path strong[aria-current=page]').innerText(),'u_ctrl');
+      await action('ascend');await settle();assert.equal(await at('.drawing-path strong[aria-current=page]').innerText(),'p0');
       await action('ascend');await settle();await openList();await pick(0,true);await pick(1);await screenshot('root');
     }
     await p.evaluate(()=>window.probe.restore());assert.deepEqual(errors,[]);
     if(!file){
       const before=await get();
-      await at('.more168>summary').click();await at('.more168 [data-action=wb-graph]').click();
+      await at('[data-action=wb-graph]').click();
       await at('.wb-canvas-scroll').waitFor();await openList();
       const target=p.locator(rows+':visible').nth(2),id=await target.getAttribute('data-id');
       await target.click();await settle();

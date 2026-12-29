@@ -52,7 +52,7 @@ test('completed routing removes the notice while in-progress and paused work hav
   ctx.graphJob.status='paused';assert.match(ctx.show({previewOnly:true}),/繼續整理/);
 });
 
-test('the Top graph folds routine status into Project while leaving unsaved input or a failed draft visible',()=>{
+test('the Top header shows autosave or an edit warning, with modules in the toolbox and recent downloads in settings',()=>{
  const p=example(),state={draftStatus:'saved',draftAt:'12:30'},ctx={project:p,hRoot:null,window:{},saveState:()=>state,
    tab:'graph',currentView:'assembly',activeModule:'top',railOpen:true,issues:()=>[],outputTarget:()=>({kind:'graph',name:p.top}),
    sessionKind:'user',VERSION:require('../src/release').label,headerName:()=>p.top,historyState:()=>({}),UI:require('../src/workspace-ui')};
@@ -60,8 +60,11 @@ test('the Top graph folds routine status into Project while leaving unsaved inpu
  vm.runInNewContext(fs.readFileSync(require.resolve('../src/assembly-workflow-ui'),'utf8'),ctx.window);
  vm.createContext(ctx);
  vm.runInContext(fragment('  function saveStatusText(','  function refreshSaveStatus(')+fragment('  const workspaceDesign=','  // The net focus')+'this.header=globalHeader;',ctx);
- let header=ctx.header();assert.doesNotMatch(header,/r121-context-strip/);assert.match(header,/recent-download/);assert.match(header,/r118-save-status[^>]*>草稿已暫存/);
- assert.match(header,/role="status" hidden>/);assert.match(header,/data-action="rail-toggle"/);assert.match(header,/0 錯誤 · 0 待接 · 0 提醒/);
+ let header=ctx.header();assert.doesNotMatch(header,/r121-context-strip/);
+ assert.match(header,/data-action="settings"/);assert.doesNotMatch(header,/recent-download|data-action="rail-toggle"/);
+ assert.match(ctx.UI.settings({},'history'),/data-action="recent-download"/);
+ assert.match(header,/r118-save-status[^>]*>已自動暫存/);
+ assert.match(header,/role="status" hidden>/);assert.match(ctx.UI.toolbox({open:true}),/data-action="rail-toggle"/);assert.match(header,/0 錯誤 · 0 待接 · 0 提醒/);
  state.draftStatus='failed';header=ctx.header();assert.match(header,/role="status" >草稿暫存失敗/);
  state.draftStatus='saved';state.pendingEdit={label:'Net'};assert.match(ctx.header(),/role="status" >欄位待套用/);
  ctx.tab='check';ctx.issues=()=>[{code:'UNCONFIGURED_PIN'},{severity:'warning'},{code:'MULTIPLE_DRIVERS'}];

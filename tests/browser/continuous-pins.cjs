@@ -32,7 +32,7 @@ async function run(b,width){
  await p.locator('#r118-intake-files').setInputFiles(fixture);
  await one('dialog[open] [data-dialog=apply]').click();
  assert.equal(await one('#r166-import-mode').inputValue(),'npu_soc_top');await apply('mouse');
- await one('.wiu-rail-primary[data-action=graph-table]').click();
+ await one('[data-action=graph-table]').click();
  const base=await read();assert.equal(base.connections.length,480);
  const ids=Array.from({length:4},(_,i)=>base.instances.find(v=>v.name==='u_npu'+i).id+'::axim_awready');
  const id=c=>c.instance+'::'+c.port,exprs=proj=>ids.map(key=>proj.connections.find(c=>id(c)===key)?.expr);

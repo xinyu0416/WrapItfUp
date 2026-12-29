@@ -1,4 +1,5 @@
 'use strict';
+const controls=require('./helpers/controls.cjs');
 // Real mouse, two independent presses. Run with Chrome and Playwright.
 const {chromium}=require('playwright'), assert=require('node:assert/strict');
 const path=require('node:path'),fs=require('node:fs'),{pathToFileURL}=require('node:url');
@@ -65,7 +66,7 @@ async function run(browser,width){
    console.log('rename + undo',width,ms,'ms, redraw between presses',redraw);
   }
   const label=one('[data-arch-part=width]');
-  await click(label);
+  await click(label);await controls.details(p,'Enter');
   const w=one('[data-wire171=width]'),n=one('[data-wire171=label]');
   await w.fill('abc');await draw();assert.equal(await w.inputValue(),'abc');assert.equal(await n.inputValue(),'AXI');
   assert.ok(await w.evaluate(el=>el===document.activeElement));
@@ -78,7 +79,11 @@ async function run(browser,width){
   assert.equal(saved.workbook.displayNames.blocks[id],'第一個');assert.deepEqual(saved,await data());
   await key('Control+z');assert.deepEqual(await data(),before);
   const paper=one('[data-group-picture]');
-  await paper.dblclick({position:{x:8,y:8}});await tick();assert.ok(await one('#wiu-link-expr').isVisible(),'blank double click');
+  await paper.dblclick({position:{x:28,y:94}});await tick();
+  assert.ok(await inline.isVisible(),'blank double click starts block naming');
+  assert.equal((await data()).instances.length,before.instances.length+1);
+  await key('Escape');await key('Control+z');assert.deepEqual(await data(),before);
+  await controls.quickLink(p);assert.ok(await one('#wiu-link-expr').isVisible(),'quick link from layer menu');
   await key('Escape');assert.deepEqual(await data(),before);
   assert.deepEqual(errors,[]);
   console.log('PASS',width,'draft isolation, save, quick link, console clean');

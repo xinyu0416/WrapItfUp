@@ -2,29 +2,10 @@
   'use strict';
   const H=root.WIUHierarchy;
   const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  function pathBar(root,path){
-    const {names,m}=H.resolve(root,path),count=H.uses(root,m.id).length;
-    return `<nav class="h-path" aria-label="目前方塊路徑">
-      <button data-action="h-up" title="回上層">↑ 上層</button>
-      <div>${names.map((name,i)=>i===path.length?`<strong>${esc(name)}</strong>`:`<button data-action="h-to" data-depth="${i}">${esc(name)}</button> › `).join('')}</div>
-      <button data-action="h-uses">${esc(m.name)} · ${count>1?'共用 × '+count:'1 個方塊'}</button>
-    </nav>`;
-  }
   function children(p,local){
     const rows=local.instances.filter(i=>H.body(p,H.definition(p,i)?.id));
     if(!rows.length)return '';
     return `<div class="h-children"><strong>進入子圖</strong>${rows.map(i=>`<button data-action="h-in" data-id="${esc(i.id)}" title="進入 ${esc(i.name)}"><b>${esc(i.name)}</b><small>${esc(i.module)}</small><span>›</span></button>`).join('')}</div>`;
-  }
-  function header(full,path,h,practice,errors,drawing=''){
-    return `<div class="r118-header-main wiu-main h-head">
-      <button class="wiu-symbol" data-action="rail-toggle" title="模組列表">${root.WIUWorkspaceView.icon('panel')}</button>
-      ${pathBar(full,path)}
-      <div class="r118-history" data-universal-history>${['undo','redo'].map((k,i)=>`<button data-action="${k}" title="${esc(h[k]?.label||(i?'重做':'復原'))}" ${h[k]?'':'disabled'}>${root.WIUWorkspaceView.icon(k)}</button>`).join('')}</div>
-      <div class="r69-global-tools">${root.WIUWorkspaceView.finder()}
-        <button data-action="h-report" class="h-report">${errors?'全案 '+errors+' 錯誤':'檢查全案'}</button>
-        <button data-action="${practice?'wb-practice-save':'save'}" class="wiu-save" title="下載完整工作簿">${practice?'另存專案':'儲存'}</button>
-        <details class="r69-menu wiu-output-menu"><summary>匯出</summary><div>${drawing}<button data-tab="bundle">RTL · 全部階層</button><details class="more-menu169"><summary>進階</summary><div>${drawing?'<button data-action="view-output" data-output="vbs">Visio · VBS</button><button data-action="view-output" data-output="slide">簡報 16:9</button>':''}<button data-action="view-output" data-output="visioAll">Visio · 全部階層 (.vsdx)</button>${drawing?root.WIUWorkspaceView.pictureVisio(true):''}<button data-action="atlas-vbs">接線圖 VBS · 全部階層</button></div></details></div></details>
-      </div></div>`;
   }
   function rail(p,local,nav=''){
     const used=new Set(local.instances.map(i=>i.module));
@@ -78,5 +59,5 @@
       <button data-action="atlas-vbs" class="r155-atlas">多頁 Visio · 全部階層</button> <button data-action="h-level" data-kind="v">本層 RTL</button> <button data-action="h-level" data-kind="org">本層 org</button>
       </section>`;
   }
-  root.WIUHierarchyUI={children,header,rail,impact,summary,pathList};
+  root.WIUHierarchyUI={children,rail,impact,summary,pathList};
 })(window);

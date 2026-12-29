@@ -1,27 +1,4 @@
-/* Size the navigation against the actual rail, including its scrollbar.
-   All actions keep their names and their own hit target. */
-body .wb-rail .wiu-design-nav{container:rail-nav / inline-size}
-body .wb-rail .wiu-design-nav .view-set{gap:3px;min-height:36px;padding-block:2px}
-body .wb-rail .wiu-design-nav .view-set>b{flex:0 0 18px;margin-right:0;padding-right:1px}
-body .wb-rail .wiu-rail-content .wiu-design-nav .view-set button.wiu-rail-primary{
-  position:relative;margin:0!important;padding-inline:1px!important;min-width:max-content;
-  font-size:13px!important;line-height:1.25
-}
-body .wb-rail .wiu-design-nav .view-set button:not([aria-current=page])+button:not([aria-current=page])::before{
-  content:"";position:absolute;left:-3px;top:8px;height:13px;border-left:1px solid #c6d4da
-}
-@container rail-nav (max-width:216px){
-  body .wb-rail .wiu-rail-content .wiu-design-nav .view-set button.wiu-rail-primary{font-size:12px!important}
-}
-@container rail-nav (max-width:198px){
-  /* Visually omit the redundant row caption before crowding any button. */
-  body .wb-rail .wiu-design-nav .view-set>b{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
-  body .wb-rail .wiu-design-nav .view-set{gap:4px}
-}
-@container rail-nav (max-width:178px){
-  body .wb-rail .wiu-design-nav .view-set{flex-wrap:wrap;gap:2px}
-  body .wb-rail .wiu-design-nav .view-set button::before{display:none}
-}
+
 /* The architecture footer owns its live feedback. Legacy notices (including
    ones still visible after changing views) stay off the drawing. */
 body.wb-active.a-assembly:has(>.a-toast:not([hidden])){
@@ -31,9 +8,6 @@ body.wb-active.a-assembly:has(>.a-toast:not([hidden])){
   body.wb-active.a-assembly.wiu-side-nav:not(.wiu-view-focus,.r81-focus,.r82-fullscreen):has(>.a-toast:not([hidden])){
     --notice-rail-width:var(--wb-rail);--notice-height:70px;--notice-inset:0px
   }
-}
-body.wb-active.a-assembly:has(>.a-toast:not([hidden]))>.wb-rail{
-  bottom:var(--notice-height)!important
 }
 body.wb-active.a-assembly:has(>.a-toast:not([hidden]))>.a-shell{
   bottom:var(--notice-inset)!important

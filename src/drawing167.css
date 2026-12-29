@@ -13,5 +13,4 @@ body dialog:has(.partial-drawing) .a-dialog-content{padding:8px 16px!important;o
 .partial-drawing details pre{white-space:pre-wrap;margin:3px 0;background:#f4f7f9;padding:4px 8px}
 .r141-details .logic-formula{display:block;padding:5px;color:#8a420d;background:#fff3dc}
 .r141-details .logic-formula code{white-space:pre-wrap;overflow-wrap:anywhere;color:#613914}
-body .r141-toolbar .r141-warning[open] li{overflow-wrap:anywhere}
 

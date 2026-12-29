@@ -1,4 +1,5 @@
 'use strict';
+const controls=require('./helpers/controls.cjs');
 // node tests/browser/sketch-width.cjs [offline.html] [matching-project-root]
 const assert=require('node:assert/strict'),path=require('node:path'),{pathToFileURL}=require('node:url');
 const {chromium}=require('playwright');
@@ -56,12 +57,12 @@ async function run(browser,width){
       ['Save',()=>act('save')],
       ['Export',()=>p.locator('summary:visible').filter({hasText:/^匯出$/}).click()],
       ['Table',()=>act('graph-table')],
-      ['Arrange',()=>one('[data-arch-action=reset-layout]').click()],
+      ['Arrange',()=>act('reset-layout')],
       ['Outside',()=>block('CPU').click()]
     ];
     for(const entry of ['panel','canvas']){
       const field=entry==='panel'?panel:inline;
-      if(entry==='panel')await bits.click();else await bits.dblclick();
+      if(entry==='panel'){await bits.click();await controls.details(p)}else await bits.dblclick();
       await field.fill('abc');await redraw();
       assert.equal(await field.inputValue(),'abc');
       for(const [name,run] of attempts){
@@ -76,8 +77,8 @@ async function run(browser,width){
       await key('Escape');await key('Escape');assert.deepEqual(await data(),before);
       console.log('PASS',width,entry,'abc blocked',attempts.map(a=>a[0]).join(', '));
     }
-    // Enter on a selected edge opens the combined label + width editor.
-    await title.click();await tick();await key('Enter');
+    // F2 on a selected edge opens the combined label + width editor.
+    await title.click();await tick();await key('F2');
     assert.equal(await inline.inputValue(),'DATA 32b');
     await inline.fill('AXI 0b');await key('Enter');
     assert.equal(await inline.getAttribute('aria-invalid'),'true');
@@ -89,7 +90,7 @@ async function run(browser,width){
       const raw=n===null?'':String(n);
       await bits.dblclick();await inline.fill(raw);await key('Enter');
       await verify('canvas',n);await key('Escape');
-      await bits.click();await panel.fill(raw);await redraw();
+      await bits.click();await controls.details(p);await panel.fill(raw);await redraw();
       assert.equal(await panel.inputValue(),raw);assert.equal(await one('[data-wire171=label]').inputValue(),'DATA');
       await key('Enter');await verify('panel',n);await key('Escape');
     }
@@ -114,11 +115,11 @@ async function run(browser,width){
     }
     await key('Escape');assert.equal(await cell(1).inputValue(),'32');
     console.log('PASS',width,'table abc blocked Ctrl+S, Save, Diagram');
-    await act('group-view');await part(0,'label').click();await tick();
+    await act('group-view');await part(0,'label').click();await tick();await controls.details(p);
     await panel.click();await key('Enter');
     assert.deepEqual(await data(),before,'Enter without specifying width must leave null untouched');
     assert.equal(await part(0,'width').count(),0);
-    await key('Escape');await part(0,'label').click();await tick();await panel.fill('1');await key('Enter');
+    await key('Escape');await part(0,'label').click();await tick();await controls.details(p);await panel.fill('1');await key('Enter');
     const explicit=structuredClone(before);explicit.workbook.sketchLinks[0].width=1;
     assert.deepEqual(await data(),explicit,'An explicit 1 must be distinguishable from no input');
     assert.equal((await part(0,'width').textContent()).trim(),'1b');

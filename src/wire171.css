@@ -13,8 +13,3 @@
 .work168 [data-arch-enclosure]:focus-visible>rect:first-child{stroke:#00736b;stroke-width:2.5}
 .work168 .inside169 button[aria-disabled=true]{color:#637982;cursor:not-allowed}
 .work168 .inside169 :is([data-context170=remove-frame],[data-context170=delete-selected]){color:#ac2a27}
-
-/* Occupied frame: use the existing status slot, preserving primary controls. */
-.arch-foot168 [data-frame-notice]{display:flex;align-items:center;gap:5px;margin-left:10px;min-width:0}
-.arch-foot168 [data-frame-notice] [role=status]{overflow:hidden;text-overflow:ellipsis;font-size:13px;color:#834708}
-.arch-foot168 [data-frame-notice] button{color:#005d57;background:#fff}

@@ -1,4 +1,5 @@
 'use strict';
+const controls=require('./helpers/controls.cjs');
 // Requires Playwright in the test environment and Chrome. From project root:
 // node tests/browser/panelguard.cjs [optional-path-to-offline-html]
 const {chromium}=require('playwright');
@@ -31,7 +32,7 @@ async function test(browser,width,kind,delay){
       }
       await page.keyboard.press('s');await page.keyboard.press('Escape');
     }else{
-      for(const s of ['.wiu-project summary','.wiu-project .more-menu169>summary','[data-action=demo]','[data-action=group-view]'])await first(s).click();
+      await controls.template(page);await first('[data-action=group-view]').click();
     }
     const block=page.locator('[data-arch-node]').filter({hasText:sketch?'DMA':'learn_sink'}).first();
     const title=block.locator('text').first(),grip=block.locator('[data-arch-resize]');
@@ -45,11 +46,12 @@ async function test(browser,width,kind,delay){
       'six-grip-child':'button:has-text("建立子圖")'
     }[kind];
     if(control){
-      // Move only the camera. The newly opened inspector will put this
-      // control exactly under the handle on the second press.
-      await block.click();await settle();
+      // Keep the historical collision coordinates. Single-click now leaves the
+      // panel closed so the same point must still belong to the resize grip.
+
+      await block.click();await controls.details(page);await settle();
       const c=await first('.r141-details '+control).boundingBox();
-      await first('.r141-details [data-arch-action=clear]').click();await settle();
+      await controls.closeDetails(page);await settle();
       const h=await grip.boundingBox();
       await page.keyboard.down('Space');
       await page.mouse.move(width/2,500);await page.mouse.down();
@@ -68,21 +70,30 @@ async function test(browser,width,kind,delay){
     await page.mouse.down();await page.mouse.up();
     if(kind==='six-explicit-panel'){
       // A new position is a deliberate click, even immediately after opening.
+      await controls.details(page,'Enter');
       const field=first('.r141-details [data-rtl169=block]');
       await field.click();
       assert.ok(await field.evaluate(n=>document.activeElement===n));
       assert.deepEqual(await get(),before);assert.deepEqual(errors,[]);return;
     }
+    // The later press intentionally targets an explicitly opened inspector.
+    const later=kind==='six-grip-later';
+    if(later)await page.keyboard.press('Enter');
     const rest=delay-(Date.now()-start);
     if(rest>0)await page.waitForTimeout(rest);
-    if(control)assert.ok(await page.evaluate(({x,y,what})=>{
+    if(control&&!later){
+      assert.equal(await first('.r141-details').count(),0);
+      assert.ok(await page.evaluate(({x,y})=>!!document.elementFromPoint(x,y)?.closest('[data-arch-resize]'),{x,y}),
+        'A second press must still land on the handle, not on a newly opened control');
+    }
+    if(later)assert.ok(await page.evaluate(({x,y,what})=>{
       const el=document.elementFromPoint(x,y);
       return what==='six-grip-child'?el.closest('button')?.innerText.includes('建立子圖'):
         !!el.closest(what==='six-grip-add'?'[data-pin169-do=add]':'[data-rtl169=block]');
     },{x,y,what:kind}),'The control must be below the second press');
     // Use two separate down/up pairs. Re-resolving the moving locator here
     // would hide the original failure.
-    const later=kind==='six-grip-later';
+
     const count=later?1:2;
     await page.mouse.down({clickCount:count});await page.mouse.up({clickCount:count});await settle();
     const times=await page.evaluate(()=>window._testPresses);
@@ -96,6 +107,9 @@ async function test(browser,width,kind,delay){
       assert.ok(await first('.r141-details [data-rtl169=block]').evaluate(n=>document.activeElement===n));
       assert.deepEqual(errors,[]);return;
     }
+    // The Top frame has its own port sheet. Only node and wire selection
+    // defer the inspector until Details or Enter.
+    if(kind!=='caption')assert.equal(await first('.r141-details').count(),0);
     assert.equal(await page.locator('dialog[open]').count(),0);
     const rename=kind==='body'||kind==='six-body';
     assert.equal(await page.locator('.inline168 input:visible').count(),rename?1:0);

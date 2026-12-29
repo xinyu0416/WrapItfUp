@@ -1,14 +1,10 @@
 /* Canvas-first shell; every existing command remains available. */
-:root{--r69-top:48px;--r69-stage:0px;--wb-rail:224px}
-body{--r69-top:48px;--r69-stage:0px;--wb-rail:224px}
+:root{--r69-top:48px;--r69-stage:0px;}
+body{--r69-top:48px;--r69-stage:0px;}
 .r69-stagebar{display:none!important}
-.a-switch{height:48px!important;min-height:48px!important;padding:0 12px!important;gap:10px!important;flex-wrap:nowrap!important;z-index:210}
-.a-switch .ux-brand{flex:none;padding:0!important}.a-switch .ux-brand b{font-size:18px}.a-switch .ux-version{font-size:10px}
 .r69-top-field{flex:0 1 210px;min-width:100px}.r69-top-field input{width:100%!important;min-width:80px;font-size:13px}.a-subtitle{font-size:10px!important;flex:none;margin:0!important;color:#42806b}
-.r69-global-tools{display:flex!important;flex:1;min-width:0;gap:5px!important;margin:0!important;white-space:nowrap}
-.r69-global-tools button,.r69-global-tools summary{font-size:12px!important;padding:6px 9px!important;min-height:30px!important;white-space:nowrap}
 .r110-header-space{flex:1}.r110-stages{display:flex;gap:2px;background:#f2f5f5;padding:2px;border-radius:7px}.r110-stages button{border:0!important;background:transparent!important}.r110-stages button[aria-current=page]{background:#fff!important;box-shadow:0 1px 4px #183c3020;color:#08766b!important;font-weight:700}
-body.wb-active .app,body.wb-active .a-shell{top:48px!important;height:calc(100vh - 48px)!important}body.wb-active .wb-rail{top:48px!important}
+body.wb-active .app,body.wb-active .a-shell{top:48px!important;height:calc(100vh - 48px)!important}
 .r107-module-scope{display:none!important}
 .app .desk-switchbar,.r82-toolbar{height:44px!important;min-height:44px!important;max-height:44px!important;flex-wrap:nowrap!important;gap:5px!important;padding:5px 10px!important;box-sizing:border-box}
 .app .desk-switchbar>button,.app .desk-switchbar summary,.r82-toolbar>button,.r82-toolbar summary{font-size:12px!important;line-height:18px!important;padding:6px 8px!important;min-height:30px!important;white-space:nowrap}
@@ -27,13 +23,10 @@ body.wb-active .app,body.wb-active .a-shell{top:48px!important;height:calc(100vh
 body.r110-focus.wb-active .a-switch,body.r110-focus .wb-rail,body.r110-focus .desk-switchbar,body.r110-focus .wb-canvas-head,body.r110-focus .wb-connect-bar,body.r110-focus #signalsPanel,body.r110-focus #inspectorPanel,body.r110-focus #r76-groups{display:none!important}
 body.r110-focus.wb-active .a-shell,body.r110-focus.wb-active .app{left:0!important;top:0!important;height:100vh!important}body.r110-focus #r110-focus-exit{display:block}body.r110-focus .rtl-panel{display:none!important}body.r110-focus.r110-table-wide #workspace{display:flex!important}
 button:focus-visible,summary:focus-visible{outline:2px solid #138275!important;outline-offset:2px}
-@media(max-width:1150px){.a-switch{gap:5px!important;padding:0 6px!important}.r69-top-field{max-width:160px}.r69-global-tools{gap:2px!important}.r69-global-tools button,.r69-global-tools summary{padding:5px 6px!important}.a-switch .ux-brand b{font-size:16px}.app .desk-switchbar,.r82-toolbar{gap:3px!important}.app .desk-switchbar>button,.app .desk-switchbar summary,.r82-toolbar>button,.r82-toolbar summary{padding:5px 5px!important;font-size:11px!important}}
-@media(max-width:850px){.a-switch{overflow-x:auto}.r69-global-tools{min-width:max-content}.a-switch .r69-top-field{min-width:140px}.app .desk-switchbar,.r82-toolbar{overflow-x:auto;overflow-y:visible}.wb-rail{box-shadow:8px 0 20px #203a3420;z-index:160}body.r69-with-rail .a-shell,body.r69-with-rail .app{left:0!important}.r110-footer-status{display:none}.r77-zoom-bar{max-width:100%;overflow:auto}.signals-open #signalsPanel{min-width:290px;width:340px}}
+@media(max-width:1150px){.r69-top-field{max-width:160px}.app .desk-switchbar,.r82-toolbar{gap:3px!important}.app .desk-switchbar>button,.app .desk-switchbar summary,.r82-toolbar>button,.r82-toolbar summary{padding:5px 5px!important;font-size:11px!important}}
+@media(max-width:850px){.app .desk-switchbar,.r82-toolbar{overflow-x:auto;overflow-y:visible}body.r69-with-rail .a-shell,body.r69-with-rail .app{left:0!important}.r110-footer-status{display:none}.r77-zoom-bar{max-width:100%;overflow:auto}.signals-open #signalsPanel{min-width:290px;width:340px}}
 
-.desk-switchbar .r69-menu>div{left:0;right:auto}.desk-status{flex-wrap:nowrap!important}.a-switch .ux-brand b{margin-right:0!important}
-
-/* Selection-first controls: readable hit areas, no horizontally hidden actions. */
-.a-switch .r69-global-tools button,.a-switch .r69-global-tools summary{font-size:13px!important;min-height:34px!important}
+.desk-switchbar .r69-menu>div{left:0;right:auto}.desk-status{flex-wrap:nowrap!important}
 .app .desk-switchbar,.r82-toolbar{height:auto!important;max-height:none!important;min-height:44px!important;flex-wrap:wrap!important;overflow:visible!important}
 .app .desk-switchbar>button,.app .desk-switchbar summary,.r82-toolbar>button,.r82-toolbar summary{font-size:13px!important;min-height:32px!important}
 .r82-status{height:auto!important;max-height:none!important;min-height:32px!important;flex-wrap:wrap!important;overflow:visible!important;white-space:normal!important;padding:4px 12px!important}

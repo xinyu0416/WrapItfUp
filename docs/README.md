@@ -1,9 +1,11 @@
 # WrapItfUp documentation
 
-- [r175.6 · 圖表工作區 / Workspace](WORKSPACE.md)
-- [r175.6 · 測試與已知限制 / Verification](VERIFICATION-r175.6.md)
-- [r175.6 · 設計規範 / Design](../DESIGN.md)
-- [r175.6 · MCP](../mcp/README.md)
+- [r176.2 · 圖表工作區 / Workspace](WORKSPACE.md)
+- [r176.2 · 測試與已知限制 / Verification](VERIFICATION-r176.2.md)
+- [r176.2 · 設計規範 / Design](../DESIGN.md)
+- [r176.2 · MCP](../mcp/README.md)
+- [r176.1 · 歷史驗證 / Archived verification](VERIFICATION-r176.1.md)
+- [r175.6 · 歷史驗證 / Archived verification](VERIFICATION-r175.6.md)
 - [r173 · 驗證紀錄 / Archived verification](VERIFICATION-r173.md)
 - [r160 · 歷史操作說明 / Archived workspace guide](https://github.com/xinyu0416/WrapItfUp/blob/2211c33f55044820e23166af5df8d5d5adb409a9/docs/WORKSPACE.md)
 - [r160 · Linux tests, browser checks and build checksum](VERIFICATION-r160.md)

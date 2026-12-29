@@ -16,7 +16,7 @@ const messages={
 '更多範例':'More examples','開啟完整範本':'Full example','探索 Atlas SoC':'Explore Atlas SoC','5 個子系統 · 128 顆方塊 · 追蹤 AXI 與位元切片':'5 subsystems · 128 instances · AXI and bit slices',
 '專案':'Project','找功能':'Find tools','接線檢查':'Review','儲存':'Save','匯出':'Export','另存專案':'Save as','退出練習':'Exit example',
 '方塊互連':'Instances','功能分組':'Groups','簡報':'Slides','點列選取 · Ctrl 加選 · Shift 連選 · 點線名欄或選一列按 F2 編輯':'Select a row · Ctrl to add · Shift for range · Click a wire field or select one row and press F2',
-'點標題選列或欄 · 拖曳或 Shift 選範圍 · Ctrl+C / V 複製貼上 · 雙擊接線格或按 F2 編輯 · Enter 往右 · Tab 往下':'Headings select rows or columns · Drag or Shift to select a range · Ctrl+C / V to copy or paste · Double-click a wire cell or press F2 · Enter moves right · Tab moves down','兩端接線圖':'Wire pair','兩端接線表':'Pair table','展開所選介面':'Expand interface','點線查兩端接腳 · 點方塊看相鄰方塊':'Select a line for pins or a block for neighbors','簡報預覽':'Slide preview','搜尋方塊、接腳或線':'Filter by pin or net','查無資料':'No results','上一頁':'Previous','下一頁':'Next','複製圖片':'Copy image','只看圖':'Image only','回主圖':'Diagram','返回全部方塊':'All instances','完整圖':'Fit','展開全部介面':'Show interfaces','回到總覽':'Overview','分組介面':'Interfaces','分組篩選':'Groups','分組階層':'Groups','系統互連':'System','中心分組':'Center','查看成員':'Members','中心分組的直接連線':'Direct group links','分組與成員':'Group membership','例化關係':'Instantiation','單一方塊的介面':'Instance interfaces','架構圖':'Overview','接線圖':'Wiring','接線表':'Table','Top 對外接腳':'Top ports','多埠並排':'Multiport','邊界接腳':'Boundary','系統與階層':'System',
+'點標題選列或欄 · 拖曳或 Shift 選範圍 · Ctrl+C / V 複製貼上 · 雙擊接線格或按 F2 編輯 · Enter 往右 · Tab 往下':'Headings select rows or columns · Drag or Shift to select a range · Ctrl+C / V to copy or paste · Double-click a wire cell or press F2 · Enter moves right · Tab moves down','兩端接線圖':'Wire pair','兩端接線表':'Pair table','展開所選介面':'Expand interface','點線查兩端接腳 · 點方塊看相鄰方塊':'Select a line for pins or a block for neighbors','簡報預覽':'Slide preview','搜尋方塊、接腳或線':'Filter by pin or net','查無資料':'No results','上一頁':'Previous','下一頁':'Next','複製圖片':'Copy image','只看圖':'Image only','回主圖':'Diagram','返回全部方塊':'All instances','符合畫面':'Fit view','展開全部介面':'Show interfaces','回到總覽':'Overview','分組介面':'Interfaces','分組篩選':'Groups','分組階層':'Groups','系統互連':'System','中心分組':'Center','查看成員':'Members','中心分組的直接連線':'Direct group links','分組與成員':'Group membership','例化關係':'Instantiation','單一方塊的介面':'Instance interfaces','架構圖':'Overview','接線圖':'Wiring','接線表':'Table','Top 對外接腳':'Top ports','多埠並排':'Multiport','邊界接腳':'Boundary','系統與階層':'System',
 '子模組定義':'Modules','新增子模組':'New module','全部':'All','已使用':'Used','未使用':'Unused','設計資料':'Design data','尚未加入 Top':'Unused',
 '來源檔案':'Sources','方塊與參數覆寫':'Instances & parameters','Top 接腳設定':'Top pins','內部接線':'Nets','Defines 組態':'Defines','進階 org':'Advanced org',
 '只看兩端':'Pair view','顯示全部':'Show all','＋ 加入方塊':'+ Instance','找訊號':'Find signal','連續接線':'Wire mode','自動走線':'Auto-route',
@@ -29,7 +29,7 @@ const messages={
 '方向':'Dir','位寬':'Width','連到方塊 / 分組 / 接腳':'To Block / grouping / pin','線名／運算式':'Wire / expression','狀態':'Status','操作':'Action',
 '設定':'Edit','已設定':'Bound','未設定':'Unset','接線':'Wire','常數':'Const','空接 NC':'NC','刻意不接 NC':'Explicit NC','接到線／新建線':'Connect net','分配切片':'Slice','升為 Top 接腳':'Expose to Top','取消選取':'Deselect','清除設定':'Clear',
 '介面圖':'Interface','訊號表':'Signals','並排':'Split','＋ 左側接腳':'+ Left','＋ 右側接腳':'+ Right','＋ 間隔':'+ Space','＋ 分組':'+ Group','訊號對齊':'Align pins','接腳屬性':'Inspector','尋找':'Find',
-'介面 VBS':'Pins VBS','複製兩端':'Copy path','定位接線表':'Find in table','兩端接線圖':'Pair view','跨層追線':'Trace hierarchy','回階層圖':'Hierarchy','其他分組間連線':'Other connections',
+'介面 VBS':'Pins VBS','複製兩端':'Copy path','定位表格':'Find in table','兩端接線圖':'Pair view','跨層追線':'Trace hierarchy','回階層圖':'Hierarchy','其他分組間連線':'Other connections',
 '搜尋模組 / 方塊':'Find module or instance','搜尋方塊、分組、接腳或線名':'Find instance, group, pin or net','搜尋方塊、介面或線':'Find instance, port or net','選擇方塊':'Select instance','模組列表':'Modules',
 '雙擊方塊標題改名 · 右鍵進入內部 · 點接腳接線 · 點線追蹤':'Double-click a title to rename · Right-click to enter · Click a pin to wire or a wire to trace',
 '清空接線會回到未設定。明確選擇「空接 NC」才會產生 .pin()。Top 對外接腳請從 Top 介面編輯。':'Clear to unset. Only explicit NC generates .pin(). Edit Top pins in Top ports.',
@@ -65,27 +65,13 @@ function translate(s){
   const msg=s.replace(/^本次待匯入 (\d+) 份$/,'$1 files selected').replace(/^專案已有 (\d+) 份 RTL · (\d+) 份 include · (\d+) 個啟用的 define$/,'Project · $1 RTL files · $2 includes · $3 enabled defines').replace(/^預覽匯入 (\d+) 份$/,'Preview import ($1)').replace(/^(\d+) 份材料 · (\d+) 個讀入模組$/,'$1 files · $2 modules').replace(/^目前 Top 有 (\d+) 顆方塊$/,'Top contains $1 blocks').replace(/^還原既有 Top 接線 · /,'Restore top wiring · ').replace(/^只畫圖（唯讀） · /,'Draw only (read-only) · ').replace(/^部分還原 · /,'Partial · ').replace(/(\d+) 顆方塊 · (\d+) 筆接腳接線 · (\d+) 筆 assign$/,'$1 blocks · $2 pins · $3 assignments').replace(/(\d+) 顆方塊 · (\d+) 筆接腳連接 · (\d+) 處需核對$/,'$1 blocks · $2 pins · $3 items to check').replace(/^材料與來源變更 \(/,'Source changes (').replace(/^已還原 (.+) · (\d+) 個方塊 · (\d+) 筆接線$/,'Restored $1 · $2 blocks · $3 connections');
   if(msg!==s)return msg;
  }
- const dynamic=s.replace(/^接腳 (\d+)$/,'Pins $1').replace(/^修改後會同步更新 (\d+) 個 (.+) 方塊。$/,'Changes apply to all $1 copies of $2.').replace(/^(\d+) 條草圖待接$/,'$1 pending wires').replace(/^(\d+) 錯誤 · (\d+) 待接 · (\d+) 提醒$/,'$1 errors · $2 pending · $3 notices').replace(/^草稿已暫存.*$/,'Draft saved locally').replace(/^草稿暫存中.*$/,'Saving locally…');
+ const dynamic=s.replace(/^接腳 (\d+)$/,'Pins $1').replace(/^修改後會同步更新 (\d+) 個 (.+) 方塊。$/,'Changes apply to all $1 copies of $2.').replace(/^(\d+) 條線還沒轉成正式接線$/,'$1 pending wires').replace(/^(\d+) 錯誤 · (\d+) 待接 · (\d+) 提醒$/,'$1 errors · $2 pending · $3 notices').replace(/^草稿已暫存.*$/,'Draft saved locally').replace(/^草稿暫存中.*$/,'Saving locally…');
  if(dynamic!==s)return dynamic;
  return Object.hasOwn(messages,s)?messages[s]:s.replace(/^聚焦方塊 · 全部 \((\d+)\)$/,'Focus · All ($1)').replace(/^目前圖層未顯示 (\d+) 顆方塊 · 可切換全部$/,'$1 blocks hidden · Select All to reveal').replace(/^(\d+\/\d+) 組介面$/,'$1 interfaces').replace(/^方塊 · (\d+)$/,'Blocks · $1').replace(/^顯示 (\d+) \/ (\d+) 筆$/,'$1 / $2 rows').replace(/^已選 (\d+) 筆$/,'$1 selected').replace(/^(\d+) 組 · ([\d,]+) 筆端點路徑$/,'$1 groups · $2 paths').replace(/^(\d+) 錯誤 · (\d+) 待接 · (\d+) 提醒$/,'$1 errors · $2 open · $3 alerts').replace(/^(\d+) 組連線$/,'$1 links');
 }
-// Abbreviate only the narrow view switch. Retain the full accessible name.
-const shortNames={'架構圖':['架構','Map'],'接線圖':['接線','Wire'],'接線表':['表格','Table'],'Top 對外接腳':['Top','Top'],'多埠並排':['多埠','Ports'],'系統':['系統','SoC'],'邊界接腳':['邊界','I/O']};
-function smallTabs(){
- for(const b of all('.wiu-segment button')){
-   const name=b.dataset.fullLabel||Object.keys(shortNames).find(s=>[s,messages[s]].includes(b.textContent));
-   if(!name)continue;
-   b.dataset.fullLabel=name;
-   const label=en?messages[name]:name;
-   b.setAttribute('aria-label',label);
-   const t=matchMedia('(max-width:510px)').matches?shortNames[name][+en]:label;
-   if(b.textContent!==t)b.textContent=t;
- }
-}
-matchMedia('(max-width:510px)').addEventListener('change',smallTabs);
 const originals=new WeakMap();
 window.WIUTranslate170=translate;
-const ui='.a-dialog,.a-dialog-content,.a-dialog-body,.pins169,.rtl169,.partial-rail,.a-dialog-head,.a-dialog-foot,.wiu-issue-list,.r146-table-tools,.r119-connections>.a-empty,.draft-list169,.modules169>summary,.table-mode169,.arch-foot168,.start168,.read-label,.draft168,.slides-dock,.arch-scope,.wiu-main,.wiu-design-nav,.wiu-module-actions,.wiu-section,.r119-side-filter,.wb-instance-list>summary,.r69-design-settings,.wiu-start,.module-tools,.sy-head,.sy-tools,.sy-chan,.sy-actions,.sy-info>.sy-kicker,.sy-info>.sy-sub,.sy-info>p,.sy-hint,.sy-subhead,.r141-selection>span,.r134-save-alert,[data-r118-edit-status],.studio-copyrow,[data-action=delivery-normal-download],[data-action=delivery-normal-preview],.studio-copy,.r146-context,.r146-table-tools,.r141-toolbar,.wiu-graph-tools,.wiu-top-tabs,.r132-review-table thead,.r118-binding-mode,[data-row-status],[data-action=pin-connect],.studio-readout,.wiu-status,.desk-status,dialog button,.quick-link label,.quick-link p,.new-architecture,.layer-menu,.wiu-output-menu';
+const ui='.a-dialog,.a-dialog-content,.a-dialog-body,.pins169,.rtl169,.partial-rail,.a-dialog-head,.a-dialog-foot,.wiu-issue-list,.r146-table-tools,.r119-connections>.a-empty,.draft-list169,.modules169>summary,.table-mode169,.start168,.read-label,.draft168,.slides-dock,.arch-scope,.wiu-main,.wiu-design-nav,.wiu-module-actions,.wiu-section,.r119-side-filter,.wb-instance-list>summary,.r69-design-settings,.wiu-start,.module-tools,.sy-head,.sy-tools,.sy-chan,.sy-actions,.sy-info>.sy-kicker,.sy-info>.sy-sub,.sy-info>p,.sy-hint,.sy-subhead,.r141-selection>span,.r134-save-alert,[data-r118-edit-status],.studio-copyrow,[data-action=delivery-normal-download],[data-action=delivery-normal-preview],.studio-copy,.r146-context,.r146-table-tools,.wiu-graph-tools,.wiu-top-tabs,.r132-review-table thead,.r118-binding-mode,[data-row-status],[data-action=pin-connect],.studio-readout,.wiu-status,.desk-status,dialog button,.quick-link label,.quick-link p,.new-architecture,.layer-menu,.wiu-output-menu';
 const skip='svg,textarea,code,pre,.wiu-top-label b,.sy-results,.studio-lang,[data-value],[contenteditable=true]';
 function localize(root){
  const apply=n=>{
@@ -113,19 +99,19 @@ function localize(root){
 }
 /* Keep the original command node, including its listeners and disabled state.
    Only refit on a change in available width or language, never while typing. */
-const bars='.wiu-graph-tools,.r146-table-tools:has(#a-filter),.r141-toolbar:not(.work168 .r141-toolbar)',groups=new Map();
+const bars='.wiu-graph-tools,.r146-table-tools:has(#a-filter)',groups=new Map();
 function fit(bar){
  const g=groups.get(bar);if(!g||!bar.isConnected||!bar.clientWidth)return;
- const {items,menu,extra}=g;if(menu.open)return;
+ const {items,menu}=g;if(menu.open)return;
  for(const [node,mark] of items)if(node.hasAttribute('data-stowed')){mark.after(node);node.removeAttribute('data-stowed')}
- if(extra)menu.hidden=true;
+
  const need=()=>{
    if(bar.scrollWidth>bar.clientWidth+1)return true;
    // End-aligned flex children can overflow to the left without increasing scrollWidth.
    const bounds=bar.getBoundingClientRect();
    const children=[...bar.children].filter(el=>el.offsetWidth);
    if(children.some(el=>{const r=el.getBoundingClientRect();return r.left<bounds.left-1||r.right>bounds.right+1}))return true;
-   if(extra&&bar.clientWidth<600)return bar.clientHeight>92||!!bar.querySelector(':scope>select[data-flow-mode]');
+
    const a=all(':scope>button,:scope>input,:scope>select,:scope>details,:scope>output,:scope>label',bar).filter(e=>e.offsetWidth);
    return a.length&&Math.max(...a.map(e=>e.offsetTop+e.offsetHeight/2))-Math.min(...a.map(e=>e.offsetTop+e.offsetHeight/2))>16;
  };
@@ -139,24 +125,21 @@ const resizer=new ResizeObserver(entries=>{for(const entry of entries){
  const g=groups.get(entry.target);if(!g||g.width===entry.contentRect.width)continue;g.width=entry.contentRect.width;fit(entry.target)
 }});
 function watchBars(){
- smallTabs();
+ 
  for(const [bar] of groups)if(!bar.isConnected){groups.delete(bar);resizer.unobserve(bar)}
  for(const bar of all(bars)){
    if(groups.has(bar))continue;
-   const extra=bar.matches('.r141-toolbar');let menu;
-   if(extra){menu=d.createElement('details');menu.className='r69-menu studio-overflow';menu.innerHTML='<summary>更多</summary><div></div>';menu.hidden=true;bar.append(menu)}
-   else menu=all(':scope>details.r69-menu',bar).at(-1);
+   const menu=all(':scope>details.r69-menu',bar).at(-1);
    if(!menu)continue;
-   const candidates=extra?['[data-action=system-view]','[data-action=quick-link]','[data-arch-action=reset-layout]','[data-arch-action=toggle-map]','[data-arch-action=wire-labels]','[data-arch-action=fit]','[data-flow-mode]','[data-arch-action=expand-flow]','[data-arch-pick]','.flow-layers']:
-   bar.matches('.wiu-graph-tools')?['[data-action=workspace-present]','[data-action=rtl-preview-toggle]','[data-action=graph-optimize]','[data-action=graph-connect-mode]','[data-action=graph-add]']:
+   const candidates=bar.matches('.wiu-graph-tools')?['[data-action=workspace-present]','[data-action=rtl-preview-toggle]','[data-action=graph-optimize]','[data-action=graph-connect-mode]','[data-action=graph-add]']:
    ['[data-action=paste-connections]','[data-action=suggest]','label:has(#a-unbound)'];
    const items=candidates.map(s=>$(':scope>'+s,bar)).filter(Boolean).map(node=>{const mark=d.createComment('command');node.before(mark);return [node,mark]});
-   groups.set(bar,{menu,extra,items});resizer.observe(bar);
+   groups.set(bar,{menu,items});resizer.observe(bar);
  }
 }
 function lang(){
  d.documentElement.lang=en?'en':'zh-Hant';
- for(const b of all('.studio-lang')){const t=en?'ZH':'EN';if(b.textContent!==t)b.textContent=t}
+
 }
 function selection(target){
  const row=target.closest?.('.r132-review-table tr[data-row-key],.r132-review-table tr[data-top-key]'),out=$('.studio-readout');
@@ -191,7 +174,7 @@ d.addEventListener('click',async e=>{
  }
  if(b.matches('.studio-lang')){
    en=!en;try{localStorage.setItem('wiu.workspace.lang',en?'en':'zh')}catch{}
-   lang();window.dispatchEvent(new Event('wiu-language'));localize(d);smallTabs();for(const [bar] of groups)fit(bar);return
+   lang();window.dispatchEvent(new Event('wiu-language'));localize(d);for(const [bar] of groups)fit(bar);return
  }
  if(b.matches('.studio-detail')){
    const s=b.closest('.wiu-system'),on=s.classList.toggle('show-detail');b.setAttribute('aria-expanded',String(on));return
@@ -206,7 +189,7 @@ const observer=new MutationObserver(changes=>{
  let structure=false;
  for(const change of changes){
   if(change.target.matches?.('.r119-connections')&&Array.from(change.addedNodes).some(n=>n.matches?.('.r146-context')))syncJump($('.r146-table-box'));
-  if(!en&&change.target.closest?.('tbody,.wb-rail,.sy-side,.sy-stage,.wiu-graph-tools,.r146-table-tools,.r141-toolbar,.studio-readout'))continue;
+  if(!en&&change.target.closest?.('tbody,.wb-rail,.sy-side,.sy-stage,.wiu-graph-tools,.r146-table-tools,.studio-readout'))continue;
   if(change.target.closest?.('svg,.wb-canvas,.sy-paper,pre,code,textarea'))continue;
   for(const node of change.addedNodes){
     if(node.nodeType===1){

@@ -2,101 +2,92 @@
 .partial-rail p{margin:6px 0 14px}
 .inspect168 summary{cursor:pointer;color:#075e59;font-weight:600}
 .inspect168 div{padding:7px 0;border-bottom:1px solid #dce4e7}.inspect168 pre{white-space:pre-wrap;margin:4px 0}
-.readonly168 .wiu-main{display:flex;gap:8px;align-items:center;width:100%;padding:4px 9px;height:100%}
 .read-label{color:#854609;background:#fff2d9;padding:4px 9px;white-space:nowrap}
 .read-name{flex:1;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
 .readonly168 .r141-details [data-arch-action="pair"],.readonly168 .r141-architecture [data-action]{display:none}
 .r141-details .logic-formula{display:block;padding:5px;color:#8a420d;background:#fff3dc}
 .r141-details .logic-formula code{white-space:pre-wrap;overflow-wrap:anywhere;color:#613914}
 
-
-body:has(.work168) .wiu-module-actions{display:none!important}
-body:has(.work168) .wiu-section{margin-bottom:5px}
-body .a-panel .r141-architecture.work168{display:grid;grid-template-rows:42px minmax(0,1fr) 42px!important;grid-template-columns:minmax(0,1fr);height:100%;min-height:0;isolation:isolate;container-type:inline-size}
-.work168 .r141-toolbar,.work168 .arch-foot168{display:flex!important;align-items:center;gap:5px;padding:5px 9px;white-space:nowrap;min-width:0;background:#fff}
-body .work168 .r141-toolbar{flex-wrap:nowrap;overflow:visible;z-index:5;position:relative;min-height:0;border-bottom:1px solid #d4dfe2}
-.work168 .tools168,.work168 .modes168,.work168 .slides-dock,.work168 .files168{display:flex;align-items:center;gap:2px;flex:none}
-.work168 .tools168{margin-left:auto}
-/* The path itself stays clickable. Keep just one one-level-up button on the drawing. */
-body:has(.work168 .hierarchy-nav) .wiu-main .h-path [data-action=h-up]{display:none}
-.work168 .hierarchy-nav{display:flex;align-items:center;gap:2px;flex:none;padding-right:6px;border-right:1px solid #d9e2e5}
-.work168 .hierarchy-nav>span{display:flex}
-.work168 .r141-toolbar .hierarchy-nav button{display:inline-flex;justify-content:center;align-items:center;gap:5px;min-width:32px;height:30px;padding:0 5px;color:#19495a}
-.work168 .r141-toolbar .hierarchy-nav button:disabled{opacity:1;color:#94a3ae;pointer-events:none}
-.work168 .hierarchy-nav button:enabled:hover{background:#e3f3ef;color:#00675e}
-.work168 .hierarchy-nav svg{display:block;pointer-events:none}
-.work168 .hierarchy-nav button span{display:none}
-@container (min-width:900px){
- .work168 .r141-toolbar:not(:has(.modes168)) .hierarchy-nav button span{display:inline}
-}
-@container (min-width:1340px){
- .work168 .hierarchy-nav button span{display:inline}
-}
-.work168 .modes168{padding-right:6px;border-right:1px solid #d9e2e5}
-.work168 .modes168 button{min-width:66px}
-.work168 kbd{font:600 11px/1.3 ui-monospace,Consolas,monospace;color:#486275;background:#f3f6f8;border:1px solid #dce4e8;padding:0 3px;border-radius:3px}
-.work168 .modes168 button[aria-pressed=true]{background:#d7f0eb!important;color:#005952!important;box-shadow:inset 0 -2px #007368}
-.work168 .modes168 button[aria-pressed=true] kbd{background:white;border-color:#a7d2c9;color:#006158}
-.work168 :is(.r141-toolbar,.arch-foot168) button,.work168 .more168>summary{font-size:13px;line-height:1.25;min-height:30px;white-space:nowrap;flex:none;border-radius:4px;padding:4px 8px}
-.work168 .arch-foot168{border-top:1px solid #d4dfe2}
-.work168 .arch-foot168 button{border:1px solid #c3d2d6}
-.work168 .arch-hint168{padding-left:10px;color:#375462;font-size:13px;overflow:hidden;text-overflow:ellipsis}
-.work168 .arch-foot168 [data-action=undo]{color:#00635c;border-color:transparent}
-.work168 .more168{position:relative;flex:none}
-.work168 .more168>summary{display:flex;align-items:center;gap:7px;cursor:pointer}
-.work168 .more168>summary:after{content:"";width:6px;height:6px;border:solid currentColor;border-width:0 1px 1px 0;transform:translateY(-2px) rotate(45deg)}
-.work168 .more168>summary:hover,.work168 .more168[open]>summary{background:#edf3f5}
-.work168 .popup168{position:absolute;z-index:30;right:0;top:35px;width:276px;display:flex;flex-flow:column;gap:6px;border:1px solid #c4d1d6;padding:9px;background:white;border-radius:6px;box-shadow:0 4px 18px #142b3b18;max-height:calc(100dvh - 160px);overflow:auto}
-.work168 .popup168 :is(select,.r141-selection){width:100%!important;max-width:100%;min-width:0;flex:none}
-.work168 .popup168 .r141-selection{display:flex;flex-wrap:wrap;height:auto;gap:4px;white-space:normal;border-bottom:1px solid #d8e1e6;padding:0 0 6px;overflow-wrap:anywhere}
-.work168 .popup168 .r141-selection>*{white-space:normal}
-.work168 .r141-picture{position:relative;min-height:0}
-.work168 .r141-toolbar>.r141-warning{position:absolute;top:calc(100% + 4px);left:8px;background:white;z-index:2}
-.work168 .r141-toolbar>.ref-list{left:auto;right:8px}
 .work168 .start168{position:absolute;inset:0;display:grid;align-content:center;justify-items:center;gap:9px;color:#4a6372;font-size:14px;padding:12px;background:radial-gradient(#dce5e8 .8px,transparent 1px) 0 0/20px 20px}
 .work168 .start168 strong{font-size:19px;color:#203a48;font-weight:600;margin-bottom:5px}
 .work168[data-tool=a] [data-arch-node]{cursor:crosshair}
 .work168[data-tool=d] :is([data-arch-node],[data-arch-edge]){cursor:text}
 .work168:is([data-tool=a],[data-tool=d]) [data-arch-node]:is(:hover,.source168) rect:first-of-type{fill:#c9ede4;stroke:#08786b;stroke-width:3px}
+.work168 [data-wire-handle]{position:absolute;z-index:2;display:grid;place-items:center;width:18px;height:18px;transform:translate(-50%,-50%);cursor:crosshair;touch-action:none}
+.work168 [data-wire-handle]::after{content:"";width:12px;height:12px;box-sizing:border-box;border-radius:50%;border:3px solid #08786b;background:#fff;box-shadow:0 0 0 1px #fff}
+.work168 [data-wire-handle]:hover::after{background:#08786b}
+.work168 [data-arch-node].wire-destination rect:first-of-type{fill:#c9ede4;stroke:#08786b;stroke-width:3px}
+.work168 .wire-preview{pointer-events:none;position:absolute;z-index:2;transform-origin:left center;border-top:2px dashed #08786b}
+.work168 .wire-preview::after{content:"";position:absolute;right:0;top:-5px;height:8px;width:8px;border:solid #08786b;border-width:2px 2px 0 0;transform:rotate(45deg)}
 .work168 .pending168{pointer-events:none;position:absolute;transform-origin:left center;border-top:3px dashed #08786b}
 .inline168{position:absolute;z-index:4;background:white;border:1px solid #007d70;box-shadow:0 2px 7px #1137471a;border-radius:3px}
 .inline168 input{width:100%;padding:5px 8px;font:14px/1.4 Consolas,monospace}
+.inline168 output:not(:empty){display:block;padding:4px 8px;color:#065d57;background:#edf8f5;font:13px/1.45 Consolas,"Microsoft JhengHei",monospace;white-space:nowrap;overflow:auto}
 .work168 [role=alert]:not(:empty){color:#9a2720;font-size:13px;white-space:normal;padding:4px 7px}
 .work168 aside.draft168{display:flex;flex-direction:column;gap:12px;overflow:auto;padding:12px}
 .work168 .draft168 label{display:grid;gap:4px;color:#35505e;overflow-wrap:anywhere}
 .work168 .draft168 input{width:100%;min-width:0}
 .readonly168 .r141-architecture :is([data-arch-action="table"],[data-arch-action="settings"],[data-arch-action="bundle"],[data-arch-action="pair"]){display:none!important}
-@container (max-width:1190px){
- .work168 .r141-toolbar{gap:2px!important;padding-inline:4px!important}
- body .fg-shell .a-panel .work168 .r141-toolbar :is(button,.more168>summary,.layer-menu>summary){padding-inline:var(--toolbar-padding,4px)!important;font-size:12px!important}
- .work168 .modes168 button{min-width:54px}
+.r141-architecture{height:100%;min-height:0;isolation:isolate}
+.r141-architecture .r141-workspace{position:relative}
+.drawing-surface{position:relative;display:flex;flex-direction:column;min-width:0;min-height:0;flex:1;padding:44px 0 42px;box-sizing:border-box;container-type:inline-size}
+.blank168 .drawing-surface{padding:0}
+.drawing-surface .r141-picture{min-height:0;flex:1}
+.drawing-surface .r141-picture:focus:not(:focus-visible){outline:none}
+.drawing-surface .r141-picture:focus-visible{outline-width:1px;outline-offset:-1px}
+.drawing-controls,.drawing-zoom,.object-actions{display:flex;position:absolute;align-items:center;gap:2px;white-space:nowrap}
+.drawing-controls{z-index:7;top:7px;left:12px;right:12px;gap:12px;pointer-events:none}
+.drawing-controls>*{pointer-events:auto}
+.drawing-path{display:flex;align-items:center;gap:6px;min-width:0;overflow:auto;font:13px/1.5 var(--ui-mono,Consolas,monospace);scrollbar-width:thin}
+.drawing-path span{color:#738690}
+.drawing-path strong{font-weight:600}
+.drawing-layers{position:relative}
+.drawing-layers>summary,.drawing-zoom,.object-actions,.drawing-options{box-sizing:border-box;border:1px solid #cfdadb;border-radius:6px;background:#fff;box-shadow:0 2px 7px #1c3d4e0c}
+.drawing-layers>summary{display:flex;align-items:center;gap:9px;padding:0 9px 0 12px;line-height:32px;cursor:pointer;font-weight:600;list-style:none}
+.drawing-layers>summary.drawing-warning{color:#953d07;background:#fff5e4}
+.drawing-options{display:flex;flex-direction:column;position:absolute;top:calc(100% + 5px);left:0;gap:2px;width:282px;max-width:calc(100vw - 122px);max-height:calc(100dvh - 154px);padding:6px;overflow:auto;white-space:normal}
+.drawing-options>*{flex:none}
+.drawing-options :is(button,summary){text-align:left}
+.drawing-options select{max-width:100%;height:32px}
+.drawing-options small{font-size:12px;color:#536b73;padding:4px}
+.drawing-options .r141-filter-content{position:static;box-sizing:border-box;padding:4px;border:none;box-shadow:none;width:100%;min-width:0}
+.drawing-options .r141-filter-tools{flex-wrap:wrap}
+.drawing-options .r141-filter-tools input{width:100%;max-width:100%;flex:auto}
+.drawing-options .r141-choices{display:block;max-height:210px}
+.drawing-selected{display:flex;flex-wrap:wrap;gap:4px;font-size:12px;color:#526975;padding:5px 6px;border-top:1px solid #d8e2e3;overflow-wrap:anywhere}
+.drawing-zoom{right:12px;bottom:6px;padding:2px;z-index:3}
+.object-actions{padding:3px;z-index:5;box-shadow:0 3px 12px #19394c1c}
+.object-actions[hidden],.r141-workspace:has(.inline168,.inside169,.wire-preview) .object-actions{display:none}
+body .fg-shell :is(.drawing-controls,.drawing-zoom,.object-actions) button{display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:3px 8px;line-height:22px;font-size:13px;font-weight:550;min-height:28px;box-sizing:border-box;border:0;border-radius:4px;box-shadow:none;color:#233c49;background:transparent}
+body .fg-shell .drawing-options button{justify-content:flex-start}
+body .fg-shell .drawing-path button{color:#00685f;font:inherit;padding:3px}
+body .fg-shell :is(.drawing-controls,.drawing-zoom,.object-actions) button:hover,.drawing-layers>summary:hover,.drawing-layers[open]>summary{background:#edf3f4}
+body .fg-shell :is(.drawing-options,.object-actions) button[aria-pressed=true]{background:#dcf2ed;color:#005e56}
+body .fg-shell :is(.object-actions,.inside169) :is([data-arch-action=delete-object],[data-context170=delete]){color:#aa291e}
+.r141-workspace :is(.drawing-controls,.drawing-zoom,.object-actions,.inside169) svg{display:block;width:20px;height:20px;stroke:currentColor;stroke-width:1.7;fill:none;stroke-linecap:round;stroke-linejoin:round;flex:none;pointer-events:none}
+.r141-workspace .inside169 button{display:flex;align-items:center;gap:8px}
+.r141-workspace .inside169{z-index:9}
+.drawing-surface .usage-slot170{position:absolute;right:242px;bottom:12px;left:calc(100% - 734px);height:22px;pointer-events:none}
+.drawing-surface :is([data-frame-notice],.arch-hint168){position:absolute;left:10px;bottom:8px;max-width:calc(100% - 225px);z-index:3;padding:5px 8px;line-height:20px;font-size:13px;color:#385667;background:#fff;white-space:normal;overflow-wrap:anywhere}
+.drawing-surface [data-frame-notice]{display:flex;gap:6px;align-items:center}
+.drawing-surface .arch-hint168{pointer-events:none}
+.drawing-surface .arch-hint168:empty{display:none}
+.drawing-surface:has(.arch-hint168:not(:empty),[data-frame-notice]) .usage-slot170{display:none}
+@container (max-width:1000px){.drawing-surface .usage-slot170{display:none}}
+.work168 [data-arch-node][aria-selected=true]>rect:first-of-type{stroke:#c05a10;stroke-width:calc(2 * var(--arch-pixel,1px))}
+.work168 .draft168 [data-complete168]{background:#e5f4f1;color:#005f57;border-color:#afc8c5}
+@media(max-height:760px){
+ .drawing-surface{padding-block:40px 37px}
+ .drawing-controls{top:3px}
+ .drawing-zoom{bottom:2px}
 }
-@container (max-width:1080px){
- .work168 .r141-toolbar .modes168 kbd,.work168 .r141-toolbar>button svg{display:none}
- .work168 .r141-toolbar .modes168 button{min-width:36px}
- .work168 .r141-toolbar{--toolbar-padding:3px}
- body .fg-shell .a-panel .work168 .r141-toolbar .slides-dock{gap:0;padding-inline:2px}
+@media(max-width:1100px){
+ .r141-workspace .r141-details{width:300px}
+ body .fg-shell .object-actions button{padding-inline:6px}
 }
-@container (max-width:929px){
- .work168 .r141-toolbar{overflow-x:auto!important;scrollbar-width:thin}
- .work168 .arch-foot168{padding-inline:3px;gap:2px}
- .work168 .arch-foot168 button{padding-inline:4px;font-size:12px}
- .work168 .popup168{position:fixed;right:6px;top:42px}
+@media(max-width:720px){
+ .drawing-controls{left:6px}
+ .drawing-zoom{right:4px}
+ .r141-workspace .r141-details{width:100%}
+ body .fg-shell .object-actions button{padding-inline:4px;font-size:12px;gap:2px}
 }
-
-body .work168 .arch-foot168 [data-action=arch-add],body .work168 .draft168 [data-complete168]{background:#006860!important;color:white!important;border-color:#006058}
-body .work168 .arch-foot168 [data-action=arch-add]:hover,body .work168 .draft168 [data-complete168]:hover{background:#00514b!important}
-.work168 .slides-dock{background:none!important;border:0!important}
-.work168 .r141-picture:focus{outline-offset:-1px!important;outline-width:1px!important}
-.work168 .r141-picture:focus:not(:focus-visible){outline:none}
-.work168 .start168{gap:5px}
-
-.work168 .popup168 .r141-warning,.work168 .popup168 .r141-filter-content,.work168 .popup168 .r141-warning[open]>:not(summary){position:static!important;display:revert;max-width:100%;white-space:normal;overflow-wrap:anywhere}
-.work168 .meta168{color:#55717d;font-size:12px;white-space:normal}
-.work168 .more168 .problem168{color:#a23318;background:#fff0dd}
-.work168 .popup168 .r141-choices{max-height:215px;overflow:auto}
-.work168 .popup168 .r141-filter-tools{display:flex;flex-wrap:wrap}
-.work168 .popup168 .r141-filter-tools input{max-width:100%}
-
-/* Keep other blocks reachable during successive in-place renames. */
-.work168 .r141-picture:has(.inline168) ~ .r141-details{visibility:hidden;pointer-events:none}

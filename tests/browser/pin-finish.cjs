@@ -36,7 +36,7 @@ async function check(browser,width){
    await wait();await first('[data-dialog=apply]').click();
    assert.equal(await first('#r166-import-mode').inputValue(),'ctl_top');
    await first('[data-dialog=apply]').click();
-   await first('.wiu-rail-primary[data-action=graph-table]').click();
+   await first('[data-action=graph-table]').click();
    const key='rtl_i0::apbs_pwdata',row=page.locator('tr[data-row-key="'+key+'"]');
    await row.waitFor();
    const disk=await save();await wait();
@@ -51,7 +51,7 @@ async function check(browser,width){
    const target=page.locator('.pt-grid tbody tr').filter({hasText:'apbs_pwdata'}).locator('td[data-c="1"]');
    await target.dblclick();
    const input=first('#pt-inline-value');await input.fill('not_declared_test[');
-   for(const attempt of [()=>press('Control+s'),()=>first('[data-action=save]').click(),()=>first('.wiu-rail-primary[data-action=group-view]').click()]){
+   for(const attempt of [()=>press('Control+s'),()=>first('[data-action=save]').click(),()=>first('[data-action=group-view]').click()]){
      await attempt();await wait();await equal();
      assert.equal(await input.inputValue(),'not_declared_test[');
      assert.equal(await focus(),'u_npu1.apbs_pwdata');

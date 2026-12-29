@@ -12,7 +12,7 @@
     {title:'試接一條線',desc:'點兩端的 data 圓點, 看這條線在 Top RTL 中如何連接.',tags:'練習 入門 接腳 pin 接線圖 只看兩端',action:'first-wire',label:'開始試接',level:'練習'},
     {title:'功能導覽',desc:'依照畫面上的操作名稱或工程用語搜尋功能.',tags:'接線表 連線表 架構總覽 模組 實例 instance 新增子模組 只看兩端 define org',action:'tool-directory',label:'搜尋功能',level:'查詢'},
     {title:'用畫布完成 Block、Top 與 Visio',desc:'名稱直接輸入、調整排列、點兩端接線，再看 Top 結構成圖。',tags:'畫布 縮放 拖曳 visio vbs GUI Top group port 快捷鍵',action:'canvas-guide',label:'查看畫布操作',level:'畫布操作'},
-    {title:'完整範本：Top I/O 與接線',desc:'兩個一般示範模組已接好；同一份設計可修改、復原並產生 RTL／gen_top／Empty。',tags:'入門 教學 wire port 接線 gen_top empty',action:'demo',label:'開啟完整範本',level:'01 / 入門'},
+    {title:'完整範本：Top I/O 與接線',desc:'兩個一般示範模組已接好；同一份設計可修改、復原並產生 RTL／gen_top／Empty。',tags:'入門 教學 wire port 接線 gen_top empty',action:'wb-practice-intro',label:'開啟完整範本',level:'01 / 入門'},
     {title:'操作說明與支援範圍',desc:'查詢匯入、接線、位寬、保存、限制與驗證狀態。',tags:'README 支援 限制 保存 載入 匯入 匯出',action:'readme',label:'開啟 README',level:'操作參考'},
   ];
   function help(query=''){
@@ -36,6 +36,19 @@
   return words.map(w=>aliases.find(list=>list.includes(w))||[w]);
 }
   const toolItems=[
+    ['專案','設定','來源檔案、參數覆寫、Defines、具名組態、org 與操作紀錄','settings','settings sources profiles history'],
+    ['專案','最近草稿','開啟先前的草稿','recent-drafts','recent projects'],
+    ['專案','最近匯出與重試','查看下載紀錄','recent-download','recent downloads'],
+    ['架構','選取','切換至選取工具 S','tool-select','select mode'],
+    ['架構','方塊','在架構圖新增方塊 B','arch-add','新增方塊 add block'],
+    ['架構','連線','切換至連線工具 A','tool-connect','connect draw wire'],
+    ['架構','對外接腳','在圖框新增對外接腳','arch-top','top pin external'],
+    ['架構','自動排列','依資料流重新排列方塊','reset-layout','arrange layout'],
+    ['架構','搜尋','搜尋方塊、線名與接腳','search-view','search find ctrl f'],
+    ['專案','模組清單','展開或收合本層的模組','rail-toggle','module list'],
+    ['架構','快速接線','來源方塊、線名、目的方塊、位寬','quick-link','quick connect'],
+    ['成果','更多格式','Visio、VBS、org、Empty、Linux、簡報、接腳','more-formats','export VBS slides PDF pictures Linux'],
+    ...[['copy','複製圖片'],['png','PNG'],['svg','SVG'],['visio','Visio'],['vbs','Visio VBS'],['slide','簡報 16:9']].map(([key,name])=>['成果',name,'匯出圖面','picture-'+key,'export download copy image '+key]),
     ['介面圖','訊號對齊','打開左右兩側的靠上、置中、靠下選項','sheet-align','垂直排列 置中 居中 對齊 signal align alignment center format block 上對齊 下對齊'],
     ['介面圖','訊號表','用表格編輯方向、位寬與群組','sheet-table','欄位 接腳 訊號 名稱 width table pin'],
     ['介面圖','圖表並排','在同一頁看介面圖和訊號表','sheet-split','左右 分割 同時 split 並排'],
@@ -46,9 +59,9 @@
     ['專案','操作紀錄','檢視最近修改與復原範圍','history-open','undo redo 重做 回復 復原 歷史'],
     ['說明','試接一條線','接上 data, 查看產生的 Top RTL','first-wire','練習 教學 tutorial practice tx rx'],
     ['來源與模組','新增子模組','建立新模組的介面圖, 先編輯接腳與位寬','wb-add','新增模組 新建 建立子模組 submodule module block pin'],
-    ['接線','接線圖','顯示完整 Top 與所有實例','wb-graph','graph top instance'],
+    ['接線','接腳','顯示完整 Top 與所有方塊的接線','wb-graph','接線圖 graph top instance'],
     ['接線','只看兩端','選擇兩顆實例, 或選一顆實例和 Top 外框','pair-view','雙端 雙端接線 兩個模組 對接 兩端 pair focus instance'],
-    ['接線','架構圖 · 系統與階層','依子系統和介面追蹤到個別訊號, 檢視 RTL 例化','system-view','架構圖 階層 批次分組 時脈域 hierarchy AXI APB APR clock'],
+    ['接線','分組','依子系統和介面追蹤到個別訊號, 檢視 RTL 例化','system-view','系統與階層 架構圖 階層 批次分組 時脈域 hierarchy AXI APB APR clock'],
     ['接線','架構圖','拖曳模組、依群組檢視接線','group-view','架構總覽 架構圖 總覽圖 group architecture overview'],
     ['接線','接線檢查','查看錯誤、提醒與待接的接腳','tab:check','check error warning 驗證 驅動 衝突'],
     ['專案','建立新的 Top','從既有 RTL 或 Top 介面開始','ux-new','new 新建'],
@@ -74,7 +87,7 @@
     ['gen_top','匯入既有 org','帶入接線指令並核對子模組','import-org','load .org'],
     ['gen_top','進階 org 指令','保留原文與設定輸出格式','tab:advanced','format directive c_code'],
     ['介面圖','開啟介面圖','編輯 Top 對外接腳或返回目前的介面圖','diagram-open','vbs svg 摺疊 折疊 rtl diagram'],
-            ['說明','開啟完整範本','已接好 Top I/O、兩模組、Empty cfg 與公司腳本','demo','tutorial guide 教學'],
+            ['說明','開啟完整範本','已接好 Top I/O、兩模組、Empty cfg 與公司腳本','wb-practice-intro','tutorial guide 教學'],
     ['說明','README 操作說明','查閱操作方式與支援範圍','readme','文件'],
   ];
   // The action ID and its label are shared by the canvas, delivery panel and search.
@@ -85,7 +98,7 @@
     'pin-connect':['設定接腳綁定','從選取的 instance 接腳設定用途','pin 設定 常數 空接 浮接 綁定','pin'],
     'graph-group-ports':['查看組內接腳','在圖面點選 Group 或從追蹤 Group 選組別','分組 註解 group 成員','group'],
     'graph-connect-mode':['接線模式','在 Top 選起點和終點','連接 pin pad 導線','graph'],
-    'graph-table':['接線表','用表格檢查或批次設定接線','連線表 接腳與連線 綁定 bindings 批次 pin 常數 constant 空接 open 浮接 切片','table'],
+    'graph-table':['表格','用表格檢查或批次設定接線','接線表 連線表 接腳與連線 綁定 bindings 批次 pin 常數 constant 空接 open 浮接 切片','table'],
     'graph-crossing-review':['圖面檢查','定位跳線、線距、pad 與 Block 問題','幾何 跨線 弧橋 跳線 線距 間距 重疊 座標 走線重疊 重疊走線 線條重疊 overlap','graph'],
     'graph-repair-jumps':['修復線距與擴大空間','在圖面檢查中定位並修復','橋 接線衝突 排線 繞線','review'],
     'graph-optimize':['重新自動走線','預覽新路徑, 套用後會取代手動轉折','重新最佳化走線 重排 重新排線 繞線 自動布線 autoroute auto route routing','layout'],
@@ -113,7 +126,7 @@
     'rtl-preview-toggle', 'graph-layout', 'diagram-open', 'top-sheet', 'graph-find',
     'graph-table', 'group-view', 'wb-graph', 'ports-view', 'pair-view',
     'graph-optimize', 'history-open', 'ai-panel', 'h-up', 'h-uses',
-    'h-report'
+    'h-report', 'search-view', 'rail-toggle', 'tool-select', 'tool-connect', 'quick-link', 'settings', 'more-formats'
   ]);
   function quickOpen(action){return quickDestinations.has(action);}
   function tools(options={}){
@@ -128,7 +141,7 @@
       const local=new Set(['group-view','graph-table','ports-view','graph-layout','graph-optimize','graph-crossing-review','graph-add','wb-add','tab:nets','tab:assigns','history-open']);
       if(options.sheet)for(const key of ['sheet-align','sheet-table','sheet-split','sheet-groups','sheet-rtl'])local.add(key);
       catalog=catalog.filter(row=>local.has(row[3])).concat([
-        ['本層','接線圖','查看本層的實例與接線','wb-graph','graph instance'],
+        ['本層','接腳','查看本層的方塊與接線','wb-graph','graph instance'],
         ['本層','邊界接腳','檢視本層的對外訊號','tab:ports','pin port io'],
         ['本層','返回上層','回到父層接線圖','h-up','父層 回上層 parent'],
         ['本層','共用位置','查看所有使用這個模組的實例路徑','h-uses','instance 共用 階層'],

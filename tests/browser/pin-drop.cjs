@@ -14,8 +14,8 @@ const site=path.resolve(process.argv[2]||'preview/WrapItfUp-r'+require('../../sr
  const boxes=()=>p.locator('.wb-block[data-instance]:visible').evaluateAll(ns=>Object.fromEntries(ns.map(n=>[n.dataset.instance,[parseFloat(n.style.left),parseFloat(n.style.top)]])));
  try{
  await p.goto(pathToFileURL(site).href);await p.locator('body:not([data-wiu-boot])').waitFor({state:'attached'});
- await click('.wiu-project>summary');await click('.wiu-project .more-menu169>summary');await click('[data-action=demo]');
- if(!await p.locator('[data-graph-drag]:visible').count()){await p.locator('details').filter({has:p.locator('[data-action=wb-graph]')}).locator('summary:visible').first().click();await click('[data-action=wb-graph]')}
+ await require('./helpers/controls.cjs').template(p);
+ if(!await p.locator('[data-graph-drag]:visible').count())await click('[data-action=wb-graph]');
  await p.locator('[data-graph-drag]:visible').first().waitFor();await p.waitForTimeout(400);
  const before=await data(),orig=await boxes();assert.ok(!before.workbook.graphAutoR99);
  const id=Object.keys(orig)[which],h=p.locator('[data-graph-drag="'+id+'"]:visible').first();

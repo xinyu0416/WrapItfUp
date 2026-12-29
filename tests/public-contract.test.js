@@ -56,7 +56,21 @@ test('runtime files outside the documented release change set retain their revie
  for(const name of ['workspace-ui.js','pair-wiring.js']) changed.add(name);
  // r154 ranks exact graph names first and skips replacement planning for search only.
  changed.add('graph-edit-r111.js');
- for(const file of baseline.files){if(changed.has(path.basename(file.path)))continue;const hash=crypto.createHash('sha256').update(fs.readFileSync(path.join(root,file.path))).digest('hex');assert.equal(hash,file.sha256,file.path);}
+ // Preserve the historical baseline and pin the four reviewed CSS revisions
+ // separately. They remain subject to a full byte check, not an exclusion.
+ const reviewedStyles=new Map([
+   ['src/canvas-workspace.css','178004099b171874060ff14600e6e29a0625a837513f2473e14f4e6e46108d16'],
+   ['src/workspace-controls.css','3d1ab0871bbc642636406fee0c8d6a73924f6198e57f44cdceed6749eac5b762'],
+   ['src/project-shell.css','44530b72660ef9777b9465182a513201d0aac7a423a53b477bf1085eaa9e580b'],
+   ['src/overlay-layers.css','fdd36da530e91de802cc496426051170dc8ac089bd427c28cbee8cdb47a8d47e'],
+ ]);
+ for(const file of baseline.files){
+   if(changed.has(path.basename(file.path)))continue;
+   const hash=crypto.createHash('sha256').update(fs.readFileSync(path.join(root,file.path))).digest('hex');
+   assert.equal(hash,reviewedStyles.get(file.path)??file.sha256,file.path);
+   reviewedStyles.delete(file.path);
+ }
+ assert.equal(reviewedStyles.size,0,'every revised stylesheet must still be checked');
 });
 test('offline bundle includes every source exactly once, in source order, with startup barrier',async()=>{
  const {bundle}=await import('../tools/build.mjs'),html=await bundle(),source=fs.readFileSync(path.join(root,'index.html'),'utf8');let last=-1;

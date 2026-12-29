@@ -63,12 +63,14 @@ test('pair review can narrow one side only if every local link remains visible',
  assert.equal(P.commonGroup(pair,'left'),'');
 });
 
-test('architecture, wiring and table have one active tab including system drilldown',()=>{
+test('architecture, groups, pins and table have one active destination including system drilldown',()=>{
+ const targets={graph:'wb-graph',system:'system-view',groupGraph:'group-view',table:'graph-table',multi:'graph-table'};
  for(const v of ['graph','system','groupGraph','table','multi']){
    const table=['table','multi'].includes(v);
    const html=UI.designNav('chip','top','assembly',{tab:table?'connections':v,connectionView:v});
    assert.equal(html.match(/aria-current="page"/g).length,1);
-   assert.equal(html.match(/<button/g).length,2);
-   assert.match(html,table?/data-action="graph-table"[^>]*aria-current/:/data-action="group-view"[^>]*aria-current/);
+   assert.equal(html.match(/<button/g).length,4);
+   const active=html.match(/<button\b[^>]*aria-current="page"[^>]*>/)[0];
+   assert.equal(active.match(/data-action="([^"]+)"/)[1],targets[v]);
  }
 });

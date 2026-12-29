@@ -12,7 +12,7 @@ async function run(browser,width) {
   p.on('pageerror',e=>errors.push(e.message));
   p.on('console',m=>{if(m.type()==='error')errors.push(m.text())});
   const at=s=>p.locator(s+':visible').first(), project=()=>p.evaluate(()=>window.__WIU_ASSEMBLY__.getProject());
-  const up=at('[data-arch-action=ascend]'),inside=at('[data-arch-action=descend]');
+  const up=p.locator('[data-arch-action=ascend]:visible').last(),inside=at('.object-actions [data-arch-action=descend]');
   const settle=()=>p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r()))));
   const shot=async label=>{
     if(!screenshots)return;
@@ -23,19 +23,21 @@ async function run(browser,width) {
   let fixed;
   async function state(parent,child,reason) {
     await settle();
-    assert.equal(await up.isEnabled(),parent,reason+' parent');
-    assert.equal(await inside.isEnabled(),child,reason+' child');
-    const row=await at('.work168 .r141-toolbar').evaluate(el=>{
-      const buttons=Array.from(el.querySelectorAll('.hierarchy-nav button'));
+    assert.equal(await up.isVisible(),parent,reason+' parent path');
+    assert.equal(await inside.isVisible(),child,reason+' child action');
+    if(parent)assert.ok(await up.isEnabled());
+    if(child)assert.ok(await inside.isEnabled());
+    const row=await at('.wiu-main').evaluate(el=>{
+      const buttons=['group-view','system-view','wb-graph','graph-table'].map(k=>el.querySelector('[data-action="'+k+'"]'));
       return {overflow:el.scrollWidth-el.clientWidth,xy:buttons.map(b=>{const r=b.getBoundingClientRect();return [r.x,Math.round(r.y+r.height/2-el.getBoundingClientRect().y-el.getBoundingClientRect().height/2)]})};
     });
-    assert.equal(row.xy.length,2);assert.ok(row.overflow<=1,reason+JSON.stringify(row));
-    fixed??=row.xy;assert.deepEqual(row.xy,fixed,reason+' moving hierarchy tools');
-    console.log(width,reason,parent,child,await inside.evaluate(e=>e.closest('[title]')?.title));
+    assert.equal(row.xy.length,4);assert.ok(row.overflow<=1,reason+JSON.stringify(row));
+    fixed??=row.xy;assert.deepEqual(row.xy,fixed,reason+' moving view controls');
+    console.log(width,reason,parent,child);
   }
   try {
-    await p.goto(pathToFileURL(path.resolve(site)).href);await at('.work168 .r141-toolbar').waitFor();
-    assert.ok(await up.isVisible()&&await inside.isVisible(),'Both hierarchy controls must always be discoverable');
+    await p.goto(pathToFileURL(path.resolve(site)).href);await at('.wiu-main').waitFor();
+    assert.ok(!await up.isVisible()&&!await inside.isVisible(),'No inactive navigation controls at root');
     await state(false,false,'blank');await shot('blank');fixed=undefined;
     const file=fixture||{name:'hierarchy.wiu.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(W.envelope(demo.create())))};
     if(!await at('[data-action=load]').count())await at('.wiu-project summary').click();
@@ -43,7 +45,7 @@ async function run(browser,width) {
     await fc.setFiles(file);await at('dialog[open] [data-dialog=apply]').click();
     const names=fixture?labels.slice(0,4):['p0','u_ctrl','u_slot','u_select'];
     await at('[data-arch-node]').waitFor();await shot('open');
-    if(fixture&&await up.isEnabled()){
+    if(fixture&&await up.isVisible()){
       await state(true,false,'saved scope');
       await up.click();
     }
@@ -63,7 +65,7 @@ async function run(browser,width) {
     const sibling=fixture?labels[4]:'p1';
     await block(sibling).click();await state(false,true,'sibling');
     await inside.click();await block(names[1]).waitFor();
-    assert.equal(await at('.h-path strong').textContent(),sibling);
+    assert.equal(await at('.drawing-path strong[aria-current=page]').textContent(),sibling);
     await state(true,false,'independent sibling');
     await up.click();await block(sibling).waitFor();
     await state(false,true,'sibling restored');

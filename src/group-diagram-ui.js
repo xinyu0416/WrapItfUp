@@ -11,7 +11,8 @@
     let checklist=()=>'',viewport=null,filterOpen=false,filterQuery='',suppressClick=false,mode='',focus='',returnScene=null,memberQuery='',chosenKey='',members=[];
     const project=()=>options.getProject();
     let system=false,analysis=null,layer='',expand=false;
-    let drawerView=null,selectModifier=false;
+    // Inspector preference and the transient find view belong to this editor only.
+    let drawerView=null,detailsOpen=false,searchView=null;
     const flow=()=>mode===''||mode==='flow';
     const restart=()=>{editView=selection=camera=viewport=returnScene=scoped=null;mode=focus=memberQuery=chosenKey=layer=filterQuery='';expand=false;filterOpen=false;members=[];};
     // Navigation is transient. Two instances can share a definition (and its
@@ -41,7 +42,32 @@
     const hidden=()=>new Set(state().hiddenGroups);
     const q=selector=>host.querySelector(selector);
     const icon=k=>root.WIUWorkspaceView?.icon(k)||'';
-    const editor=!root.WIUArchitectureEditor?{reset(){},refresh(){},detail(){return '';},controls(){return '';},footer(){return '';}}:root.WIUArchitectureEditor.create(host,{project,esc,options,select,focusCanvas:()=>focusCanvas(),scene:()=>picture?.scene,node:selectedNode,edge:selectedEdge,selection:()=>selection,dragging:()=>!!drag});
+    const editor=!root.WIUArchitectureEditor?{reset(){},refresh(){},detail(){return '';},usage(){return '';}}:root.WIUArchitectureEditor.create(host,{project,esc,options,select,showDetails,placement,focusCanvas:()=>focusCanvas(),scene:()=>picture?.scene,node:selectedNode,edge:selectedEdge,selection:()=>selection,dragging:()=>!!drag});
+    let nextInstance;
+    function placement(e){
+      const paper=q('[data-group-picture]'),box=paper.getBoundingClientRect();
+      const m=paper.querySelector('svg')?.getScreenCTM();
+      const scale=m?.a||1;
+      const x=e.clientX-box.left,y=e.clientY-box.top;
+      const loc=m?point(e,m.inverse()):{x:x+200,y:y+120};
+      return {x:loc.x,y:loc.y,scale,offsetX:x,offsetY:y};
+    }
+    function placeAtPointer(book,id,at){
+      const key=JSON.stringify(['instance',id]),layouts=book.groupDiagram?.bundleLayouts;
+      const view=l=>layouts?.[JSON.stringify(['flow','',l,false,false])];
+      const record=[view(layer),view('all'),view('path')].find(v=>v?.architecture?.[key]);
+      if(!record)return;
+      const node=record.architecture[key],w=node.fixedWidth,h=node.fixedHeight;
+      const x=Math.round(at.x-w/2),y=Math.round(at.y-h/2);
+      // If the new footprint overlaps a neighbor, retain the existing safe
+      // placement chosen by refreshFixed. Do not move any other block.
+      if(Object.entries(record.architecture).some(([k,n])=>k!==key&&n.fixed&&
+        x<n.x+n.fixedWidth+8&&x+w+8>n.x&&y<n.y+n.fixedHeight+8&&y+h+8>n.y))return;
+      D.setLayout(record,key,{x,y});
+      const paper=q('[data-group-picture]'),scale=at.scale;
+      const center=(pos,size,offset,space)=>pos+size/2+(space/2-Math.max(14,Math.min(space-14,offset)))/scale;
+      return {scale,x:center(x,w,at.offsetX,paper.clientWidth),y:center(y,h,at.offsetY,paper.clientHeight)};
+    }
     const btn=(action,label,attrs='')=>'<button type="button" data-arch-action="'+action+'" '+attrs+'>'+label+'</button>';
     function sync(){
       const key=options.geometryKey?.();
@@ -92,6 +118,16 @@
     }
     const focusCanvas=()=>q('[data-group-picture]')?.focus({preventScroll:true});
     function select(item){selection=item;chosenKey=memberQuery='';paint();focusCanvas();}
+    function showDetails(item=selection){
+      if(!item)return;
+      if(item!==selection){selection=item;chosenKey=memberQuery='';}
+      detailsOpen=true;
+      paint();focusCanvas();
+    }
+    function closeDetails(){
+      detailsOpen=false;drawerView=null;
+      paint();focusCanvas();
+    }
     function centerNode(){
       const n=selectedNode();if(!n)return;
       const el=q('[data-group-picture]'),s=Math.min(1.9,el.clientWidth/(n.width+168),el.clientHeight/(n.height+100));
@@ -141,7 +177,7 @@
     }
     function inspectTop(id=''){
       if(!options.inspector)return;
-      select({kind:'top',key:id?'top:'+id:'',id});
+      showDetails({kind:'top',key:id?'top:'+id:'',id});
     }
     function boxSelection(d){
       const x=Math.min(d.start.x,d.start.x+d.dx),y=Math.min(d.start.y,d.start.y+d.dy),w=Math.abs(d.dx),h=Math.abs(d.dy);
@@ -165,7 +201,7 @@
       return Flow.frameConflicts(picture.scene).find(issue=>issue.frame.id===selection.key);
     }
     function frameNotice(){
-      const hint=q('.arch-foot168 .arch-hint168');
+      const hint=q('.arch-hint168');
       if(!hint)return;
       const issue=selectedFrameConflict();
       const previous=q('[data-frame-notice]');
@@ -216,7 +252,7 @@
         tr(' 項. 拖曳可一起移動, Delete 刪除',' items. Drag to move them together, or press Delete.')));
     }
     function detailExtra(n=null,e=null,p=null){
-      if(system||!options.inspector||selection?.quiet)return '';
+      if(system||!options.inspector)return '';
       const fields=e&&flow()&&options.canQuick?.()?editor.wireFields(e):'';
       return fields+(options.inspector(n,e,p)||'');
     }
@@ -227,27 +263,74 @@
       if(!node?.instanceId||node.group||project().readOnlyDiagram)return null;
       return options.canEnter?.(node.instanceId)?node:null;
     }
-    function hierarchyTools(){
-      const item=(action,label,path)=>'<span>'+btn(action,
-        '<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+
-        '<rect x="1.5" y="1.5" width="10" height="6" rx="1"/><rect x="8.5" y="12.5" width="10" height="6" rx="1"/>'+
-        '<path d="'+path+'"/></svg><span>'+label+'</span>',
-        'disabled aria-label="'+label+'"')+'</span>';
-      return '<div role="group" class="hierarchy-nav" aria-label="'+tr('階層導覽','Hierarchy navigation')+'">'+
-        item('ascend',tr('上一層','Parent level'),'M6 16H3V10m-2 2 2-2 2 2')+
-        item('descend',tr('進入方塊','Open block'),'M14 4h3v6m-2-2 2 2 2-2')+'</div>';
+    function objectCommands(n,wire){
+      const items=[],editable=options.canQuick?.()&&!system&&flow()&&(!n||!n.group);
+      if(editable){
+        items.push(['rename',tr('改名','Rename'),'rename']);
+        if(wire)items.push(['reverse',tr('反轉','Reverse'),'reverse'],['both',tr('雙向','Both ways'),'both']);
+        else items.push(['copy',tr('複製','Copy'),'copy']);
+      }
+      if(n?.instanceId&&!n.group&&options.canEnter?.(n.instanceId))items.push(['enter',tr('進入','Enter'),'enter']);
+      items.push(['details',tr('詳細','Details'),'details']);
+      if(editable)items.push(['delete',tr('刪除','Delete'),'delete']);
+      return items;
     }
-    function refreshHierarchy(){
-      const nav=q('.hierarchy-nav');if(!nav)return;
-      const parent=nav.querySelector('[data-arch-action=ascend]'),child=nav.querySelector('[data-arch-action=descend]');
-      const target=childTarget(),node=selection?.kind==='node'&&selectedNode();
-      parent.disabled=!options.scope?.();
-      child.disabled=!target;
-      parent.parentElement.title=parent.disabled?tr('上一層 · 已在最外層','Parent level · Already at the top'):tr('回到上一層','Return to parent level');
-      child.parentElement.title=target?tr('進入方塊 · ','Open block · ')+(target.title||target.name):
-        node?.instanceId&&!node.group?tr('進入方塊 · 已在最內層','Open block · No deeper level'):
-        tr('進入方塊 · 請先選取一個有內部結構的方塊','Open block · Select one block with internal structure');
-      for(const button of [parent,child])button.setAttribute('aria-description',button.parentElement.title);
+    const actionName={copy:'copy-block',enter:'descend',delete:'delete-object'};
+    function refreshActions(paper){
+      q('.object-actions')?.remove();
+      const n=selection?.kind==='node'&&selectedNode(),wire=selection?.kind==='edge'&&selectedEdge();
+      const multi=options.canQuick?.()&&!system&&['many','frame','top'].includes(selection?.kind)&&selection.key!=='';
+      if(!paper||!n&&!wire&&!multi||editor.currentTool?.()==='a')return;
+      const commands=multi?[['delete',selection.kind==='frame'?tr('刪除外框','Remove frame'):tr('刪除','Delete'),'delete']]:objectCommands(n,wire);
+      const buttons=commands.map(([command,label,symbol])=>{
+        const attrs=command==='details'?'aria-keyshortcuts="Enter" title="'+label+' · Enter"':
+          command==='rename'?'aria-keyshortcuts="F2" title="'+label+' · F2"':
+          command==='both'?'aria-pressed="'+!!root.WIUArchitectureActions.wireData(project(),wire).bidirectional+'"':'';
+        return btn(actionName[command]||command,icon(symbol)+label,attrs);
+      });
+      const toolbar=document.createElement('div');
+      toolbar.className='object-actions';toolbar.setAttribute('role','group');
+      toolbar.setAttribute('aria-label',n?tr('方塊動作','Block actions'):tr('線的動作','Wire actions'));
+      toolbar.innerHTML=buttons.join('');
+      q('[data-arch-workspace]').append(toolbar);
+      positionActions(paper);
+    }
+    function positionActions(paper){
+      const tools=q('.object-actions');if(!tools||!paper)return;
+      const item=selection?.kind==='many'?paper.querySelector('.selected169'):
+        selection?.kind==='frame'?paper.querySelector('.frame-selected171'):selectedElement(paper);
+      const r=item?.getBoundingClientRect(),p=paper.getBoundingClientRect();
+      tools.hidden=!r||r.right<p.left||r.left>p.right||r.bottom<p.top||r.top>p.bottom;
+      if(tools.hidden)return;
+      const workspace=tools.parentElement.getBoundingClientRect(),w=tools.offsetWidth,h=tools.offsetHeight;
+      const x=(r.left+r.right-w)/2,y=(r.top+r.bottom-h)/2,g=8;
+      // Prefer the top, then below or beside. Penalise obscuring another
+      // block, particularly its centre, so the next click stays available.
+      const nodes=[...paper.querySelectorAll('[data-arch-node]')].map(el=>el.getBoundingClientRect());
+      if(selection?.kind==='edge')nodes.push(r);
+      const clamp=(a,min,max)=>Math.max(min,Math.min(a,max));
+      let best=null;
+      for(const [cx,cy] of [[x,r.top-h-g],[x,r.bottom+g],[r.right+g,y],[r.left-w-g,y],[x,p.top],[x,p.bottom-h]]){
+        const left=clamp(cx,p.left+3,p.right-w-3),top=clamp(cy,p.top,p.bottom-h);
+        let cost=Math.abs(cx-left)+Math.abs(cy-top);
+        for(const a of nodes){
+          const dx=Math.min(a.right,left+w)-Math.max(a.left,left),dy=Math.min(a.bottom,top+h)-Math.max(a.top,top);
+          if(dx>0&&dy>0)cost+=dx*dy+100;
+        }
+        if(!best||best.cost>cost)best={left,top,cost};
+        if(!cost)break;
+      }
+      tools.style.left=Math.round(best.left-workspace.left)+'px';tools.style.top=Math.round(best.top-workspace.top)+'px';
+    }
+    function crumbs(){
+      const names=options.path?.()||[];
+      if(names.length<2)return '';
+      return '<nav class="drawing-path" aria-label="'+tr('階層','Hierarchy')+'">'+names.map((name,i)=>
+        i===names.length-1?'<strong aria-current="page">'+esc(name)+'</strong>':
+        btn('ascend',esc(name),'data-depth="'+i+'" title="'+esc(name)+'"')+'<span aria-hidden="true">›</span>').join('')+'</nav>';
+    }
+    function canCopy(){
+      return !!(picture?.scene?.sketchCount||picture?.count||flow()&&picture?.svg&&!model?.edges?.length);
     }
     function canOpen(n){return n?.instanceId&&!n.group&&!project().readOnlyDiagram&&(options.openInside||options.canEnter?.(n.instanceId));}
     function enterInside(id){
@@ -264,7 +347,7 @@
         const n=selectedNode();if(!n)return '';
         if(n.group)return '<strong>'+esc(n.name)+'</strong><span>'+n.children.length+tr(' 個方塊',' blocks')+'</span>'+close;
         const presets=mapMode()?['box','vertical','horizontal'].map((s,i)=>btn('shape-'+s,['一般','直立','水平'][i],'aria-pressed="'+(n.shape===s)+'"')).join(''):'';
-        return '<strong>'+esc(n.title??n.name)+'</strong>'+presets+(selection.quiet?btn('details','查看連線'):'')+btn('zoom-node','放大')+btn('neighbors','只看相鄰方塊')+btn('settings','方塊設定')+close;
+        return '<strong>'+esc(n.title??n.name)+'</strong>'+presets+btn('zoom-node',tr('放大','Zoom'))+btn('neighbors',tr('只看相鄰方塊','Show neighbours'))+btn('settings',tr('方塊設定','Block settings'))+close;
       }
       if(selection?.kind==='port'){
         const p=selectedPort();if(!p)return '';
@@ -272,7 +355,7 @@
       }
       if(selection?.kind==='edge'||selection?.kind==='label'){
         const e=selectedEdge();if(!e)return '';
-        if(e.sketch)return '<strong>'+tr('草圖線','Sketch wire')+'</strong>'+btn('issue',tr('補上接腳','Add pins'),'data-key="'+esc(e.key)+'"')+close;
+        if(e.sketch)return '<strong>'+tr('草圖線','Sketch wire')+'</strong>'+btn('issue',tr('轉成正式接線','Add pins'),'data-key="'+esc(e.key)+'"')+close;
         return '<strong>'+esc(e.label|| (mapMode()?(e.nets.size===1?[...e.nets][0]:e.nets.size+tr(' 條線',' wires')):e.a.name===e.b.name?e.a.name:e.a.name+' / '+e.b.name))+'</strong>'+(mapMode()?btn('bundle','展開所選介面')+'':btn('reset-label','重設標籤位置'))+close;
       }
       if(scoped)return '<span>'+tr('僅顯示所選的 ','Showing ')+scoped.keys.size+tr(' 組介面',' selected interfaces')+'</span>';
@@ -287,8 +370,11 @@
     const memberRow=(m,i)=>'<li data-arch-row><button type="button" data-arch-action="member" data-arch-member="'+i+'" aria-pressed="'+(memberKey(m)===chosenKey)+'"><strong>'+esc(m.net)+(m.rtlBits!==undefined?' · '+(m.rtlBits?m.rtlBits+'b':tr('位寬未知','Width unknown')):'')+'</strong>'+(m.logic?'<span class="logic-formula"><b>'+tr('邏輯','Logic')+'</b> <code>'+esc(m.expression)+'</code></span>':'')+'<span><b>'+(m.from.direction==='inout'&&m.to.direction==='inout'?'I/O':tr('來源','Source'))+'</b> '+endpoint(m.from)+'</span><span><b>'+(m.from.direction==='inout'&&m.to.direction==='inout'?'I/O':tr('目的','Destination'))+'</b> '+endpoint(m.to)+'</span></button></li>';
     function detailMarkup(){
       members=[];
-      if(selection?.quiet||selection?.kind==='many'||(selectModifier&&!system))return '';
-      const close=btn('clear','×','aria-label="'+tr('關閉介面詳情','Close wire details')+'"');
+      if(!detailsOpen)return '';
+      const close=btn('close-details','×','aria-label="'+tr('關閉詳細','Close details')+'"');
+      if(!selection||selection.kind==='many'||selection.kind==='frame'){
+        return '<aside class="r141-details"><header><strong>'+tr('詳細','Details')+'</strong>'+close+'</header><p>'+tr('選取一個方塊或一條線查看詳細資料.','Select a block or a wire for details.')+'</p></aside>';
+      }
       if(selection?.kind==='top'){
         const id=selection.key?.slice(4)||'';
         const controls=detailExtra(null,null,{top:true,id});
@@ -305,7 +391,13 @@
           const count=e.sketch?tr('草圖','Sketch'):e.nets.size+tr(' 條線',e.nets.size===1?' wire':' wires');
           return btn('issue',arrow+' '+esc(dest.instance)+(e.label?' / '+esc(e.label):'')+(mapMode()?'':' / '+esc(dest.name))+'<small>'+count+'</small>','data-key="'+esc(e.key)+'"');
         }).join('');
-        return '<aside class="r141-details r149-adj" aria-label="'+tr('方塊連線','Connected blocks')+'"><header><strong>'+esc(n.title??n.name)+'</strong>'+close+'</header>'+(detailExtra(n)||'<p>'+esc(n.module)+'</p>')+(canOpen(n)?btn('enter',options.canEnter?.(n.instanceId)?tr('進入內部','Open inside'):tr('建立子圖','Create subdiagram'),'class="flow-enter"'):'')+(project().workbook.architecture?.notes?.[n.instanceId]?'<p>'+esc(project().workbook.architecture.notes[n.instanceId])+'</p>':'')+ (items||'<p>'+tr('還沒有相連的方塊。','No connected blocks yet.')+'</p>')+'</aside>';
+        const extras=detailExtra(n),notes=project().workbook.architecture?.notes?.[n.instanceId];
+        return '<aside class="r141-details r149-adj" aria-label="'+tr('方塊連線','Connected blocks')+'"><header><strong>'+esc(n.title??n.name)+'</strong>'+close+'</header>'+
+          (n.module&&n.module!==(n.title??n.name)?'<p class="detail-module">'+esc(n.module)+'</p>':'')+extras+
+          (notes?'<p>'+esc(notes)+'</p>':'')+
+          '<div class="detail-connections"><strong>'+tr('連到','Connected to')+'</strong>'+
+          (canOpen(n)?btn('enter',options.canEnter?.(n.instanceId)?tr('進入內部','Open inside'):tr('建立子圖','Create subdiagram'),'class="flow-enter"'):'')+'</div>'+
+          (items||'<p>'+tr('還沒有相連的方塊。','No connected blocks yet.')+'</p>')+'</aside>';
       }
       let title='',caption='',choices='';
       if(selection?.kind==='port'){
@@ -340,6 +432,126 @@
       if(first>=0&&(reset||!q('[data-arch-row]:not([hidden]) [aria-pressed=true]')))pickMember(first);
       for(const b of host.querySelectorAll('.r149-arch-jump button'))b.disabled=first<0;
     }
+    // One row per electrical path, even when a bus or fanout has just one
+    // label. Keep its endpoint identity, never infer it from the SVG text.
+    function findIndex(){
+      const p=project(),source=model.partial?root.WIURtlTopImport.projectDiagram(p):p;
+      const all=Flow.project(model,p,hidden(),'','all',false,true);
+      const rows=[],connected=new Set(),blocks=new Map(),modules=new Map(source.modules.map(m=>[m.name,m]));
+      const add=(target,caption,...terms)=>rows.push({target,caption,terms:terms.filter(Boolean).map(s=>s.toLowerCase())});
+      for(const n of all.nodes){
+        blocks.set(n.instanceId,n);
+        add({kind:'node',key:n.key},n.title,n.name,n.title,n.module);
+      }
+      const drafts=new Map((p.workbook.sketchLinks||[]).map(d=>[d.id,d]));
+      for(const e of all.edges){
+        const target={kind:'edge',key:e.key,owner:e.a.owner==='["top"]'?e.b.owner:e.a.owner};
+        if(!e.nets.has(e.label))add(target,e.label,e.label,drafts.get(e.sketch)?.name);
+        for(const m of e.members){
+          const terms=[m.net];
+          for(const end of [m.from,m.to]){
+            connected.add(end.key);
+            const name=blocks.get(end.instance)?.title;
+            terms.push(end.pin,end.instanceName+'.'+end.pin,name&&name+'.'+end.pin);
+          }
+          add({...target,member:memberKey(m),filter:e.members.length>2?m.net:''},m.net+' · '+m.from.instanceName+'.'+m.from.pin+' → '+m.to.instanceName+'.'+m.to.pin,...terms);
+        }
+      }
+      for(const n of all.nodes){
+        for(const pin of modules.get(n.module)?.ports||[]){
+          if(connected.has(n.instanceId+'::'+pin.name))continue;
+          add({kind:'node',key:n.key,pin:pin.id},n.title+'.'+pin.name,pin.name,n.name+'.'+pin.name,n.title+'.'+pin.name);
+        }
+      }
+      for(const pin of source.nets){
+        if(pin.direction==='wire'||connected.has('top::'+pin.id))continue;
+        const name=p.workbook.displayNames?.nets?.[pin.id]||pin.name;
+        add({kind:'top',key:'top:'+pin.id,pin:pin.id},'Top.'+name,name,pin.name,'Top.'+name);
+      }
+      return rows;
+    }
+    function locateMatch(target,bar){
+      const {kind,key,member,pin}=target;
+      const scale=Math.max(1,q('[data-group-picture] svg')?.getScreenCTM()?.a||1);
+      editor.reset();
+      detailsOpen=searchView.detailsOpen||!!pin||!!member||kind==='edge';
+      drawerView=null;
+      selection={kind,key};chosenKey=member||'';memberQuery=target.filter||'';
+      // Use a temporary layer only for a result outside the current view.
+      // Saved visibility, layout, connections and names are never changed.
+      if(!flow()||!(kind==='node'?selectedNode():kind==='edge'?selectedEdge():picture.scene.portals?.some(x=>x.key===key))){
+        mode='flow';layer='all';focus=model.nodes.length>32&&kind!=='top'?(target.owner||key):'';
+        expand=model.nodes.length>14&&!focus;scoped=returnScene=camera=viewport=null;
+        q('.r141-architecture').outerHTML=render();
+        q('.drawing-surface').prepend(bar);
+        afterRender();
+      }else paintNow();
+      // Locate the actual SVG shape after switching layers and laying out any
+      // member list. The interactive result uses the visible canvas centre.
+      const paper=q('[data-group-picture]'),box=selectedBounds(paper,scale);
+      if(box){
+        const width=paper.clientWidth/scale,height=paper.clientHeight/scale;
+        camera={width,height,x:(box.left+box.right-width)/2,y:(box.top+box.bottom-height)/2};
+        drawerView=null;applyCamera();
+      }
+      const row=pin?[...host.querySelectorAll('[data-pin169-row]')].find(r=>r.dataset.pin169Row===pin):
+        member&&q('[data-arch-member][aria-pressed=true]');
+      if(row){
+        if(pin)row.setAttribute('aria-current','true');
+        row.scrollIntoView({block:'nearest',inline:'nearest'});
+      }
+    }
+    function find(){
+      const workspace=q('.work168 .drawing-surface');
+      if(!workspace||system)return false;
+      const active=q('.arch-find input');
+      if(active){active.focus();active.select();return true;}
+      sync();
+      searchView={view:view(),detailsOpen,drawerView,geometry:options.geometryKey?.()};
+      q('.drawing-layers[open]')?.removeAttribute('open');
+      const bar=document.createElement('div'),label=tr('搜尋方塊、線名或接腳','Find a block, wire or pin');
+      bar.className='arch-find';bar.setAttribute('role','search');
+      const control=(dir,text,symbol)=>'<button type="button" data-find-step="'+dir+'" title="'+text+'" aria-label="'+text+'">'+symbol+'</button>';
+      bar.innerHTML='<input type="search" autocomplete="off" spellcheck="false" aria-label="'+label+'" placeholder="'+label+'"><output aria-live="polite"></output>'+
+        control(-1,tr('上一筆','Previous match')+' · Shift+Enter','↑')+control(1,tr('下一筆','Next match')+' · Enter','↓')+control(0,tr('關閉搜尋','Close search')+' · Esc','×');
+      const input=bar.querySelector('input'),output=bar.querySelector('output'),rows=findIndex();
+      let matches=[],position=-1;
+      function update(){
+        const match=matches[Math.max(position,0)];
+        output.textContent=!input.value.trim()?tr('按 Enter 定位','Press Enter to locate'):
+          !match?tr('找不到符合的項目','No matches'):(position<0?matches.length+tr(' 筆',' found'):(position+1)+' / '+matches.length)+' · '+match.caption;
+        output.title=output.textContent;
+        for(const b of bar.querySelectorAll('button:not([data-find-step="0"])'))b.disabled=!matches.length;
+      }
+      input.addEventListener('input',()=>{
+        const text=input.value.trim().toLowerCase();
+        const exact=[],partial=[];
+        if(text)for(const r of rows){
+          if(r.terms.includes(text))exact.push(r);
+          // A block-only query should not produce an extra hit for every
+          // pin on that block. A qualified query can still use prefixes.
+          else if(r.terms.some(s=>s.includes(text)&&(!(r.target.member||r.target.pin)||text.includes('.')||!s.includes('.'))))partial.push(r);
+        }
+        matches=exact.concat(partial);position=-1;update();
+      });
+      bar.addEventListener('click',event=>{
+        const button=event.target.closest('[data-find-step]');if(!button)return;
+        const step=Number(button.dataset.findStep);
+        if(!step){
+          bar.remove();
+          const saved=searchView;searchView=null;
+          if(saved&&saved.geometry===options.geometryKey?.()){
+            recall(saved.view);detailsOpen=saved.detailsOpen;drawerView=saved.drawerView;
+            q('.r141-architecture').outerHTML=render();afterRender();
+          }
+          focusCanvas();return;
+        }
+        if(!matches.length)return;
+        position=((position<0&&step<0?0:position)+step+matches.length)%matches.length;
+        locateMatch(matches[position].target,bar);update();input.focus({preventScroll:true});
+      });
+      workspace.prepend(bar);update();input.focus({preventScroll:true});return true;
+    }
     function render(isSystem=system,analytical=analysis){
       switchView(isSystem);analysis=analytical;editor.reset();
       sync();if(model.partial)mode='flow';
@@ -352,6 +564,11 @@
           memberQuery=chosenKey='';selection={kind:'node',key:n.key};
         }
       }
+      if(nextInstance!==undefined){
+        const n=model.nodes.find(row=>row.instanceId===nextInstance);
+        selection=n?{kind:'node',key:n.key}:null;
+        nextInstance=undefined;
+      }
       picture=preview(true);
       if(selection?.kind==='many')selection=fromKeys(selection.keys.filter(k=>picture.scene.nodes.some(n=>n.key===k)||bundle(k)||project().nets.some(n=>'top:'+n.id===k)));
       if(selection?.kind==='frame'){if(!enclosure(selection.key))selection=null;}
@@ -360,44 +577,40 @@
       const owners=new Map();for(const g of model.groups){if(!owners.has(g.owner))owners.set(g.owner,[]);owners.get(g.owner).push(g);}
       checklist=()=>[...owners.values()].map(gs=>'<fieldset'+(gs[0].instance?.length>24?' class="wide169"':'')+'><legend>'+esc(gs[0].instance)+'</legend>'+(gs[0].owner!=='["top"]'?btn('neighbors','只看相鄰方塊','data-owner="'+esc(gs[0].owner)+'"'):'')+gs.map(g=>'<label><input type="checkbox" data-arch-visible="'+esc(g.key)+'" '+(hiddenSet.has(g.key)||hiddenSet.has(g.legacyKey)?'':'checked')+'>'+esc(g.name+(gs.filter(other=>other.name===g.name).length>1?' · '+sideLabel()[g.side]:''))+'</label>').join('')+'</fieldset>').join('');const filter=model.groups.length?'<details class="r141-filter" '+(filterOpen?'open':'')+'><summary title="'+tr('選擇顯示的分組','Choose visible groups')+'">'+icon('filter')+tr('分組篩選','Filter groups')+(hiddenSet.size?tr(' · 隱藏 ',' · Hidden: ')+hiddenSet.size:'')+'</summary><div class="r141-filter-content"><div class="r141-filter-tools"><input type="search" data-arch-search aria-label="'+tr('搜尋方塊或分組','Find blocks or groups')+'" placeholder="'+tr('搜尋方塊 / 分組','Find blocks or groups')+'" value="'+esc(filterQuery)+'">'+btn('all','勾選')+btn('none','取消勾選')+btn('reset-groups',tr('重設全部 ','Reset all ')+model.groups.length+tr(' 項',''))+'</div><div class="r141-choices">'+(filterOpen?checklist():'')+'</div><small>'+tr('連線兩端的分組都勾選才顯示. 未分組訊號依方塊與接腳側別彙整.','Select both groups to see a wire. Ungrouped signals are grouped by block and pin side.')+'</small></div></details>':'';
       const search=mapMode()&&model.nodes.length>3?'<select data-arch-pick aria-label="'+tr('聚焦方塊','Focus block')+'" title="'+tr('只看這個方塊和直接相連的鄰居','Show just this block and its neighbors')+'"><option value="">'+tr('聚焦方塊 · 全部 (','Focus · All (')+model.nodes.length+')</option>'+model.nodes.map(n=>'<option value="'+esc(n.key)+'" '+(focus===n.key?'selected':'')+'>'+esc(project().workbook.displayNames?.blocks?.[n.instanceId]??n.name)+'</option>').join('')+'</select>':'';
-      const named={path:'主要路徑',bus:'Bus',clock:'Clock / Reset',aux:'控制與狀態',all:'全部'};
-      const layers=flow()&&picture.scene.types.length&&(picture.scene.types.length>1||picture.scene.hiddenNodes||picture.scene.types.includes('path'))?['all',...picture.scene.types]:[];
-      const main=layers.filter(k=>k==='all'||k==='path'),other=layers.filter(k=>!main.includes(k));
-      const layerButton=k=>btn('layer',named[k],'data-layer="'+k+'" aria-pressed="'+(picture.scene.active===k)+'"');
-      const moreLayers=other.length===1?layerButton(other[0]):!other.length?'':'<details class="r69-menu layer-menu"><summary'+(other.includes(picture.scene.active)?' class="current-layer"':'')+'>'+(other.includes(picture.scene.active)?named[picture.scene.active]:tr('其他圖層','Layers'))+'</summary><div>'+other.map(layerButton).join('')+'</div></details>';
-      const actions=layers.length?'<div class="flow-layers" aria-label="'+tr('介面圖層','Drawing layers')+'">'+main.map(layerButton).join('')+moreLayers+'</div>':'';
-      const choose=model.partial?'':scoped?btn('back','返回原圖'):!focus?'<select data-flow-mode aria-label="圖面層次">'+[['flow','介面架構'],['map',tr('方塊總覽','Block overview')],['groups',tr('展開全部介面','All interfaces')]].map(([k,t])=>'<option value="'+k+'" '+(k===(mode||'flow')?'selected':'')+'>'+t+'</option>').join('')+'</select>':btn('back','返回全圖');
-
-      const toolbar=(system&&flow()&&!focus?'':choose)+actions+search+filter+(flow()&&model.nodes.length>14&&!focus&&(expand||picture.scene.collapse)?btn('expand-flow',expand?'收合分組':'全部方塊'):'')+
-        (mapMode()?btn('reset-layout',icon('route')+'自動排列','title="重設本層位置和尺寸, 可復原"'):btn('arrange',scoped?'重設兩端排版':'整理排版')+btn('wire-labels','線上名稱','aria-pressed="'+!!state().showWireLabels+'"'));
+      const named={path:tr('主要路徑','Main paths'),bus:'Bus',clock:'Clock / Reset',aux:tr('控制與狀態','Control & status'),all:tr('全部','All')};
+      const layers=flow()?['path','all','clock','bus','aux'].filter(k=>k==='all'||picture.scene.types.includes(k)):[];
+      const actions=layers.map(k=>btn('layer',named[k],'data-layer="'+k+'" aria-pressed="'+(picture.scene.active===k)+'"')).join('');
+      const choose=model.partial?'':scoped||focus?btn('back',tr('返回全圖','Back to full view')):
+        '<select data-flow-mode aria-label="'+tr('圖面層次','Drawing level')+'">'+[['flow',tr('介面架構','Architecture')],['map',tr('方塊總覽','Block overview')],['groups',tr('展開全部介面','All interfaces')]].map(([k,t])=>'<option value="'+k+'" '+(k===(mode||'flow')?'selected':'')+'>'+t+'</option>').join('')+'</select>';
       const skipped=flow()?new Set((picture.scene.warnings||[]).filter(w=>w.key).flatMap(w=>[...bundle(w.key)?.groups||[]])).size:0;
-      const disabled=picture.scene.sketchCount||picture.count||flow()&&picture.svg&&!model.edges.length?'':'disabled';
-      const audit=D.coverage(model,picture.scene);
-      const summary=audit.total?tr(' · 圖中接腳 ',' · Pins shown ')+audit.shown+'/'+audit.total:'';
-      const zoomTools=btn('out','−','aria-label="'+tr('縮小架構圖','Zoom out')+'"')+'<output class="r142-zoom" data-arch-zoom aria-label="'+tr('架構圖縮放比例','Zoom level')+'">—</output>'+btn('in','＋','aria-label="'+tr('放大架構圖','Zoom in')+'"')+btn('fit','完整圖','title="'+tr('符合畫面','Fit drawing')+'"');
-      const nav=zoomTools+btn('actual','1:1','title="以 100% 顯示架構圖" aria-label="以 100% 顯示架構圖"');
-      const files=btn('copy','複製圖片','class="drawing-copy" title="'+tr('複製目前圖面，貼到投影片','Copy this drawing for a slide')+'" '+disabled);
-      if(!system){
-        const can=options.canQuick?.(),hasRows=model.nodes.length||project().nets.some(n=>n.direction!=='wire');
-        const layout=mapMode()?btn('reset-layout',icon('route')+'自動排列','title="'+tr('依資料方向排列, Ctrl+Z 復原','Arrange by data flow, Ctrl+Z to undo')+'" '+(!hasRows?'disabled':'')):btn('arrange',tr('整理排版','Arrange'))+btn('wire-labels',tr('線上名稱','Wire labels'),'aria-pressed="'+!!state().showWireLabels+'"');
-        const alt=flow()&&model.nodes.length>14&&!focus&&(expand||picture.scene.collapse)?btn('expand-flow',expand?'收合分組':'全部方塊'):'';
-        const countText=skipped?(picture.count-skipped)+'/'+picture.scene.total+tr(' 組介面 · ',' interfaces · ')+skipped+tr(' 組未繪製',' not drawn'):
-          [picture.count||!picture.scene.sketchCount?picture.count+(mapMode()&&!flow()?tr(' 組連線',' links'):tr(' 組介面',' interfaces')):'',
-           picture.scene.sketchCount?picture.scene.sketchCount+tr(' 條草圖線',picture.scene.sketchCount===1?' sketch wire':' sketch wires'):''].filter(Boolean).join(' · ');
-        const switches=model.partial?'':'<div class="views169"><button type="button" data-action="system-view">系統分組</button><button type="button" data-action="wb-graph">接腳級接線圖</button></div>';
-        const more='<details class="more168"><summary>更多</summary><div class="popup168">'+switches+
-          '<div class="meta168">'+(hasRows?esc(countText+(model.partial?'':summary)):'')+'</div>'+
-          '<div class="r141-selection" data-arch-selection>'+(hasRows?selectionMarkup():'')+'</div>'+
-          (hasRows&&!model.partial&&!focus&&!scoped?choose:'')+search+filter+alt+
-          (hasRows?'<div class="files168">'+btn('actual',tr('原始大小 1:1','Actual size 1:1'))+'</div>':'')+'</div></details>';
-        return '<section class="r141-architecture work168'+(!hasRows?' blank168':'')+'" aria-label="'+tr('架構圖','Architecture')+'"><div class="r141-toolbar">'+hierarchyTools()+(can?editor.controls(hasRows):'')+(focus||scoped?choose:'')+(hasRows?layout:'')+
-          '<div class="tools168">'+actions+'</div>'+(hasRows?'<div class="slides-dock">'+zoomTools+'</div>'+files:'')+
-          more+'</div><div class="r141-workspace" data-arch-workspace><div class="r141-picture" data-group-picture tabindex="0" aria-label="'+tr('架構畫布, 滾輪縮放, 拖曳空白框選，按住空白鍵拖曳平移','Drawing. Scroll to zoom. Drag to select. Hold Space and drag to pan.')+'">'+pictureMarkup()+'</div>'+detailMarkup()+'</div>'+editor.footer(can)+'</section>';
-      }
-      return '<section class="r141-architecture'+(!model.nodes.length?' empty-canvas':'')+'" aria-label="架構圖"><div class="r141-toolbar">'+toolbar+'</div><div class="wiu-view-line"><div class="r141-selection" data-arch-selection>'+selectionMarkup()+'</div><div class="slides-dock"><span class="dock-meta" title="圖中接腳以目前顯示的工程接腳去重計算, 分母包含單端、常數與空接">'+(picture.count-skipped)+(flow()?' 組介面'+(picture.scene.hiddenSummary?' · '+esc(picture.scene.hiddenSummary):'')+(skipped?' · '+skipped+' 組未繪製':'')+summary:mapMode()?' 組連線':' 組介面')+'</span>'+nav+'<i></i>'+files+'</div></div><div class="r141-workspace" data-arch-workspace><div class="r141-picture" data-group-picture tabindex="0" aria-label="架構畫布, 滾輪縮放, 拖曳空白平移, 選取方塊後可用方向鍵移動">'+pictureMarkup()+'</div>'+detailMarkup()+'</div></section>';
+      const audit=D.coverage(model,picture.scene),summary=audit.total?tr(' · 圖中接腳 ',' · Pins shown ')+audit.shown+'/'+audit.total:'';
+      const hasRows=model.nodes.length||project().nets.some(n=>n.direction!=='wire'),can=!system&&options.canQuick?.();
+      const alt=flow()&&model.nodes.length>14&&!focus&&(expand||picture.scene.collapse)?btn('expand-flow',expand?tr('收合分組','Collapse groups'):tr('全部方塊','All blocks')):'';
+      const countText=skipped?(picture.count-skipped)+'/'+picture.scene.total+tr(' 組介面 · ',' interfaces · ')+skipped+tr(' 組未繪製',' not drawn'):
+        [picture.count||!picture.scene.sketchCount?picture.count+(mapMode()&&!flow()?tr(' 組連線',' links'):tr(' 組介面',' interfaces')):'',
+         picture.scene.sketchCount?picture.scene.sketchCount+tr(' 條草圖線',picture.scene.sketchCount===1?' sketch wire':' sketch wires'):''].filter(Boolean).join(' · ');
+      const caption=flow()?named[picture.scene.active]||named.all:mapMode()?tr('方塊總覽','Block overview'):tr('全部介面','All interfaces');
+      const menu='<details class="drawing-layers layer-menu" '+(filterOpen?'open':'')+'><summary><span>'+tr('顯示：','Show: ')+caption+'</span>'+icon('chevron')+'</summary>'+
+        '<div class="drawing-options">'+actions+
+        (can?'<button type="button" data-action="quick-link">'+icon('link')+tr('快速接線','Quick connect')+'</button>':'')+
+        (hasRows?choose+search+filter+alt+(mapMode()?'':btn('wire-labels',tr('線上名稱','Wire labels'),'aria-pressed="'+!!state().showWireLabels+'"'))+
+          btn('actual',tr('原始大小 1:1','Actual size 1:1'))+
+          '<div class="drawing-selected" data-arch-selection>'+selectionMarkup()+'</div><small>'+esc(countText+(model.partial?'':summary))+'</small>':'')+'</div></details>';
+      const zoomTools=btn('out',icon('minus'),'aria-label="'+tr('縮小','Zoom out')+'"')+
+        '<output class="r142-zoom" data-arch-zoom aria-label="'+tr('縮放比例','Zoom level')+'">—</output>'+
+        btn('in',icon('plus'),'aria-label="'+tr('放大','Zoom in')+'"')+btn('fit',tr('符合畫面','Fit view'));
+      const welcome=!hasRows&&can&&!project().modules.length&&!project().nets.length?options.welcome?.()||'':'';
+      const controls=welcome?'':'<div class="drawing-controls">'+menu+crumbs()+'</div>';
+      const status='<span role="status" class="arch-hint168"></span>';
+      const zoom=hasRows?'<div class="drawing-zoom">'+zoomTools+'</div>':'';
+      options.copyReady?.(canCopy());
+      return '<section class="r141-architecture'+(system?'':' work168')+(!hasRows?' blank168':'')+'" aria-label="'+tr('架構圖','Architecture')+'">'+
+        '<div class="r141-workspace" data-arch-workspace><div class="drawing-surface">'+controls+
+        '<div class="r141-picture" data-group-picture tabindex="0" aria-label="'+tr('架構畫布, 滾輪縮放, 拖曳空白框選, 按住空白鍵拖曳平移','Drawing. Scroll to zoom. Drag to select. Hold Space and drag to pan.')+'">'+pictureMarkup()+'</div>'+
+        status+(system?'':editor.usage?.()||'')+zoom+'</div>'+welcome+detailMarkup()+'</div></section>';
     }
     function pictureMarkup(){
-      if(!model.nodes.length&&!system&&options.canQuick?.()&&!project().nets.some(n=>n.direction!=='wire'))return '<div class="start168"><strong>'+tr('點左下角「＋方塊」開始畫圖','Click + Block at the bottom left to start')+'</strong><span>'+tr('加入兩個方塊後，按 ','After adding two blocks, press ')+'<kbd>A</kbd>'+tr('，依序點來源和目的，再輸入線名與位寬。','. Click the source, then the destination. Type the wire name and optional width.')+'</span><span>'+tr('已有設計？點「匯入 RTL」直接畫出架構圖。','Already have a design? Select Import RTL to draw it.')+'</span></div>';
+      if(!model.nodes.length&&!system&&options.canQuick?.()&&!project().nets.some(n=>n.direction!=='wire'))return '<div class="start168">'+tr('雙擊空白處新增方塊, 或按 B','Double-click to add a block, or press B')+'</div>';
       return picture.svg||'<p class="r141-empty">'+(model.groups.length?tr('目前勾選的分組之間沒有連線. 請勾選連線兩端的分組.','No links between selected groups. Select both ends to show a wire.'):tr('尚無連線. 請先將模組加入 Top, 再用接線表指定訊號.','No connections. Add blocks to Top, then wire their pins in the table.'))+'</p>';}
     // The SVG uses xMidYMid meet. Save the real viewport, including the empty
     // strips beside a fitted drawing, before an edit replaces the paper.
@@ -426,6 +639,7 @@
         y:Math.min(fit.y,Math.max(prev.y,fit.y+fit.height-height))};
     }
     function applyCamera(){
+      clearHandles();
       const svg=q('[data-group-picture] svg');if(!svg){editView=null;camera=null;return;}
       const canvasSize=q('[data-group-picture]');
       if(editView&&canvasSize?.clientWidth&&canvasSize.clientHeight)continueEditView(canvasSize);
@@ -470,6 +684,7 @@
           svg.dataset.hideCaption=String(scale<=.54);
         }
         if(output)output.textContent=Math.round(scale*100)+'%';
+        positionActions(canvas);
       }
     }
     function filterChoices(){if(!filterOpen)return;const query=filterQuery.trim().toLowerCase();for(const field of host.querySelectorAll('.r141-choices fieldset')){const name=field.querySelector('legend').textContent.toLowerCase();let visible=0;for(const label of field.querySelectorAll('label')){label.hidden=!!query&&!((name+' '+label.textContent.toLowerCase()).includes(query));if(!label.hidden)visible++;}field.hidden=!visible;}
@@ -516,41 +731,65 @@
     function holdCamera(){
       if(!system&&!camera&&picture?.scene?.viewBox)camera={...picture.scene.viewBox};
     }
-    // Move the paper only when the drawer actually hides the selection. Use the
-    // wire caption rather than both endpoints, which can be a whole sheet apart.
-    function revealBehindDrawer(paper){
-      const drawer=q('.r141-details');
-      if(system||!drawer?.getBoundingClientRect||!paper?.clientWidth)return;
-      // Showing details is transient. Do not turn a saved fit view into a fixed zoom.
-      if(!selection?.key)return;
+    // Opening the inspector takes pixels from the right of the viewport.
+    // Keep the previous origin and scale. Shift only when the inspected
+    // object would be clipped. Never save this offset to the workbook.
+    function selectedElement(paper){
+      if(!selection?.key||!paper)return null;
       const {kind,key,contact}=selection,attr='data-arch-'+kind;
-      if(!['edge','node','top','port'].includes(kind))return;
+      if(!['edge','node','top','port'].includes(kind))return null;
       const item=[...paper.querySelectorAll('['+attr+']')].reverse().find(el=>
         el.getAttribute(attr)===key&&(!contact||el.dataset.archContact===contact));
-      if(!item)return;
-      const r=item.getBoundingClientRect(),d=drawer.getBoundingClientRect(),p=paper.getBoundingClientRect();
-      if(r.right<=d.left||r.left>=d.right||r.bottom<=d.top||r.top>=d.bottom)return;
-      const v=drawerView?.visible||camera||picture?.scene?.viewBox;
-      if(!v)return;
-      const scale=Math.min(paper.clientWidth/v.width,paper.clientHeight/v.height);
-      const bottom=d.width>=p.width-1;
-      const gap=8,delta=bottom?Math.min(r.bottom-d.top+gap,r.top-p.top-gap):Math.min(r.right-d.left+gap,r.left-p.left-gap);
-      if(delta<=0||!scale)return;
-      drawerView={kind,key,base:camera,visible:{...v,x:v.x+(bottom?0:delta/scale),y:v.y+(bottom?delta/scale:0)}};
-      applyCamera();
+      if(!item)return null;
+      item.setAttribute('aria-selected','true');
+      return kind==='edge'?item.querySelector('[data-arch-part=label],text')||item:item;
+    }
+    function selectedBounds(paper,searchScale){
+      const el=selectedElement(paper),matrix=paper?.querySelector('svg')?.getScreenCTM?.();
+      if(!el||!matrix?.a)return null;
+      let r=el.getBoundingClientRect();
+      // Service strips can span the entire design. Prefer their label when the
+      // whole strip cannot fit at the requested search zoom.
+      if(searchScale&&el.hasAttribute('data-arch-node')&&
+        (r.width*searchScale/matrix.a>paper.clientWidth-16||r.height*searchScale/matrix.d>paper.clientHeight-16)){
+        const label=el.querySelector('text');
+        if(label)r=label.getBoundingClientRect();
+      }
+      return {left:(r.left-matrix.e)/matrix.a,right:(r.right-matrix.e)/matrix.a,
+        top:(r.top-matrix.f)/matrix.d,bottom:(r.bottom-matrix.f)/matrix.d};
+    }
+    function revealInInspector(paper){
+      const drawer=q('.r141-details'),base=camera||picture?.scene?.viewBox;
+      if(!base||!drawer||!paper?.clientWidth||!paper.clientHeight)return;
+      const prior=drawerView?.base===camera?drawerView.visible:null;
+      const d=drawer.getBoundingClientRect(),p=paper.getBoundingClientRect(),stacked=d.top>=p.bottom-1;
+      const fullW=paper.clientWidth+(stacked?0:drawer.offsetWidth),fullH=paper.clientHeight+(stacked?drawer.offsetHeight:0);
+      const scale=prior?Math.min(paper.clientWidth/prior.width,paper.clientHeight/prior.height):Math.min(fullW/base.width,fullH/base.height);
+      const width=paper.clientWidth/scale,height=paper.clientHeight/scale;
+      const x=prior?.x??base.x+(base.width-fullW/scale)/2,y=prior?.y??base.y+(base.height-fullH/scale)/2;
+      const box=selectedBounds(paper),gap=6/scale;
+      const pan=(pos,span,a,b)=>b-a+2*gap>span?(a+b-span)/2:Math.max(b+gap-span,Math.min(pos,a-gap));
+      const visible={width,height,x:box?pan(x,width,box.left,box.right):x,y:box?pan(y,height,box.top,box.bottom):y};
+      drawerView={base:camera,visible};applyCamera();
     }
     function afterRender(){
-      if(drawerView?.kind!==selection?.kind||drawerView?.key!==selection?.key)drawerView=null;
       observeSize?.disconnect();
       const paper=q('[data-group-picture]');if(paper)observeSize?.observe(paper);
       if(selection&&!filterOpen&&host.ownerDocument?.activeElement===host.ownerDocument?.body)focusCanvas();
-      applyCamera();revealBehindDrawer(paper);filterChoices();searchMembers();q('.ref-list')?.remove();q('.r141-warning')?.remove();const warn=warningMarkup(),refs=references(),pop=q('.popup168');
-      editor.refresh();refreshHierarchy();annotateMany();
+      q('.object-actions')?.remove();
+      applyCamera();revealInInspector(paper);filterChoices();searchMembers();
+      q('.ref-list')?.remove();q('.r141-warning')?.remove();
+      const warn=warningMarkup(),refs=references(),pop=q('.drawing-options');
+      editor.refresh();annotateMany();selectedElement(paper);refreshActions(paper);
+      options.copyReady?.(canCopy());
+      if(q('.r141-details'))options.inspectorOpened?.();
       options.session?.mountInspector(q('.r141-details'),host);
-      (pop||q('.r141-toolbar'))?.insertAdjacentHTML(pop?'afterbegin':'beforeend',warn+refs);
       if(pop){
-        const head=q('.more168>summary');head.classList.toggle('problem168',!!warn);head.textContent=warn?tr('圖面待查','Review drawing'):refs?tr('更多 · ','More · ')+picture.scene.references.length+tr(' 對標記',' pairs'):tr('更多','More');
-      }}
+        pop.insertAdjacentHTML('afterbegin',warn+refs);
+        const head=q('.drawing-layers>summary');
+        head.classList.toggle('drawing-warning',!!warn);
+      }
+    }
     function paint(){
       // Keep the pressed SVG alive until the native click has been dispatched.
       if(root.WIUInteractionR128)return root.WIUInteractionR128.paint('architecture',paintNow);
@@ -561,7 +800,7 @@
       // Only the pending full render can rebuild this view and its inspector.
       if(!model||!q('[data-group-picture]'))return;
       picture=preview(true);const canvas=q('[data-group-picture]');canvas.innerHTML=pictureMarkup();
-      q('[data-arch-selection]').innerHTML=selectionMarkup();
+      const summary=q('[data-arch-selection]');if(summary)summary.innerHTML=selectionMarkup();
       q('.r141-details')?.remove();q('[data-arch-workspace]').insertAdjacentHTML('beforeend',detailMarkup());
       afterRender();
     }
@@ -662,6 +901,12 @@
       camera={x:at.x-(at.x-v.x)*width/v.width,y:at.y-(at.y-v.y)*height/v.height,width,height};
       applyCamera();options.stash?.();
     }
+    function exportArchitecture(format){
+      // Rebuild stale table data through the normal drawing and coverage checks.
+      switchView(false);
+      sync();
+      return format==='slide'?action('slide'):exportPicture(format);
+    }
     async function exportPicture(format){
       const out=preview();if(!ready(out))return;if(format==='vbs')return options.drawingVBS(out.svg);if(format.startsWith('visio'))return options.drawingVSDX(out.svg,format);if(format==='copy')return root.WIUSlides.copyDrawing(out.svg,options.filename(),options.toast);const name=options.filename()+(mapMode()?'-architecture.':'-groups.')+format;
       if(format==='svg')return options.download(name,out.svg,'image/svg+xml;charset=utf-8');
@@ -670,10 +915,15 @@
     }
     function action(name,button){
       if(!model)sync();
+      if(['rename','copy-block','delete-object','reverse','both'].includes(name)){
+        focusCanvas();
+        if(name==='delete-object')return editor.context('delete-selected');
+        return editor.context(name==='copy-block'?'copy':name,selectedNode(),selectedEdge());
+      }
       if(name==='layer'){button.closest?.('details')?.removeAttribute('open');if(layer===button.dataset.layer)return;layer=button.dataset.layer;return changeMap('flow',focus);}
       if(name==='expand-flow'){expand=!expand;if(expand&&model.nodes.length>32){expand=false;return changeMap('map');}return changeMap('flow');}
       if(model.partial&&['settings','table','pair','enter','bundle'].includes(name))return;
-      if(name==='ascend')return options.parent?.();
+      if(name==='ascend')return button?.dataset?.depth!=null?options.jump?.(Number(button.dataset.depth)):options.parent?.();
       if(name==='descend'){const n=childTarget();if(n)options.enter(n.instanceId);return;}
       if(name==='enter')return enterInside(selectedNode()?.instanceId);
       if(name==='bundle'){
@@ -681,7 +931,8 @@
         const key=q('[data-arch-interface]')?.value;
         return changeMap('groups','',{key:e.key,keys:key?new Set([key]):new Set(e.groups)});
       }
-      if(name==='details'){select({kind:'node',key:selection.key});return;}
+      if(name==='details')return showDetails();
+      if(name==='close-details')return closeDetails();
       if(name==='frame-include')return includeCovered();
       if(name==='reset-layout'||name==='frame-arrange'){
         const next=state(),target=mapLayer(next);
@@ -701,7 +952,18 @@
       if(name==='pair'||name==='table'){const m=selectedMember();if(m)options.navigate(m,name);return;}
       if(name==='clear'){selection=null;paint();return;}
       if(name==='wire-labels'){const next=state();next.showWireLabels=!next.showWireLabels;transaction(next,'線上分組名稱');return;}
-      if(name==='fit'){camera=null;applyCamera();options.stash?.();return;}
+      if(name==='fit'){
+        camera=drawerView=null;
+        // Fit uses the space remaining beside the inspector. Keep that visible
+        // viewport, including SVG letterboxing, for subsequent selections.
+        const paper=q('[data-group-picture]'),fit=picture?.scene?.viewBox;
+        if(fit&&paper?.clientWidth&&paper.clientHeight&&q('.r141-details')){
+          const scale=Math.min(paper.clientWidth/fit.width,paper.clientHeight/fit.height);
+          const width=paper.clientWidth/scale,height=paper.clientHeight/scale;
+          drawerView={base:camera,visible:{width,height,x:fit.x+(fit.width-width)/2,y:fit.y+(fit.height-height)/2}};
+        }
+        applyCamera();options.stash?.();return;
+      }
       if(name==='arrange'&&scoped){
         const next=state();if(next.bundleLayouts)delete next.bundleLayouts[scoped.key];camera=null;
         transaction(next,'重設兩端排版');return;
@@ -733,27 +995,21 @@
       const frame=enclosure(e.target.closest?.('.work168 [data-arch-enclosure]')?.dataset.archEnclosure);
       const group=!frame&&!wire&&e.target.closest?.('.work168 [data-group-picture]')&&
         (n?selectedKeys().includes(n.key):!e.target.closest('[data-arch-top],[data-arch-port]'))&&frameSelection();
-      if(project().readOnlyDiagram||(!group&&!frame&&!wire&&(!n?.instanceId||n.group)))return;
+      if(!group&&!frame&&!wire&&!n)return;
       const items=[];
       if(group){
         items.push(['add-frame',tr('加外框','Add frame')],['delete-selected',tr('刪除所選','Delete selected')]);
       }else if(frame&&options.canQuick?.()){
         items.push(['remove-frame',tr('刪除外框','Remove frame')]);
-      }else if(options.canQuick?.()){
-        items.push(['rename',tr('改名','Rename')]);
-        if(wire)items.push(['reverse',tr('反轉方向','Reverse direction')],['both',tr('雙向箭頭','Double-headed arrow')]);
-        else items.push(['copy',tr('複製','Copy')]);
-        items.push(['delete',tr('刪除','Delete')]);
-      }
-      if(!group&&n&&options.canEnter?.(n.instanceId))items.push(['enter',tr('進入內部','Open inside')]);
+      }else if(!frame)items.push(...objectCommands(n,wire));
       if(!items.length)return;
       e.preventDefault();closeInside();
       const menu=document.createElement('div');
       menu.className='inside169';menu.setAttribute('role','menu');
       menu.setAttribute('aria-label',group?tr('所選方塊','Selected blocks'):frame?frame.name:wire?wire.label||tr('線','Wire'):n.title??n.name);
-      const buttons=items.map(([command,label])=>{
+      const buttons=items.map(([command,label,symbol])=>{
         const b=document.createElement('button');
-        b.type='button';b.dataset.context170=command;b.textContent=label;b.setAttribute('role','menuitem');
+        b.type='button';b.dataset.context170=command;b.innerHTML=(symbol?icon(symbol):'')+esc(label);b.setAttribute('role','menuitem');
         if(command==='add-frame'&&framed(group)){
           b.setAttribute('aria-disabled','true');
           b.title=tr('方塊已在其他外框內，請先移除原外框。','Remove the existing frame first.');
@@ -766,7 +1022,8 @@
         if(wire&&!wire.sketch&&command!=='delete')b.title=tr('只改圖面，保留 RTL 接線','Drawing only. RTL wiring stays unchanged.');
         b.addEventListener('click',ev=>{
           ev.stopPropagation();closeInside();focusCanvas();
-          if(command==='enter')enterInside(n.instanceId);
+          if(command==='details')showDetails(wire?{kind:'edge',key:wire.key}:{kind:'node',key:n.key});
+          else if(command==='enter')enterInside(n.instanceId);
           else if(b.getAttribute('aria-disabled')==='true')options.toast?.(b.title);
           else editor.context(command,n,wire,frame||group);
         });
@@ -787,9 +1044,16 @@
       menu.onfocusout=ev=>{if(!menu.contains(ev.relatedTarget))closeInside();};
       buttons[0].focus({preventScroll:true});
     });
-    host.ownerDocument?.addEventListener?.('pointerdown',e=>{if(!e.target.closest?.('.inside169'))closeInside();},true);
+    host.ownerDocument?.addEventListener?.('pointerdown',e=>{
+      if(!e.target.closest?.('.inside169'))closeInside();
+      if(!e.target.closest?.('.drawing-layers')){
+        const menu=q('.drawing-layers[open]');if(menu){filterOpen=false;menu.open=false;}
+      }
+    },true);
     host.addEventListener('click',e=>{
       if(editor.click?.(e))return;
+      const option=e.target.closest?.('.drawing-options button');
+      if(option&&!option.closest?.('.r141-filter'))q('.drawing-layers')?.removeAttribute('open');
       const b=e.target.closest?.('[data-arch-action]');if(b){e.preventDefault();action(b.dataset.archAction,b);return;}
       if(suppressClick){suppressClick=false;return;}
       if(e.target.closest?.('[data-group-picture]')&&mapMode()&&!system&&!project().readOnlyDiagram){
@@ -835,11 +1099,79 @@
       const r=frame.getBoundingClientRect();
       return Math.min(e.clientX-r.left,r.right-e.clientX,e.clientY-r.top,r.bottom-e.clientY)<8;
     }
+    // HTML controls stay in screen pixels, outside the exported SVG.
+    let hoveredBlock=null,handles=[];
+    function clearHandles(){
+      for(const handle of handles)handle.remove();
+      handles=[];hoveredBlock=null;
+    }
+    function hoverWires(e){
+      if(drag||e.pointerType==='touch'||e.buttons||e.target.closest?.('[data-wire-handle]'))return;
+      const block=e.target.closest?.('.work168 [data-arch-node]');
+      if(!block||!mapMode()||!editor.canWire?.(block.dataset.archNode)){
+        if(hoveredBlock)clearHandles();
+        return;
+      }
+      if(block===hoveredBlock&&handles[0]?.isConnected)return;
+      clearHandles();hoveredBlock=block;
+      const paper=block.closest('[data-group-picture]'),rect=paper.getBoundingClientRect();
+      const box=(block.querySelector('rect')||block).getBoundingClientRect();
+      const y=(box.top+box.bottom)/2;
+      for(const side of ['left','right']){
+        const dot=document.createElement('span');
+        dot.dataset.wireHandle=side;dot.setAttribute('aria-hidden','true');
+        dot.style.left=(box[side]-rect.left+(side==='left'?-8:8))+'px';
+        dot.style.top=(y-rect.top)+'px';
+        paper.append(dot);handles.push(dot);
+      }
+    }
+    host.addEventListener('pointerover',hoverWires);
+    host.addEventListener('pointerleave',clearHandles);
+    function beginWire(e,handle){
+      const key=hoveredBlock?.dataset.archNode;
+      if(e.button!==0||!key||drag||!editor.canWire?.(key))return;
+      const paper=handle.closest('[data-group-picture]'),r=handle.getBoundingClientRect();
+      const x=r.left+r.width/2,y=r.top+r.height/2,bounds=paper.getBoundingClientRect();
+      const line=document.createElement('div');
+      line.className='wire-preview';
+      line.style.left=(x-bounds.left)+'px';line.style.top=(y-bounds.top)+'px';
+      paper.append(line);
+      drag={kind:'wire',pointer:e.pointerId,owner,key,x,y,line,paper,priorSelection:selection};
+      editor.cancelGesture();clearHandles();paper.focus({preventScroll:true});
+      host.setPointerCapture(e.pointerId);e.preventDefault();
+    }
+    function previewWire(d,e){
+      const el=host.ownerDocument.elementFromPoint(e.clientX,e.clientY)?.closest('[data-arch-node]');
+      const key=el?.dataset.archNode;
+      const next=key&&key!==d.key&&d.paper.contains(el)&&editor.canWire(key)?el:null;
+      let dx=e.clientX-d.x,dy=e.clientY-d.y;
+      if(next){
+        // Stop at the destination boundary. Keep the block name readable.
+        const box=(next.querySelector('rect')||next).getBoundingClientRect();
+        dx=box.left+box.width/2-d.x;dy=box.top+box.height/2-d.y;
+        const fraction=Math.max(0,1-1/Math.max(2*Math.abs(dx)/box.width,2*Math.abs(dy)/box.height));
+        dx*=fraction;dy*=fraction;
+      }
+      d.line.style.width=Math.hypot(dx,dy)+'px';
+      d.line.style.transform='rotate('+Math.atan2(dy,dx)+'rad)';
+      if(next===d.destination)return;
+      d.destination?.classList.remove('wire-destination');
+      d.destination=next;next?.classList.add('wire-destination');
+    }
+    function endWire(d,cancel){
+      d.line.remove();d.destination?.classList.remove('wire-destination');
+      if(!cancel&&d.owner===owner&&d.paper.isConnected&&d.destination?.isConnected)
+        editor.wireBetween(d.key,d.destination.dataset.archNode);
+    }
     host.addEventListener('pointerdown',e=>{
       if(e.defaultPrevented||e.target.closest?.('.inline168'))return;
+      const handle=e.target.closest?.('[data-wire-handle]');
+      if(handle)return beginWire(e,handle);
+      clearHandles();
       if(e.pointerType==='touch'&&e.target.closest?.('[data-group-picture]')){
         touches.set(e.pointerId,e);
         if(touches.size>1){
+          if(drag?.kind==='wire')finish(true);
           if(drag){try{host.releasePointerCapture(drag.pointer);}catch{}selection=drag.priorSelection;drag=null;host.querySelectorAll('[data-arch-ghost]').forEach(n=>n.remove());}
           pinch=distance();e.preventDefault();return;
         }
@@ -873,6 +1205,8 @@
     });
 
     host.addEventListener('pointermove',e=>{
+      if(!drag)hoverWires(e);
+      if(drag?.kind==='wire'){if(drag.pointer===e.pointerId)previewWire(drag,e);return;}
       if(touches.has(e.pointerId)){
         touches.set(e.pointerId,e);
         if(touches.size>1){
@@ -909,6 +1243,7 @@
 
     function finish(cancel=false){
       const d=drag;if(!d)return;drag=null;try{host.releasePointerCapture(d.pointer);}catch{}
+      if(d.kind==='wire')return endWire(d,cancel);
       if(cancel)selection=d.priorSelection;
       if(!d.moved){
         if(cancel)return;
@@ -942,27 +1277,26 @@
     function release(e){
       touches.delete(e.pointerId);
       if(pinch){if(!touches.size){pinch=0;suppressClick=true;setTimeout(()=>suppressClick=false,50);}return;}
-      if(drag?.pointer===e.pointerId)finish(e.type==='pointercancel');
+      if(drag?.pointer===e.pointerId){
+        if(drag.kind==='wire'&&e.type==='pointerup')previewWire(drag,e);
+        finish(e.type==='pointercancel');
+      }
     }
     host.addEventListener('pointerup',release);host.addEventListener('pointercancel',release);
+    host.addEventListener('lostpointercapture',e=>{if(drag?.kind==='wire'&&drag.pointer===e.pointerId)finish(true);});
     
-    // A modifier can be pressed before the pointer reaches the next block.
-    // Reveal the canvas now, retaining the first selected key for toggleKey.
-    root.addEventListener?.('keydown',e=>{
-      if(!['Control','Shift','Meta'].includes(e.key)||system||e.repeat||drag||
-        e.target.closest?.('input,textarea,select,[contenteditable="true"],dialog')||!q('[data-group-picture]'))return;
-      selectModifier=true;
-      if(selection&&q('.r141-details')){
-        selection={...selection,quiet:true};
-        paint();
-      }
-    },true);
-    root.addEventListener?.('keyup',e=>{
-      if(!e.ctrlKey&&!e.shiftKey&&!e.metaKey)selectModifier=false;
-    },true);
-    root.addEventListener?.('blur',()=>{selectModifier=false;});
     host.addEventListener('keydown',e=>{
       if(!e.target.closest?.('.r141-architecture'))return;
+      const bar=e.target.closest('.arch-find');
+      if(bar){
+        if(e.isComposing||e.keyCode===229)return;
+        if(e.key==='Escape'||e.key==='Enter'&&e.target.tagName==='INPUT'){
+          e.preventDefault();
+          bar.querySelector('[data-find-step="'+(e.key==='Escape'?0:e.shiftKey?-1:1)+'"]').click();
+        }
+        return;
+      }
+      if(e.key==='Enter'&&e.target===q('[data-group-picture]')&&selection){e.preventDefault();showDetails();return;}
       if(['Enter',' '].includes(e.key)){
         const group=e.target.closest?.('[data-arch-enclosure]');
         if(group&&editor.canBox?.()){e.preventDefault();select({kind:'frame',key:group.dataset.archEnclosure});return;}
@@ -972,7 +1306,7 @@
       }
       if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;
       if(e.key==='Enter'||e.key===' '){const el=e.target.closest?.('[data-arch-node],[data-arch-port],[data-arch-label]');if(el){e.preventDefault();memberQuery=chosenKey='';selection=el.hasAttribute('data-arch-port')?portSelection(el):el.hasAttribute('data-arch-label')?{kind:'edge',key:el.dataset.archLabel}:{kind:'node',key:el.dataset.archNode};paint();q('[data-group-picture]')?.focus({preventScroll:true});return;}}
-      if(e.key==='Escape'){e.preventDefault();if(drag)finish(true);else{selection=null;paint();}return;}
+      if(e.key==='Escape'){e.preventDefault();if(drag)finish(true);else if(q('.arch-find'))q('[data-find-step="0"]').click();else if(detailsOpen)closeDetails();else{selection=null;paint();}return;}
       if(['many','node','frame'].includes(selection?.kind)&&e.target===q('[data-group-picture]')&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key)){
         e.preventDefault();
         const step=e.shiftKey?20:5,dx=e.key==='ArrowRight'?step:e.key==='ArrowLeft'?-step:0,dy=e.key==='ArrowDown'?step:e.key==='ArrowUp'?-step:0;
@@ -993,24 +1327,21 @@
       // share its first child's instanceId and is not a valid substitute.
       const paper=options.activeEditor?.()&&model&&owner===book&&q('[data-group-picture]');
       const node=paper&&picture?.scene.nodes.find(n=>n.instanceId===id&&!n.group);
+      detailsOpen=true;
       if(!node){
         pendingLocation={id,owner:book};
         return options.showArchitecture();
       }
       pendingLocation=null;editor.reset();
-      // A zoomed or panned drawing can contain the node outside the viewport.
-      // Recenter only then, retaining the user's zoom and layer.
-      if(camera){
-        const {x,y,width,height}=node;
-        if(x<camera.x||y<camera.y||x+width>camera.x+camera.width||y+height>camera.y+camera.height){
-          camera={...camera,x:x+(width-camera.width)/2,y:y+(height-camera.height)/2};
-        }
-      }
       select({kind:'node',key:node.key});
     }
     return {
-      placementAnchor:()=>selection?.kind==='node'&&!selection.quiet?selectedNode()?.instanceId:null,
-      currentLayer:()=>flow()?layer:'',
+      canCopy,tool:mode=>editor.tool?.(mode),currentTool:()=>editor.currentTool?.()||'s',
+      arrange:()=>{if(!model)sync();action(mapMode()?'reset-layout':'arrange');},control:action,
+      selectInstance:id=>{nextInstance=id||null;},
+      dismissInspector(){if(q('.r141-details'))closeDetails();},
+      placeAtPointer,placementAnchor:()=>selection?.kind==='node'&&!selection.quiet?selectedNode()?.instanceId:null,
+      find,exportArchitecture,currentLayer:()=>flow()?layer:'',
       showAll:()=>{if(!system){layer='all';focus='';}},
       editKey:e=>editor.editKey?.(e),addTop:()=>editor.addTop(),inspectTop,render,afterRender,exportPicture,getLayer:()=>flow()?layer:'',reveal(id,sketch,kind){
         editView=captureEditView(kind,sketch);

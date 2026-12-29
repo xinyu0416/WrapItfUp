@@ -24,10 +24,10 @@ function rail(p,active,view,context={}){
    </section>`;
  }).join('');
  return `<div class="wiu-rail-content">
-    ${U.designNav(p.top,active,view,context)}
+
     <details class="modules169" data-rail-disclosure="modules"${open('modules')}><summary title="模組清單">模組 <span>${p.modules.length}</span></summary>
     <div class="wiu-module-actions"><button class="wiu-create" data-action="wb-add" aria-label="新增子模組定義">${icon('add')}新增子模組</button>
-    <button class="wiu-import" data-action="import-rtl">${icon('download')}匯入 RTL</button></div>
+    </div>
     ${p.modules.length||query?`<div class="r119-side-filter"><input type="search" id="r119-rail-search" value="${esc(context.query||'')}" placeholder="搜尋模組 / 方塊" aria-label="搜尋模組與方塊"><select id="r119-rail-usage" aria-label="模組使用篩選">${[['all','全部'],['used','已使用'],['unused','未使用']].map(([id,label])=>`<option value="${id}" ${usage===id?'selected':''}>${label}</option>`).join('')}</select></div>`:''}
     ${entries||(p.modules.length?'<p>沒有符合的模組</p>':'<p>可先建立介面或匯入 RTL</p>')}
     </details>
@@ -170,7 +170,7 @@ function graph(p,start,options={}){
     <button data-action="graph-zoom" data-zoom="out" aria-label="縮小接線圖">−</button>
     <button data-action="graph-zoom" data-zoom="1" title="原始大小"><span data-graph-zoom-label></span></button>
     <button data-action="graph-zoom" data-zoom="in" aria-label="放大接線圖">＋</button>
-    <button data-action="graph-zoom" data-zoom="all" title="顯示所有方塊與接腳">完整圖</button>
+    <button data-action="graph-zoom" data-zoom="all" title="顯示所有方塊與接腳">符合畫面</button>
     <details class="r69-menu"><summary>縮放</summary><div><button data-action="graph-zoom" data-zoom="selection" data-r121-locate="graph">定位選取</button><button data-action="graph-zoom" data-zoom="width">符合寬度</button><button data-action="graph-zoom" data-zoom="fit">適合閱讀</button><button data-action="graph-zoom" data-zoom="back">上一個視野</button><p>滾輪縮放, 空白鍵拖移, F5 展示</p><p>${p.instances.length} 個方塊 · ${scene.routingMode==='manual'?'手動排版':scene.autoSize?.active?'已自動調整圖面':'自動排版'}</p></div></details>
    </div></footer>`;
 }

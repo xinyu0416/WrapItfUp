@@ -3,11 +3,17 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const UI = require('../src/workspace-ui');
 const review = require('../src/net-review-r132');
-test('system and nested drawings keep Map selected and the table reachable',()=>{
- const rail=UI.designNav('chip','top','assembly',{tab:'system'});
- assert.equal((rail.match(/aria-current="page"/g)||[]).length,1);
- assert.match(rail,/data-action="group-view"[^>]*aria-current="page"/);
- assert.match(UI.designNav('child','m','assembly',{tab:'graph',nested:true}),/data-action="group-view"/);
+test('system and nested drawings mark the exact view, with architecture and table still reachable',()=>{
+ for(const [nav,target] of [
+  [UI.designNav('chip','top','assembly',{tab:'system'}),'system-view'],
+  [UI.designNav('child','m','assembly',{tab:'graph',nested:true}),'wb-graph']
+ ]){
+   assert.equal((nav.match(/aria-current="page"/g)||[]).length,1);
+   const active=nav.match(/<button\b[^>]*aria-current="page"[^>]*>/)[0];
+   assert.equal(active.match(/data-action="([^"]+)"/)[1],target);
+   assert.match(nav,/data-action="group-view"/);
+   assert.match(nav,/data-action="graph-table"/);
+ }
 });
 test('virtual projection defers peers only when no peer-dependent filter is active',()=>{
  const rows=Array.from({length:128},(_,k)=>({key:'k'+k,instance:'u'+(k%2),expr:k===30?null:'w'+k,pin:'p'+k}));

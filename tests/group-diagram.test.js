@@ -121,10 +121,19 @@ test('group panel exports only selected interfaces and keeps all edits in displa
   ui.selectAll(false);
   const empty=ui.render();
   assert.match(empty,/0 組介面/);
-  // The picture toolbar owns Copy only. PNG and SVG share its readiness
-  // guard and are launched from the common export menu.
-  assert.doesNotMatch(empty,/data-arch-action="(?:svg|png)"/);
-  assert.match(empty,/data-arch-action="copy"[^>]* disabled/);
+  // All formats live in the common export menu. It must still reflect
+  // whether the current drawing can actually be copied.
+  const workspace=require('../src/workspace-ui');
+  function copyControl(){
+    const menu=workspace.header({working:true,design:true,tab:'groupGraph',empty:!ui.canCopy()});
+    const controls=menu.match(/<button\b[^>]*data-output="copy"[^>]*>/g);
+    assert.equal(controls?.length,1);
+    assert.match(controls[0],/data-action="view-output"/);
+    return controls[0];
+  }
+  assert.doesNotMatch(empty,/data-arch-action="(?:svg|png|copy)"/);
+  assert.equal(ui.canCopy(),false);
+  assert.match(copyControl(),/\bdisabled\b/);
   for(const format of ['svg','png'])await ui.exportPicture(format);
   assert.equal(downloads.length,0);
   const e=build(p).edges.find(e=>e.a.instance==='u_cell_p0'&&e.b.instance==='u_cell_p1');
@@ -132,8 +141,9 @@ test('group panel exports only selected interfaces and keeps all edits in displa
   choose(e.a.key);assert.match(ui.render(),/0 組介面/);
   choose(e.b.key);
   const preview=ui.render();assert.match(preview,/1 組介面/);
-  assert.match(preview,/data-arch-action="copy"/);
-  assert.doesNotMatch(preview,/data-arch-action="copy"[^>]* disabled/);
+  assert.doesNotMatch(preview,/data-arch-action="(?:svg|png|copy)"/);
+  assert.equal(ui.canCopy(),true);
+  assert.doesNotMatch(copyControl(),/\bdisabled\b/);
   await ui.exportPicture('svg');
   assert.equal(downloads.length,1);assert.equal(downloads[0][0],p.top+'-groups.svg');
   const svg=downloads[0][1];

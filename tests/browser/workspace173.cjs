@@ -1,5 +1,6 @@
 // NODE_PATH may point to an existing Playwright install. No test runtime ships in the editor.
 'use strict';
+const controls=require('./helpers/controls.cjs');
 const {chromium}=require('playwright'),fs=require('node:fs'),path=require('node:path');
 const {pathToFileURL}=require('node:url'),assert=require('node:assert/strict');
 const root=path.resolve(__dirname,'../..');
@@ -26,7 +27,7 @@ async function check(b,width){
   const base=async()=>{
     await p.goto(pathToFileURL(site).href);
     await one('.wiu-project summary').waitFor();
-    await click('.wiu-project>summary');await click('.wiu-project .more-menu169>summary');await action('demo');await pause(350);
+    await controls.template(p);await pause(350);
   };
   const intact=async (before,msg)=>assert.deepEqual(await get(),before,msg);
   try{
@@ -52,7 +53,7 @@ async function check(b,width){
     const restored=await save();assert.deepEqual(restored.project,old.project,'saved document after undo child');
     await action('group-view');await pause(240);
     const node=p.locator('[data-arch-node]:visible').filter({hasText:/learn_source/}).first();
-    await node.click();await pause(300);await click('[data-pin169-do=full]');await pause(230);
+    await node.click();await controls.details(p);await pause(300);await click('[data-pin169-do=full]');await pause(230);
     const sheet=await get();assert.equal(sheet.instances.length,2);assert.equal(sheet.connections.length,7);
     await shot('full-interface');
     for(const k of ['Delete','Backspace','Control+c','Control+v','d','a','s']){

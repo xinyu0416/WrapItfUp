@@ -239,7 +239,7 @@ function create(host){
     <h3>${esc(r.name)}</h3><div class="sy-sub">${esc(r.module)} · ${esc(roles[r.role])}</div>
     <dl><dt>功能${r.suggestion?' (建議)':''}</dt><dd>${esc(r.paths.replaceAll('/',' / ')||'未分組')}</dd><dt>時脈域</dt><dd>${esc(r.domains||'未標註')}</dd><dt>APR</dt><dd>${esc(r.partitions||'未標註')}</dd></dl>
     ${r.note?`<p class="sy-note">${esc(r.note)}</p>`:''}
-    <div class="sy-actions">${btn('page','links','追蹤介面 →',false,'sy-main')}${btn('to-architecture','','在架構圖定位')}${btn('table','','接線表')}${btn('sheet','','模組')}</div></div>
+    <div class="sy-actions">${btn('page','links','追蹤介面 →',false,'sy-main')}${btn('to-architecture','','在架構圖定位')}${btn('table','','表格')}${btn('sheet','','模組')}</div></div>
     <div class="sy-info"><div class="sy-kicker">相連介面與訊號組 <b>${r.edges.length}</b></div>${right||'<p>尚未找到直接連線。</p>'}</div>
     ${packed.length?`<div class="sy-info"><div class="sy-kicker">拼接與切片</div>${packed.map(c=>btn('bits',c.port,c.port+'  ›',false,'sy-code')).join('')}</div>`:''}
     <div class="sy-info"><div class="sy-kicker">依對端排列 Top 接腳</div><div class="sy-actions">${btn('layout','vertical','左右排列')}${btn('layout','horizontal','上下 Bus')}</div></div>
@@ -267,7 +267,7 @@ function create(host){
     <div class="sy-ls">${filtered.map(t=>`<button data-sys="signal" data-key="${list.indexOf(t)}" ${s===t?'aria-pressed="true"':''}><span>${t.duplex?'↔':t.from===state.id?'→':'←'}</span><code title="${esc(t.src+t.srcRange+' → '+t.dst+t.dstRange)}">${esc(t.name+t.range)}</code><em>${t.width??'?'}b</em></button>`).join('')}</div></div>
     <div class="sy-info sy-net"><button class="studio-copy" type="button" data-route="${esc([s.name+s.range,a.name+'.'+s.src+s.srcRange,b.name+'.'+s.dst+s.dstRange].join('\n'))}">複製兩端</button><h4>${esc((s.sourceNet?s.sourceNet+' → ':'')+s.name+s.range)}</h4><small>${s.duplex?'雙向端點':'Driver'}</small><div>${stem(a)}</div><code>${esc(s.src+s.srcRange)}</code>
      <small>${s.duplex?'另一端':'Load'}</small><div>${stem(b)}</div><code>${esc(s.dst+s.dstRange)}</code>
-     <div class="sy-actions">${host.editableHierarchy?.()?btn('trace','all','跨層追線',false,'sy-main'):''}${btn('trace','table','定位接線表',false,host.editableHierarchy?.()?'':'sy-main')}${btn('trace','pair','兩端接線圖')}</div>
+     <div class="sy-actions">${host.editableHierarchy?.()?btn('trace','all','跨層追線',false,'sy-main'):''}${btn('trace','table','定位表格',false,host.editableHierarchy?.()?'':'sy-main')}${btn('trace','pair','兩端接腳')}</div>
      ${bits}</div>
      <div class="sy-info"><p>依接腳與名稱推測介面。箭頭以所選方塊為基準，→ 送出、← 接收。</p>${btn('report','','檢視判讀範圍')}</div>`;
  }
@@ -342,7 +342,7 @@ function create(host){
    }
    const zoom='';
    const icon=root.WIUWorkspaceView.icon;
-   const scale=btn('zoom','-','−',false,'','縮小')+btn('zoom','0',Math.round(state.zoom*100)+'%',false,'','恢復 100%')+btn('zoom','+','+',false,'','放大')+btn('fit','','完整圖',false,'','符合畫面');
+   const scale=btn('zoom','-','−',false,'','縮小')+btn('zoom','0',Math.round(state.zoom*100)+'%',false,'','恢復 100%')+btn('zoom','+','+',false,'','放大')+btn('fit','','符合畫面',false,'','符合畫面');
    const deck='<button class="slide-entry" type="button" data-sys="slide" title="16:9 圖面、複製及匯出">'+icon('screen')+'簡報</button>';
    const exports=btn('copy','','複製圖片',false,'drawing-copy','複製圖面到剪貼簿')+btn('svg','','SVG',false,'','下載目前圖面')+btn('png','','PNG',false,'','下載目前圖面');
    let pic='',aside='',tool='',helper='';
@@ -425,7 +425,7 @@ function create(host){
           ((t.to===id&&t.dst===port&&(!range||t.dstRange===range))||(t.from===id&&t.src===port&&(!range||t.srcRange===range))));
         if(s){state.id=id;showLink(line,s);return;}
       }
-      host.toast('這個分支未配對到可追蹤的對端，請至接線表核對。');return;
+      host.toast('這個分支未配對到可追蹤的對端，請至表格核對。');return;
    }
    switch(sys){
      case 'focus-group':state.hub=key;state.boundary='';draw();break;
@@ -551,11 +551,11 @@ function create(host){
        const {links,unlinked,stats}=data.links;
        const notes=links.flatMap(l=>l.issues.map(t=>label(l)+' · '+t)).concat(unlinked.map(t=>t.name+' · '+t.reason));
        host.openDialog('介面判讀範圍',`<div class="sy-form"><p>${fmt(stats.linkedNets)} / ${fmt(stats.nets)} 條線可追蹤，${fmt(stats.signals)} 筆端點路徑。多個 Load 會各列一筆。</p>
-       <p>依名稱和方向辨識 AXI、APB、Ready/Valid。常數及空接獨立統計。複雜運算、無法配對的接腳需回接線表核對。完整性與協定行為請另行驗證。</p>
+       <p>依名稱和方向辨識 AXI、APB、Ready/Valid。常數及空接獨立統計。複雜運算、無法配對的接腳需回表格核對。完整性與協定行為請另行驗證。</p>
        <b>待核對項目 · ${notes.length}</b>${notes.slice(0,160).map(t=>`<div>${esc(t)}</div>`).join('')}${notes.length>160?'<p>先顯示前 160 項。</p>':''}</div>`);break;
      }
      case 'help':host.openDialog('系統架構使用方式',`<div class="sy-form"><b>1　先看整體</b><p>系統全圖沿實際接線顯示主要介面。點線可看接腳，點方塊可查看成員或進入內部。大型設計合併重複分組，可切回全部方塊。相鄰互連依功能路徑的首層整合連線。點兩端方塊切換中心，點連線展開方塊。階層圖可切換功能、時脈或 APR。點分組標題進入，點上方路徑返回。未設定功能路徑時，網站依重複模組或名稱提出分組建議。</p>
-      <b>2　沿介面追線</b><p>搜尋線或點一顆方塊，選擇相連介面。在 AXI 可按 AW、W、B、AR、R 查每條訊號，再點「定位接線表」查看實際兩端。相同方塊可因不同介面重複顯示。</p>
+      <b>2　沿介面追線</b><p>搜尋線或點一顆方塊，選擇相連介面。在 AXI 可按 AW、W、B、AR、R 查每條訊號，再點「定位表格」查看實際兩端。相同方塊可因不同介面重複顯示。</p>
       <b>3　記錄分工</b><p>按「設定」編輯路徑、角色、時脈、APR 與設計註記，或在階層圖按「批次分組」一次更新多顆方塊，Ctrl+S 儲存專案。這些註記不會產生新的 RTL 層級。</p>
       <b>4　核對 RTL</b><p>「RTL 結構」列出匯入來源的明確例化。Atlas 是通用介面骨架。可從首頁開啟「四層 RTL 範例」查看實際子模組。未執行合成、功能或 CDC 檢查。</p></div>`);break;
    }

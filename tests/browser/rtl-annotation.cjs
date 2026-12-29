@@ -1,4 +1,5 @@
 'use strict';
+const controls=require('./helpers/controls.cjs');
 const {chromium}=require('playwright'),fs=require('node:fs'),path=require('node:path');
 const assert=require('node:assert/strict'),{pathToFileURL}=require('node:url');
 const C=require('../../src/assembly-core'),X=require('../../src/architecture-actions'),W=require('../../src/workbook');
@@ -30,7 +31,7 @@ async function run(b,width,combined){
     const key=await bit.evaluate(t=>t.closest('[data-arch-edge]').dataset.archEdge);
     const edge=layer(before).edges.find(e=>e.key===key);assert.ok(edge);
     assert.equal((await bit.innerText().catch(()=>bit.textContent())).trim(),edge.widthInfo.text);
-    await bit.click();await tick();await p.waitForTimeout(430);
+    await bit.click();await controls.details(p);await tick();await p.waitForTimeout(430);
     const field=one('[data-wire171=width]');
     assert.equal(await field.evaluate(el=>el.readOnly),true);
     const jump=p.getByRole('button',{name:'前往接腳',exact:true});assert.ok(await jump.isVisible());
@@ -47,13 +48,13 @@ async function run(b,width,combined){
       assert.ok((await one('.wire171').textContent()).includes(edge.widthInfo.text));
       const [d]=await Promise.all([p.waitForEvent('download'),p.keyboard.press('Control+s')]);
       assert.deepEqual(JSON.parse(fs.readFileSync(await d.path())).project,before);
-      await tick();if(!await jump.isVisible()){await bit.click();await p.waitForTimeout(450)}
+      await tick();if(!await jump.isVisible()){await bit.click();await controls.details(p);await p.waitForTimeout(450)}
       await click('[data-use-rtl-width]');
       const wanted=structuredClone(before);delete wanted.workbook.wireStyles[id].width;
       assert.deepEqual(await data(),wanted);assert.equal((await bit.textContent()).trim(),'32b');
       await p.keyboard.press('Control+z');await tick();assert.deepEqual(await data(),before);
       assert.equal((await bit.textContent()).trim(),edge.widthInfo.text);
-      if(!await jump.isVisible())await bit.click();
+      if(!await jump.isVisible()){await bit.click();await controls.details(p)}
       await p.waitForTimeout(400);
     }
     await jump.click();await tick();

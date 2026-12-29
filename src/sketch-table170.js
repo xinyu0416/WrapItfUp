@@ -50,7 +50,7 @@
         '<strong>'+t('草圖線','Sketches')+' · '+n+'</strong>'+
         (hasPins?'<button data-show170="wires">'+t('查看正式接線','Wired pins')+'</button>':'')+
         '<span class="count170">'+t('已選 ','Selected ')+selected+' / '+n+'</span>'+
-        '<button class="a-primary" data-complete170 '+(selected?'':'disabled')+'>'+t('全部補上接腳','Connect selected')+'</button></div>'+
+        '<button class="a-primary" data-complete170 '+(selected?'':'disabled')+'>'+t('轉成正式接線','Connect selected')+'</button></div>'+
         '<div class="sketch-scroll170"><table><colgroup><col style="width:38px"><col><col><col><col style="width:124px"><col style="width:96px"></colgroup><thead><tr>'+
         '<th><input type="checkbox" data-select170 aria-label="'+t('全選草圖線','Select all sketches')+'"'+(selected===n?' checked':'')+'></th>'+
         ['來源','目的','線名','位寬 (bit)','狀態'].map((s,i)=>'<th>'+t(s,['From','To','Label','Width (bit)','Status'][i])+'</th>').join('')+
@@ -76,10 +76,10 @@
       head.checked=picked.length===n;head.indeterminate=picked.length>0&&picked.length<n;
       q('.count170').textContent=t('已選 ','Selected ')+picked.length+' / '+n;
       q('[data-complete170]').disabled=!picked.length;
-      notice(missing.length?t('已選的草圖線有 '+missing.length+' 條位寬未填。請填入位寬，或取消勾選後再補上接腳。',
+      notice(missing.length?t('已選的草圖線有 '+missing.length+' 條位寬未填。請填入位寬，或取消勾選後再轉成正式接線。',
         missing.length===1?'One width is missing. Enter the width or deselect this row before connecting.':
         missing.length+' widths are missing. Fill them in or deselect these rows before connecting.'):
-        t('直接編輯線名和位寬。Enter 向右，Tab 向下。只會替勾選的草圖線補上接腳。',
+        t('直接編輯線名和位寬。Enter 向右，Tab 向下。只會將勾選的草圖線轉成正式接線。',
           'Edit labels and widths here. Enter moves right, Tab moves down. Only selected lines will be connected.'),!!missing.length);
     }
     function focus(id,kind){
@@ -93,17 +93,28 @@
       if(!el.hasAttribute('data-cell170')||el===session.field)return;
       if(!session.canContinue(session.finish()))return;
       const target=session.target('sketch',rowId(el),el.dataset.cell170);
+      const initial=links().find(line=>line.id===target.id)?.width??null;
       session.begin({el,target,original:el.defaultValue,locate,
         format:message=>describe({message}),
-        errorView:message=>message?notice(message,true):status(),
+        errorView:message=>{
+          if(message)return notice(message,true);
+          const field=locate(target);
+          if(target.field!=='label'||!field||field.value===field.defaultValue)return status();
+          try{
+            const {name,width}=X.parseWireEntry(field.value,initial);
+            notice((name||t('未命名','Untitled'))+' · '+(width==null?t('位寬未填','Width not set'):width+'b'));
+          }catch(error){notice(describe(error),true);}
+        },
         submit(value,cell){
-          const result=X.updateSketch(project(),cell.id,{[cell.field]:value});
+          const entry=cell.field==='label'?X.parseWireEntry(value,initial):null;
+          const result=X.updateSketch(project(),cell.id,entry?{label:entry.name,width:entry.width}:{width:value});
           const line=result.project.workbook.sketchLinks.find(s=>s.id===cell.id);
           commit(result.project,cell.field==='width'?t('修改草圖位寬','Edit sketch width'):t('修改草圖線名','Edit sketch label'),result.command);
-          const field=locate(cell);
-          if(field){
-            field.value=field.defaultValue=cell.field==='width'?String(line.width??''):line.label??line.name;
-            field.classList.toggle('missing170',cell.field==='width'&&line.width==null);
+          for(const part of ['label','width']){
+            const field=locate({...cell,field:part});
+            if(!field)continue;
+            field.value=field.defaultValue=part==='width'?String(line.width??''):line.label??line.name;
+            field.classList.toggle('missing170',part==='width'&&line.width==null);
           }
           status();
         },
@@ -125,7 +136,7 @@
       if(!chosen.length)return;
       try{
         const out=X.connectMany(project(),chosen.map(s=>s.id));
-        commit(out.project,t('已替 '+out.count+' 條線補上接腳','Connected '+out.count+(out.count===1?' line':' lines')));
+        commit(out.project,t('已將 '+out.count+' 條線轉成正式接線','Connected '+out.count+(out.count===1?' line':' lines')));
       }catch(error){
         const i=links().findIndex(s=>s.id===error.linkId);
         if(i>=0)focus(error.linkId,'label');

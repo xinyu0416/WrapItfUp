@@ -13,7 +13,6 @@
 .fg-shell .wiu-start-try .wiu-start-help{font-size:12px}
 body[data-workspace=system] .fg-main{height:100%;min-height:0}
 body[data-workspace=system] .a-panel.fg-panel{box-sizing:border-box;height:100%;max-width:none;display:flex;flex-direction:column;overflow:hidden;padding-bottom:0;gap:0}
-body[data-workspace=system] .wiu-top-tabs{flex-shrink:0;margin:0}
 body[data-workspace=system] .wiu-system{container:sys / inline-size;flex:1 1 auto;min-height:0;display:flex;flex-direction:column;color:#18344b;background:#fff;font:14px/1.5 system-ui,"Microsoft JhengHei",sans-serif}
 .wiu-system *,.sy-form *{box-sizing:border-box}
 .wiu-system .sy-head,.wiu-system .sy-tools,.wiu-system .sy-pg,.wiu-system .sy-chan,.wiu-system .sy-actions,.wiu-system .sy-zoom,.wiu-system .sy-trail{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
@@ -62,8 +61,8 @@ body[data-workspace=system] .wiu-system{container:sys / inline-size;flex:1 1 aut
 .wiu-system .sy-alert{background:#fff5da;border-color:#91601c}
 .wiu-system .sy-actions{margin-top:11px}
 .fg-shell .wiu-system .sy-actions .sy-btn{padding:5px 8px}
-.fg-shell .wiu-system button.sy-main{color:white;background:#056d63;border-color:#056d63;font-weight:650}
-.fg-shell .wiu-system button.sy-main:hover{background:#03544c;color:white}
+.fg-shell .wiu-system button.sy-main{color:#00665d;background:#eff8f6;border-color:#bcdbd6;font-weight:650}
+.fg-shell .wiu-system button.sy-main:hover{background:#def1ee;color:#004f49}
 .fg-shell .wiu-system button.sy-item,.fg-shell .wiu-system .sy-ls button{display:flex;justify-content:space-between;align-items:center;gap:8px;text-align:left;font:13px/1.45 system-ui,"Microsoft JhengHei",sans-serif;padding:8px 5px;border:0;border-top:1px solid #e4ecf0;background:white;border-radius:0;width:100%;margin:0;height:auto;white-space:normal;overflow-wrap:anywhere;color:#1f405b}
 .wiu-system button.sy-item small{display:block;color:#506a81;font:13px/1.45 Consolas,monospace}
 .wiu-system .sy-item em,.wiu-system .sy-ls em{font-style:normal;white-space:nowrap;color:#416176;font-size:12px}
@@ -115,8 +114,6 @@ body[data-workspace=system] .wiu-system{container:sys / inline-size;flex:1 1 aut
 .wiu-system .sy-paper{min-width:0}
 .sy-stage .sy-chan .sy-btn[aria-pressed=true]::before{content:"✓";margin-right:4px;font-size:12px}
 body[data-workspace=system] .fg-main .a-panel.fg-panel{padding-top:0!important}
-body[data-workspace=system] .fg-main .wiu-top-tabs{padding-top:4px}
-body[data-workspace=system] .fg-main .wiu-top-tabs .wiu-range{display:none}
 body[data-workspace=system] .sy-head{padding:4px 0}
 body[data-workspace=system] .sy-tools{padding:6px 0}
 @container sys (max-width:690px){

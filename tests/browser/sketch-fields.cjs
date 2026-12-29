@@ -1,4 +1,5 @@
 'use strict';
+const controls=require('./helpers/controls.cjs');
 // node tests/browser/sketch-fields.cjs [offline.html] [matching-project-root]
 // Compare complete project objects from the four rename paths, including layout.
 const assert=require('node:assert/strict'),path=require('node:path'),{pathToFileURL}=require('node:url');
@@ -63,7 +64,7 @@ async function sketches({p,width,one,inline,key,tick,act,data,redraw}){
   await inline.fill(label);await redraw();assert.equal(await inline.inputValue(),label);
   assert.deepEqual(await data(),before);
   await key('Enter');await verify('canvas');await key('Escape');
-  await target.click();await tick();const panel=one('[data-wire171=label]');
+  await target.click();await tick();await controls.details(p);const panel=one('[data-wire171=label]');
   await panel.fill(label);await redraw();assert.equal(await panel.inputValue(),label);
   assert.equal(await one('[data-wire171=width]').inputValue(),'32');
   assert.deepEqual(await data(),before);
@@ -101,7 +102,7 @@ async function rtl({p,width,one,inline,key,tick,act,data}){
   assert.deepEqual(branch.nets,before.nets);assert.deepEqual(branch.connections,before.connections);
   assert.equal((await labels.allTextContents()).filter(t=>t.trim()===label).length,1);
   await key('Control+z');assert.deepEqual(await data(),before);await key('Escape');
-  await target.click();await tick();
+  await target.click();await tick();await controls.details(p);
   await one('[data-wire171=label]').fill(label);await key('Enter');
   assert.deepEqual(await data(),branch,'panel and canvas must change the same branch');
   await key('Control+z');assert.deepEqual(await data(),before);await key('Escape');
@@ -110,7 +111,7 @@ async function rtl({p,width,one,inline,key,tick,act,data}){
   assert.deepEqual(whole.project.workbook.displayNames.edges,before.workbook.displayNames?.edges);
   assert.deepEqual(whole.project.nets,before.nets);assert.deepEqual(whole.project.connections,before.connections);
   console.log('PASS',width,'web single branch, MCP whole wire, RTL untouched');
-  await p.locator('details').filter({has:p.locator('[data-action=wb-graph]')}).locator('summary:visible').first().click();
+
   await act('wb-graph');
   const wire=one('[data-wire-name=BUS]');
   await wire.click();await wire.fill('PAYLOAD[32:1]');await key('Enter');

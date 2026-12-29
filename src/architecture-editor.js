@@ -14,7 +14,6 @@ function create(host,api){
   const enabled=()=>options.activeEditor?.()!==false&&area()&&options.canQuick?.()&&!document.querySelector('dialog[open],.wiu-deck')&&!root.WIUManualOpen;
   const find=(attr,key)=>[...area().querySelectorAll('['+attr+']')].find(el=>el.getAttribute(attr)===key);
   const anchor=k=>find(k?.startsWith('top:')?'data-arch-top':'data-arch-node',k);
-  const many=()=>api.selection()?.keys?.length>1;
   let tool='s',origin='',book='',copied='',pendingEdit='',space=false;
   const session=options.session;
   const tip=t=>options.toast(t);
@@ -102,26 +101,19 @@ function create(host,api){
     if(!area())return;
     if(origin&&!endpoint(origin))origin='';
     area().dataset.tool=tool;
-    for(const el of area().querySelectorAll('[data-tool168]'))el.setAttribute('aria-pressed',String(tool===el.dataset.tool168));
-    const copy=q('[data-duplicate168]'),del=q('[data-remove169]');
-    if(copy)copy.disabled=!node()?.instanceId||!!origin||many();
-    if(del){
-      del.hidden=!!origin||!targets();
-      del.title=api.selection()?.kind==='frame'?tr('只刪除外框，保留方塊與線','Remove the frame only. Keep the blocks and wires.'):
-        tr('刪除所選方塊或線 · Delete / Backspace','Delete selected blocks or wires · Delete / Backspace');
-    }
+    options.toolChanged?.(tool);
     restorePins();session.restore();
     for(const n of area().querySelectorAll('[data-arch-node],[data-arch-top]'))n.classList.toggle('source168',origin===(n.dataset.archNode||n.dataset.archTop));
     if(pendingEdit){
       const id=pendingEdit;pendingEdit='';
-      if(node()?.instanceId===id&&anchor(node().key))edit(node(),null);
+      if(node()?.instanceId===id&&anchor(node().key))edit(node(),null,'initialLabel');
     }
   }
   function changeMode(t){
     tool=t;origin='';session.clearGesture();select(t==='s'?api.selection():null);
     refresh();tip(hint());
   }
-  function drawEntry(value,placeholder,anchor,onDone,{pair,allowBlank=false,topPin=false,target=session.target('drawing','',topPin?'pin':'title')}={}){
+  function drawEntry(value,placeholder,anchor,onDone,{pair,wireWidth,allowBlank=false,topPin=false,target=session.target('drawing','',topPin?'pin':'title')}={}){
     if(session.active)return;
     const canvas=q('[data-group-picture]'),bounds=canvas.getBoundingClientRect();
     const center=el=>{const r=el.getBoundingClientRect();return [r.x+r.width/2-bounds.x,r.y+r.height/2-bounds.y];};
@@ -147,10 +139,23 @@ function create(host,api){
     Object.assign(wrap.style,{left:Math.max(6,Math.min(bounds.width-width-6,left-width/2))+'px',top:Math.max(5,Math.min(bounds.height-76,top-16))+'px',width:width+'px'});
     const input=document.createElement('input');input.spellcheck=false;input.value=value;input.placeholder=placeholder;input.setAttribute('aria-label',placeholder);
     const err=document.createElement('div');err.setAttribute('role','alert');wrap.append(input,err);canvas.append(wrap);
+    const wire=wireWidth!==undefined;
+    const parse=v=>root.WIUArchitectureActions.parseWireEntry(v,wireWidth);
+    const summary=wire?document.createElement('output'):null;
+    if(summary){summary.setAttribute('aria-live','polite');wrap.insertBefore(summary,err);}
     const preview=q('.pending168');
-    session.begin({target,el:input,select:true,submit:onDone,format:errorText,
+    session.begin({target,el:input,select:true,submit:(v,t)=>onDone(wire?parse(v):v,t),format:errorText,
       force:()=>!!pair,ignoreEmpty:!allowBlank&&target.kind!=='block',
-      errorView:message=>{err.textContent=message;},
+      errorView:message=>{
+        err.textContent=message;
+        if(!summary)return;
+        summary.textContent='';
+        if(message||!input.value.trim())return;
+        try{
+          const {name,width}=parse(input.value);
+          summary.textContent=(name||tr('未命名','Untitled'))+' · '+(width==null?tr('位寬未填','Width not set'):width+'b');
+        }catch(error){err.textContent=errorText(error.message);}
+      },
       locate(){
         const paper=q('[data-group-picture]');
         if(!paper)return;
@@ -173,14 +178,14 @@ function create(host,api){
   }
   function edit(n,e,part){
     if(n?.instanceId&&!n.group){
-      drawEntry(label(n),tr('方塊名稱','Block name'),anchor(n.key),(v,t)=>options.change('label',t.id,v),
+      drawEntry(label(n),tr('方塊名稱','Block name'),anchor(n.key),(v,t)=>options.change('label',t.id,v,part==='initialLabel'?t:null),
         {target:session.target('block',n.instanceId,'label')});
       return;
     }
     if(!e)return;
     const s=draft(e),el=find('data-arch-edge',e.key)||find('data-arch-label',e.key);
     if(part==='width'){
-      if(!s)return select({kind:'edge',key:e.key});
+      if(!s)return api.showDetails({kind:'edge',key:e.key});
       const data=root.WIUArchitectureActions.wireData(project(),e);
       const bit=[...area().querySelectorAll('[data-arch-part="width"]')].find(t=>t.closest('[data-arch-edge]')?.dataset.archEdge===e.key);
       drawEntry(String(data.width??''),tr('位寬 (bit)','Width (bits)'),bit||el,v=>options.change('wireEdit',e,{width:v}),{allowBlank:true,target:session.target('edge',e.key,'width')});
@@ -188,10 +193,10 @@ function create(host,api){
     }
     if(s&&part!=='label'){
       const text=[s.label??s.name,s.width!=null?s.width+'b':''].filter(Boolean).join(' ');
-      return drawEntry(text,tr('線名和位寬','Wire name and width'),el,v=>options.change('sketch',s.from,s.to,v,s.id,true),{allowBlank:true,target:session.target('edge',e.key,'labelWidth')});
+      return drawEntry(text,tr('線名和位寬','Wire name and width'),el,v=>options.change('sketch',s.from,s.to,v.value,s.id,true),{wireWidth:s.width??null,allowBlank:true,target:session.target('edge',e.key,'labelWidth')});
     }
     const value=root.WIUArchitectureActions.wireData(project(),e).label;
-    drawEntry(value,tr('圖上線名','Wire label'),el,v=>options.change('wireEdit',e,{label:v}),{allowBlank:true,target:session.target('edge',e.key,'label')});
+    drawEntry(value,tr('圖上線名','Wire label'),el,v=>options.change('wireEdit',e,s?{label:v.name,width:v.width}:{label:v}),{wireWidth:s?(s.width??null):undefined,allowBlank:true,target:session.target('edge',e.key,'label')});
   }
   function pickKey(e,attr){return e.target.closest('['+attr+']')?.getAttribute(attr);}
   function item(e,connecting=false){
@@ -231,10 +236,19 @@ function create(host,api){
       origin=key;select({kind:top?'top':'node',key,quiet:true});tip(hint());return true;
     }
     if(top&&net(origin)){tip(tr('請點一個方塊, 或 Esc 取消','Click a block, or press Esc to cancel.'));return true;}
-    const src=endpoint(origin),dst=endpoint(key);
-    if(!src||!dst||!anchor(origin)||!anchor(key)){origin='';select(null);return true;}
+    return wireBetween(origin,key);
+  }
+  function canWire(key){
+    return !space&&tool!=='d'&&!session.active&&!!block(key)?.instanceId&&enabled();
+  }
+  function wireBetween(source,key){
+    const src=endpoint(source),dst=endpoint(key);
+    if(!src||!dst||!anchor(source)||!anchor(key)){origin='';select(null);return true;}
     tip(tr('輸入線名和位寬, 例如 AXI4 Stream 128b. Enter 確認, Esc 取消','Type a wire name and width, e.g. AXI4 Stream 128b. Enter to save, Esc to cancel.'));
-    drawEntry('',tr('線名和位寬, 可留白','Wire and width (optional)'),null,v=>options.change('sketch',src,dst,v,undefined,true),{target:session.target('connection',JSON.stringify([src,dst]),'labelWidth'),pair:[anchor(origin),anchor(key)],allowBlank:true});
+    drawEntry('',tr('線名和位寬, 可留白','Wire and width (optional)'),null,v=>options.change('sketch',src,dst,v.value,undefined,true),{
+      wireWidth:root.WIUArchitectureActions.externalWidth(project(),src,dst),target:session.target('connection',JSON.stringify([src,dst]),'labelWidth'),
+      pair:[anchor(source),anchor(key)],allowBlank:true
+    });
     return true;
   }
   function wireFields(e){
@@ -243,7 +257,7 @@ function create(host,api){
     const reason=tr('實際位寬由接腳決定。','Pin definitions determine the actual width.');
     const conflict=info?.conflicts.length;
     const value=info?.mixed||info?.unknown?info.text:data.width??'';
-    const note=missing?tr('位寬未填。補上接腳時可確認使用 1 bit。','Width not set. Confirm 1 bit when adding pins.'):
+    const note=missing?tr('位寬未填。轉成正式接線時可確認使用 1 bit。','Width not set. Confirm 1 bit when adding pins.'):
       e.sketch?'':reason+(info?.mixed?tr(' 各線位寬見下方。',' See each wire below.'):'');
     const attrs=e.sketch?'inputmode="numeric" '+(missing?'data-confirm-width170 placeholder="'+tr('未填','Not set')+'"':''):
       'readonly title="'+esc(reason)+'"';
@@ -312,14 +326,13 @@ function create(host,api){
     return '<aside class="r141-details draft168"><header><strong>'+caption+'</strong>'+close+'</header>'+inspector+
       '<p>'+tr('匯出 RTL 前請確認兩端接腳. 匯入的模組沿用既有接腳.','Check both pins before exporting RTL. Use existing pins on imported blocks.')+'</p>'+
       pin(s.from,'output')+pin(s.to,'input')+'<button class="a-primary" data-complete168>'+
-      (missing?tr('確認 1 bit 並補上接腳','Confirm 1 bit and add pins'):tr('補上接腳','Add pins'))+'</button><div class="draft-error169" role="alert"></div></aside>';
+      (missing?tr('確認 1 bit 並轉成正式接線','Confirm 1 bit and connect'):tr('轉成正式接線','Connect pins'))+'</button><div class="draft-error169" role="alert"></div></aside>';
   }
   function run(fn){try{fn();}catch(e){tip(errorText(e.message));}}
   // Use the browser's click count. The first logical hit survives replacing
   // the SVG, including a switch from an earlier inline edit.
   function capture(e){
-    if(!e.target.closest('.more168'))q('.more168[open]')?.removeAttribute('open');
-    if(!enabled()||space||e.button!==0||e.ctrlKey||e.shiftKey||e.metaKey||e.altKey)return;
+    if(e.target.closest?.('[data-wire-handle]')||!enabled()||space||e.button!==0||e.ctrlKey||e.shiftKey||e.metaKey||e.altKey)return;
     if(!e.target.closest('[data-group-picture]')||e.target.closest('.inline168'))return;
     if(start(e)){e.preventDefault();return;}
     if(tool!=='s')return;
@@ -327,9 +340,12 @@ function create(host,api){
     const kind=e.target.closest('[data-arch-resize]')?'grip':hit?.kind||
       (e.target.closest('text,[data-arch-port],[data-arch-junction],[data-arch-contact]')?'note':'paper');
     const t=session.target(kind,hit?.key||'',hit?.part);
+    // Capture the drawing coordinates on the first press. Clearing a selection
+    // on that press can already change the paper size and its SVG transform.
+    const placement=kind==='paper'?api.placement(e):null;
     session.claim(t,owner=>{
       if(!enabled())return;
-      if(owner.kind==='paper')options.quickLink();
+      if(owner.kind==='paper')run(()=>options.change('add','',placement));
       else if(owner.kind==='note')select(null);
       else if(owner.kind!=='grip')renameItem({kind:owner.kind,key:owner.id,part:owner.field});
     });
@@ -338,12 +354,8 @@ function create(host,api){
   function click(e){
     if(!area())return;
     const b=e.target.closest('button');
-    if(b?.closest('.more168')&&!b.closest('.r141-filter'))b.closest('.more168').removeAttribute('open');
     if(!enabled())return;
-    if(b?.dataset.tool168)changeMode(b.dataset.tool168);
-    else if(b?.matches('[data-remove169]'))remove();
-    else if(b?.matches('[data-duplicate168]'))run(()=>options.change('copy',node()?.instanceId));
-    else if(b?.hasAttribute('data-use-rtl-width'))run(()=>options.change('useRTLWidth',b.dataset.useRtlWidth));
+    if(b?.hasAttribute('data-use-rtl-width'))run(()=>options.change('useRTLWidth',b.dataset.useRtlWidth));
     else if(b?.matches('[data-complete168]')){
       const link=draft(edge());
       try{options.change('connect',link.id,q('[data-pin168="output"]').value.trim(),q('[data-pin168="input"]').value.trim(),link.width==null?1:undefined);}
@@ -369,19 +381,17 @@ function create(host,api){
       else return;
     }else if(k===' '&&(e.target===document.body||e.target===q('[data-group-picture]')))space=true;
     else if(['a','s','d'].includes(k))changeMode(k);
+    else if(k==='b'&&!e.repeat)run(()=>options.change('add',''));
     else if(k==='delete'||k==='backspace'){if(e.repeat||!remove())return;}
     else if(k==='escape'&&!api.dragging()&&(origin||tool!=='s')){changeMode('s');select(null);}
-    else if(k==='enter'&&(node()||edge())&&!e.target.closest?.('button,summary,a'))edit(node(),edge());
+    else if(k==='f2'&&(node()||edge())&&!e.target.closest?.('button,summary,a'))edit(node(),edge());
+    else if(k==='enter'&&(node()||edge())&&!e.target.closest?.('button,summary,a'))api.showDetails();
     else return;
     e.preventDefault();e.stopPropagation();return true;
   }
-  function controls(hasRows){
-    return '<div class="modes168" role="group" aria-label="'+tr('操作模式','Drawing mode')+'">'+[['a',tr('連線','Connect')],['s',tr('選取','Select')],['d',tr('改字','Rename')]].map(([k,t])=>'<button data-tool168="'+k+'" aria-keyshortcuts="'+k.toUpperCase()+'" aria-pressed="'+(tool===k)+'">'+t+' <kbd>'+k.toUpperCase()+'</kbd></button>').join('')+'</div><button data-remove169 title="'+tr('刪除所選方塊或線 · Delete / Backspace','Delete selected blocks or wires · Delete / Backspace')+'" hidden>'+tr('刪除','Delete')+'</button>'+(hasRows?'<button data-duplicate168 title="'+tr('共用接腳的另一個方塊 · Ctrl+C / Ctrl+V','Copy a block with shared pins · Ctrl+C / Ctrl+V')+'" disabled>'+tr('複製方塊','Copy block')+'</button>':'')+'<button data-action="quick-link" title="'+tr('輸入來源、線名、目的與位寬','Enter source, wire name, destination and width')+'">'+tr('快速接線','Quick connect')+'</button>';
-  }
-  function footer(can){
+  function usage(){
     const usage=root.WIUUsageNotice;
-    const legal=usage?'<small class="usage-slot170"><span>'+tr(usage.shortZH,usage.shortEN)+'</span></small>':'';
-    return '<footer class="arch-foot168">'+(can?'<button data-action="arch-add" class="a-primary">'+tr('＋方塊','+ Block')+'</button><button data-action="arch-top">'+tr('＋對外接腳','+ Top pin')+'</button><button data-action="import-rtl">'+tr('匯入 RTL','Import RTL')+'</button>':'')+'<span role="status" class="arch-hint168">'+esc(can?hint():project().readOnlyDiagram?tr('唯讀圖仍可拖曳、儲存或複製圖片','Read only. You can move blocks, save and copy the image.'):tr('拖曳方塊排列, 點線查看接腳','Drag blocks to arrange them. Click a wire to see pins.'))+'</span>'+(options.canUndo()?'<button data-action="undo" title="Ctrl+Z">'+tr('復原','Undo')+'</button>':'')+legal+'</footer>';
+    return usage?'<small class="usage-slot170"><span>'+tr(usage.shortZH,usage.shortEN)+'</span></small>':'';
   }
   function context(command,n,e,group){
     if(!enabled())return;
@@ -408,7 +418,7 @@ function create(host,api){
     else if(command==='copy')run(()=>options.change('copy',n.instanceId));
     else if(command==='delete')remove(targets({kind:'node',key:n.key}));
   }
-  return {context,reset,refresh,editKey,click,controls,footer,detail,wireFields,addTop,startLabel(id){pendingEdit=id;tool='s';},canBox:()=>tool==='s'&&!space&&enabled(),pan:()=>space,cancelGesture:session.clearGesture};
+  return {context,reset,refresh,canWire,wireBetween,editKey,click,tool:changeMode,currentTool:()=>tool,usage,detail,wireFields,addTop,startLabel(id){pendingEdit=id;tool='s';},canBox:()=>tool==='s'&&!space&&enabled(),pan:()=>space,cancelGesture:session.clearGesture};
 }
 root.WIUArchitectureEditor={create};
 })(globalThis);

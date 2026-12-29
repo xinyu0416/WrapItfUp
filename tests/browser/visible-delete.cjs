@@ -1,4 +1,5 @@
 'use strict';
+const controls=require('./helpers/controls.cjs');
 // Node tests exercise the model. Here a real browser keeps a live multi-selection
 // while a redraw hides an element, then tests an actual layer switch.
 const path=require('node:path'),{pathToFileURL}=require('node:url');
@@ -25,7 +26,7 @@ async function run(b,width){
   const id=name=>Object.keys(original.workbook.displayNames.blocks).find(i=>original.workbook.displayNames.blocks[i]===name);
   await box('CPU').click({modifiers:['Control']});await tick();
   await box('RAM').click({modifiers:['Shift']});await tick();
-  assert.ok(await one('[data-remove169]').count());
+  assert.ok(await one('.object-actions [data-arch-action=delete-object]').count());
   // Use the existing DOM nodes and actual Ctrl/Shift inputs. Hide every
   // representation of RAM after selection, without touching the project.
   await p.locator('[data-arch-node]').filter({hasText:'RAM'}).evaluateAll(nodes=>nodes.forEach(n=>n.style.display='none'));
@@ -44,10 +45,10 @@ async function run(b,width){
   await p.locator('#r118-intake-files').setInputFiles({name:'pair.v',mimeType:'text/plain',buffer:Buffer.from(rtl)});
   await tick();await click('[data-dialog=apply]');await click('[data-dialog=apply]');await tick();
   const before=await data();assert.equal(before.instances.length,3);
-  await click('[data-layer=all]');
+  await controls.layer(p,'all');
   await box('dma_inst').click({modifiers:['Control']});await tick();
   await box('cpu_inst').click({modifiers:['Shift']});await tick();
-  await click('[data-layer=path]');await key('Delete');
+  await controls.layer(p,'path');await key('Delete');
   assert.deepEqual(await data(),before,'Layer changes clear prior selections');
   assert.deepEqual(errors,[]);
   console.log('PASS',width,'Ctrl/Shift, hidden selected block, exact undo/redo, actual layer switch');

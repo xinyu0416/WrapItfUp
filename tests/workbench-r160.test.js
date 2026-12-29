@@ -8,25 +8,34 @@ require('../src/system-workspace');
 const V=globalThis.WIUWorkbookView,example=()=>require('../src/workbook').normalize(require('./fixtures/dense-top.cjs')(2,2));
 const actions=s=>Array.from(s.matchAll(/data-action="([^"]+)"/g),m=>m[1]);
 const selected=s=>actions([...s.matchAll(/<button[^>]*aria-current="page"[^>]*>/g)].map(m=>m[0]).join(' '));
-test('view order and active destination survive collapsing the rail',()=>{
+const views=['group-view','system-view','wb-graph','graph-table'];
+test('header view order and active destination survive collapsing the module list',()=>{
  const p=example();
- for(const [tab,view,action] of [['graph','graph','group-view'],['groupGraph','groupGraph','group-view'],['connections','table','graph-table'],['connections','multi','graph-table']]){
-  const side=V.rail(p,'top','assembly',{tab,connectionView:view,multi:true}).split('</nav>')[0];
-  assert.deepEqual(actions(side),['group-view','graph-table']);
-  assert.deepEqual(selected(side),[action]);
+ for(const [tab,view,action] of [['graph','graph','wb-graph'],['groupGraph','groupGraph','group-view'],['system','system','system-view'],['connections','table','graph-table'],['connections','multi','graph-table']]){
+  const context={tab,connectionView:view,multi:true};
+  const nav=UI.designNav(p.top,'top','assembly',context);
+  assert.deepEqual(actions(nav),views);
+  assert.deepEqual(selected(nav),[action]);
+  for(const railOpen of [true,false]){
+   const head=UI.header({...context,working:true,design:true,railOpen});
+   assert.deepEqual(actions(head).filter(a=>views.includes(a)),views);
+   assert.deepEqual(selected(head),[action]);
+  }
+  assert.deepEqual(actions(V.rail(p,'top','assembly',context)).filter(a=>views.includes(a)),[]);
   if(tab==='connections')assert.ok(UI.tabs(view,false,true).includes('value="'+view+'" selected'));
  }
 });
 test('sheets select one definition, and filtering modules retains navigation and the top sheet',()=>{
  const p=example();
  const sheet=V.rail(p,p.modules[0].id,'diagram',{tab:'connections'});
- assert.deepEqual(selected(sheet),['group-view','wb-open']);
+ assert.deepEqual(selected(UI.designNav(p.top,p.modules[0].id,'diagram',{tab:'connections'})+sheet),['wb-graph','wb-open']);
  assert.ok(sheet.includes('data-id="'+p.modules[0].id+'" aria-current="page"'));
  const empty=V.rail(p,'top','diagram',{tab:'graph',query:'z_nonexistent'});
  assert.ok(empty.includes('沒有符合的模組'));
- assert.deepEqual(selected(empty),['group-view']);
- assert.ok(actions(empty).includes('graph-table'));
- assert.ok(!actions(empty).includes('ports-view'));
+ const nav=UI.designNav(p.top,'top','diagram',{tab:'graph'});
+ assert.deepEqual(selected(nav+empty),['wb-graph']);
+ assert.ok(actions(nav).includes('graph-table'));
+ assert.ok(!actions(nav+empty).includes('ports-view'));
 });
 test('scoped table and pair view retain a way back without multi-port controls',()=>{
  assert.match(UI.tabs('table',true),/data-action="clear-filters"[^>]*>.*顯示全部/);
@@ -61,8 +70,8 @@ test('auto routing is a direct preview action and the lesson is visible on a bla
 
 test('nested views use local ports, exclude project commands and restrict Enter shortcuts',()=>{
  const nav=UI.designNav('stage_2','top','assembly',{nested:true,tab:'graph'});
- assert.deepEqual(actions(nav),['group-view','graph-table']);
- assert.deepEqual(selected(nav),['group-view']);
+ assert.deepEqual(actions(nav),views);
+ assert.deepEqual(selected(nav),['wb-graph']);
  const tools=E.tools({nested:true});
  assert.match(tools,/data-tool-action="h-up"/);
  assert.match(tools,/data-tool-tab="ports"/);

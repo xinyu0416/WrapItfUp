@@ -62,7 +62,7 @@ async function check(browser,width){
   await click('[data-action=import-rtl]');
   await page.locator('#r118-intake-files').setInputFiles(fixture);await wait(250);
   await apply();assert.equal(await one('#r166-import-mode').inputValue(),'npu_soc_top');await apply();
-  await click('.wiu-rail-primary[data-action=graph-table]');await table.waitFor();
+  await click('[data-action=graph-table]');await table.waitFor();
   original=await data();
   const npus=Array.from({length:4},(_,i)=>original.instances.find(v=>v.name==='u_npu'+i).id);
   const target=npus[0]+'::axim_awready';

@@ -30,7 +30,7 @@ async function check(browser,width,test){
   await apply.click();
   assert.equal(await one('#r166-import-mode').inputValue(),'ctl_top');
   await apply.click();
-  await one('.wiu-rail-primary[data-action=graph-table]').click();
+  await one('[data-action=graph-table]').click();
   await one('[data-table169]').selectOption('multi');
   const sourceCell=page.locator('.pt-grid td[data-pin-key="rtl_i1::irq_in"]');
   await sourceCell.waitFor();

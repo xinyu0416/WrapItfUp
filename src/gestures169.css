@@ -1,6 +1,4 @@
-.work168 .r141-toolbar [data-remove169][hidden]{display:none!important}
-.work168 .r141-toolbar [data-remove169]{color:#a32424;border:1px solid #d8c5c5}
-.work168 .r141-toolbar [data-remove169]:hover{background:#fcecec}
+
 .work168 [data-arch-top],.work168 [data-arch-frame]{cursor:pointer}
 .work168[data-tool=a] [data-arch-top]{cursor:crosshair}
 .work168[data-tool=d] [data-arch-top]{cursor:text}

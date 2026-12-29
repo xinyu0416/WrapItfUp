@@ -136,5 +136,49 @@ endmodule
   if(!ends[0]?.net||ends[1]?.net!==ends[0].net||!p.nets.some(n=>n.name===ends[0].net))return null;
   return {names:ends.map(e=>e.name),net:ends[0].net};
 }
-  return {project,hint,completed};
+  // Build the same plain Verilog an offline user could import. No customer IP.
+  function socExample(){
+    const blocks={cpu:'cpu_core',dma:'dma_engine',fabric:'axi_interconnect',ddr:'ddr_controller',bridge:'axi_to_apb',uart:'uart',timer:'timer'};
+    const modules=[],wires=[],pins=[],ports={},bindings={};
+    const range=w=>w===1?'':'['+(w-1)+':0] ';
+    function pin(id,dir,name,signal,width){
+      ports[id].push(dir+' wire '+range(width)+name);
+      bindings[id].push('.'+name+'('+signal+')');
+    }
+    for(const id of Object.keys(blocks)){
+      ports[id]=[];bindings[id]=[];
+      for(const s of ['clk','rst_n'])pin(id,'input',s,s,1);
+    }
+    pins.push('input wire clk','input wire rst_n');
+    // Signed widths encode the return channel of each interface.
+    const axi={awaddr:32,awvalid:1,awready:-1,wdata:128,wstrb:16,wvalid:1,wready:-1,bresp:-2,bvalid:-1,bready:1,
+      araddr:32,arvalid:1,arready:-1,rdata:-128,rresp:-2,rvalid:-1,rready:1};
+    const apb={psel:1,penable:1,pwrite:1,paddr:32,pwdata:32,prdata:-32,pready:-1,pslverr:-1};
+    function bus(from,to,prefix,signals){
+      for(const [suffix,n] of Object.entries(signals)){
+        const s=prefix+'_'+suffix,w=Math.abs(n);
+        wires.push('wire '+range(w)+s+';');
+        pin(from,n<0?'input':'output',s,s,w);pin(to,n<0?'output':'input',s,s,w);
+      }
+    }
+    bus('cpu','fabric','cpu_axi',axi);bus('dma','fabric','dma_axi',axi);
+    bus('fabric','ddr','mem_axi',axi);bus('fabric','bridge','periph_axi',axi);
+    bus('bridge','uart','uart_apb',apb);bus('bridge','timer','timer_apb',apb);
+    for(const [id,s,n] of [['dma','stream_data',64],['ddr','ddr_rdata',128],['ddr','ddr_wdata',-128],
+      ['uart','uart_rx',1],['uart','uart_tx',-1],['timer','timer_irq',-1]]){
+      const dir=n<0?'output':'input';
+      pins.push(dir+' wire '+range(Math.abs(n))+s);pin(id,dir,s,s,Math.abs(n));
+    }
+    const instances=[];
+    for(const [id,type] of Object.entries(blocks)){
+      modules.push('module '+type+'(\n  '+ports[id].join(',\n  ')+'\n);\nendmodule');
+      instances.push(type+' u_'+id+'(\n  '+bindings[id].join(',\n  ')+'\n);');
+    }
+    const text=['module example_soc(\n  '+pins.join(',\n  ')+'\n);',...wires,...instances,'endmodule'].join('\n');
+    const base=root.WIUWorkbook.normalize(root.WIUCore.newProject());
+    const files=Object.values(blocks).map((name,i)=>({name:name+'.v',text:modules[i],role:'rtl'}));
+    const plan=root.WIURtlTopImport.previewIntake(base,[...files,{name:'example_soc.v',text,role:'rtl'}]);
+    return root.WIURtlTopImport.restore(plan,'example_soc');
+  }
+  return {project,hint,completed,socExample};
 });

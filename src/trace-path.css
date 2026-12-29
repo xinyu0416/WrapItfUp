@@ -15,10 +15,8 @@
 .atlas155 li{display:flex;gap:10px;border-top:1px solid #d8e4ed;padding:6px 4px}
 .atlas155 li b{color:#087469;flex:none;font-weight:600}.atlas155 .at-path{min-width:0}
 .wiu-system .sy-net .sy-actions{display:flex;gap:6px;flex-wrap:wrap}
-@media(max-width:820px){.h-head .r155-atlas{display:none}}
 /* Without inset, older embedded browsers shrink the workspace to the
    resized SVG, retriggering auto-zoom on every layout. */
 @supports not (inset:0) {
  .a-shell.fg-shell{right:0}
- .a-switch{left:0;right:0;top:0}
 }

@@ -1,0 +1,437 @@
+{
+  "version": "r176 B",
+  "date": "2026-12-29",
+  "sha256": "1df0fd8db9cfca1e895ef0254153330d8d63eeaf2cc9cf73149e660e17b6414f",
+  "fixtures": {
+    "A": {
+      "real_top-1440": {
+        "zoom": 100,
+        "blocks": 6,
+        "viewBox": "30 -86.5 1201 721"
+      },
+      "soc_always-1440": {
+        "zoom": 72,
+        "blocks": 9,
+        "viewBox": "30 -33 1661 985"
+      },
+      "soc_full-1440": {
+        "zoom": 81,
+        "blocks": 9,
+        "viewBox": "30 8 1661 901"
+      },
+      "soc_top_only-1440": {
+        "zoom": 72,
+        "blocks": 9,
+        "viewBox": "30 -33 1661 834"
+      },
+      "soc_with_groups-1440": {
+        "zoom": 84,
+        "blocks": 9,
+        "viewBox": "30 8 1563 901"
+      },
+      "top_only_expr-1440": {
+        "zoom": 94,
+        "blocks": 4,
+        "viewBox": "-51 -10 1272 460"
+      },
+      "real_top-1280": {
+        "zoom": 82,
+        "blocks": 6,
+        "viewBox": "30 -86.5 1201 721"
+      },
+      "soc_always-1280": {
+        "zoom": 60,
+        "blocks": 9,
+        "viewBox": "30 -33 1661 985"
+      },
+      "soc_full-1280": {
+        "zoom": 64,
+        "blocks": 9,
+        "viewBox": "30 8 1661 901"
+      },
+      "soc_top_only-1280": {
+        "zoom": 64,
+        "blocks": 9,
+        "viewBox": "30 -33 1661 834"
+      },
+      "soc_with_groups-1280": {
+        "zoom": 64,
+        "blocks": 9,
+        "viewBox": "30 8 1563 901"
+      },
+      "top_only_expr-1280": {
+        "zoom": 84,
+        "blocks": 4,
+        "viewBox": "-51 -10 1272 460"
+      }
+    },
+    "B": {
+      "real_top-1440": {
+        "zoom": 106,
+        "blocks": 6,
+        "viewBox": "30 -86.5 1201 721"
+      },
+      "soc_always-1440": {
+        "zoom": 77,
+        "blocks": 9,
+        "viewBox": "30 -33 1661 985"
+      },
+      "soc_full-1440": {
+        "zoom": 82,
+        "blocks": 9,
+        "viewBox": "30 8 1661 901"
+      },
+      "soc_top_only-1440": {
+        "zoom": 82,
+        "blocks": 9,
+        "viewBox": "30 -33 1661 834"
+      },
+      "soc_with_groups-1440": {
+        "zoom": 85,
+        "blocks": 9,
+        "viewBox": "30 8 1563 901"
+      },
+      "top_only_expr-1440": {
+        "zoom": 108,
+        "blocks": 4,
+        "viewBox": "-51 -10 1272 460"
+      },
+      "real_top-1280": {
+        "zoom": 82,
+        "blocks": 6,
+        "viewBox": "30 -86.5 1201 721"
+      },
+      "soc_always-1280": {
+        "zoom": 60,
+        "blocks": 9,
+        "viewBox": "30 -33 1661 985"
+      },
+      "soc_full-1280": {
+        "zoom": 66,
+        "blocks": 9,
+        "viewBox": "30 8 1661 901"
+      },
+      "soc_top_only-1280": {
+        "zoom": 71,
+        "blocks": 9,
+        "viewBox": "30 -33 1661 834"
+      },
+      "soc_with_groups-1280": {
+        "zoom": 66,
+        "blocks": 9,
+        "viewBox": "30 8 1563 901"
+      },
+      "top_only_expr-1280": {
+        "zoom": 95,
+        "blocks": 4,
+        "viewBox": "-51 -10 1272 460"
+      }
+    }
+  },
+  "screens": [
+    {
+      "lang": "zh",
+      "w": 1440,
+      "zoom": "82%",
+      "buttons": 23,
+      "clip": 0,
+      "moved": 0,
+      "blocks": 9
+    },
+    {
+      "lang": "zh",
+      "w": 1280,
+      "zoom": "66%",
+      "buttons": 23,
+      "clip": 0,
+      "moved": 0,
+      "blocks": 9
+    },
+    {
+      "lang": "zh",
+      "w": 1024,
+      "zoom": "57%",
+      "buttons": 23,
+      "clip": 0,
+      "moved": 0,
+      "blocks": 9
+    },
+    {
+      "lang": "en",
+      "w": 1440,
+      "zoom": "82%",
+      "buttons": 23,
+      "clip": 0,
+      "moved": 0,
+      "blocks": 9
+    },
+    {
+      "lang": "en",
+      "w": 1280,
+      "zoom": "66%",
+      "buttons": 23,
+      "clip": 0,
+      "moved": 0,
+      "blocks": 9
+    },
+    {
+      "lang": "en",
+      "w": 1024,
+      "zoom": "57%",
+      "buttons": 23,
+      "clip": 0,
+      "moved": 0,
+      "blocks": 9
+    }
+  ],
+  "events": {
+    "175.6-release": {
+      "keydown": 46,
+      "windowDocumentRoot": 23,
+      "stopImmediatePropagation": 91
+    },
+    "176-A": {
+      "keydown": 46,
+      "windowDocumentRoot": 23,
+      "stopImmediatePropagation": 91
+    },
+    "176-B": {
+      "keydown": 45,
+      "windowDocumentRoot": 22,
+      "stopImmediatePropagation": 91
+    }
+  },
+  "exports": [
+    {
+      "file": "all-png-npu_soc_top-architecture.png",
+      "bytes": 624326,
+      "sha256": "79177b8fc0f918459f9ee31412e4c97648937554852384f3af17d23842464ed4",
+      "identical": true
+    },
+    {
+      "file": "all-slide-png-npu_soc_top-instances-1-1-drawing.png",
+      "bytes": 342353,
+      "sha256": "11da7d8a0f3e4e05572570fc31cdf163cb052ed4539e0d353304a8eb5ca02015",
+      "identical": true
+    },
+    {
+      "file": "all-slide-svg-npu_soc_top-instances-1-1-drawing.svg",
+      "bytes": 33941,
+      "sha256": "f0723dbdc5aab7dadc8970abd54c7b50e8a51966bbf57653ed18e8c69c522fe8",
+      "identical": true
+    },
+    {
+      "file": "all-svg-npu_soc_top-architecture.svg",
+      "bytes": 33868,
+      "sha256": "28a2c7d1b7a8e1c715a9e04b38ef4fb5d25119274f49b77fd36b82268212fcc2",
+      "identical": true
+    },
+    {
+      "file": "all-vbs-npu_soc_top-architecture.vbs",
+      "bytes": 344432,
+      "sha256": "5e17901f503cbf6f75bb0d51777e36f2534258afc516ac7625baef4e3e0910d4",
+      "identical": true
+    },
+    {
+      "file": "all-visio-npu_soc_top-architecture.vsdx",
+      "bytes": 314103,
+      "sha256": "2acacaae2a39975a8bb5528d903864479ff60946deb375b6c79e1992188d8070",
+      "identical": true
+    },
+    {
+      "file": "all-visioImage-npu_soc_top-architecture-picture.vsdx",
+      "bytes": 629100,
+      "sha256": "a1a84dde696674dfca20edd7e169d7fa982001f33b5759212309cf9adc3327a7",
+      "identical": true
+    },
+    {
+      "file": "defines-wiu_defines.vh",
+      "bytes": 1,
+      "sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+      "identical": true
+    },
+    {
+      "file": "empty-npu_soc_top-empty.zip",
+      "bytes": 1799,
+      "sha256": "30fd44b0cf073512ecca389d92a28830a8a72883908e158a60804c97959297a4",
+      "identical": true
+    },
+    {
+      "file": "org-npu_soc_top.v.org",
+      "bytes": 53992,
+      "sha256": "3d8525928354b793fb4c9b85e600e08a46a414d2cdf1c7827ebf421ddc87a842",
+      "identical": true
+    },
+    {
+      "file": "path-png-npu_soc_top-architecture.png",
+      "bytes": 337387,
+      "sha256": "8f17f3baa6172f44899a9b5c6deccc3d2067db28929efb84c818410eb2fb367d",
+      "identical": true
+    },
+    {
+      "file": "path-slide-png-npu_soc_top-instances-1-1-drawing.png",
+      "bytes": 345334,
+      "sha256": "6623d6f46ef43b71a37ec00339716d0db3dadf8d8143ee16f85aaf60f04c8c7c",
+      "identical": true
+    },
+    {
+      "file": "path-slide-svg-npu_soc_top-instances-1-1-drawing.svg",
+      "bytes": 19702,
+      "sha256": "6aade89e959447416c5c0f554fa0050d5270d8cebc7228a7b5b3b0f350a472f8",
+      "identical": true
+    },
+    {
+      "file": "path-svg-npu_soc_top-architecture.svg",
+      "bytes": 19595,
+      "sha256": "bcd67584e960eb5a19d0100c7b372d446b5407647b2ac128ce2882dedea858e1",
+      "identical": true
+    },
+    {
+      "file": "path-vbs-npu_soc_top-architecture.vbs",
+      "bytes": 234090,
+      "sha256": "7ee6558e506558f351d44149d2e21ae686835260912938e3028761a29ad01e4f",
+      "identical": true
+    },
+    {
+      "file": "path-visio-npu_soc_top-architecture.vsdx",
+      "bytes": 160735,
+      "sha256": "74eefb18a73d7d5ffa3a5233e4039c7f6bc0d4ac35afc34a8aa5bea945060430",
+      "identical": true
+    },
+    {
+      "file": "path-visioImage-npu_soc_top-architecture-picture.vsdx",
+      "bytes": 342133,
+      "sha256": "3b0a14185b279897b4a05959036df7603ab64e7eacc6ff7fc244abdc10563932",
+      "identical": true
+    },
+    {
+      "file": "project-npu_soc_top.wiu.json",
+      "bytes": 186399,
+      "sha256": "6b2011fec8d09109c8128c456e71316b5b2a237d93766571cb4609cea67c7bf9",
+      "identical": true
+    },
+    {
+      "file": "rtl-npu_soc_top.v",
+      "bytes": 21775,
+      "sha256": "a594c57a8c3f311553edfa999a5d0a99211d7989bc738e44c69559b5d23c67c6",
+      "identical": true
+    }
+  ],
+  "node": {
+    "pass": 489,
+    "fail": 0,
+    "skipped": 0
+  },
+  "browser": [
+    {
+      "test": "inspector-dock",
+      "result": "PASS"
+    },
+    {
+      "test": "selection-stability",
+      "result": "PASS"
+    },
+    {
+      "test": "architecture-find",
+      "result": "PASS"
+    },
+    {
+      "test": "session",
+      "result": "PASS"
+    },
+    {
+      "test": "hierarchy-toolbar",
+      "result": "PASS"
+    },
+    {
+      "test": "rail-location",
+      "result": "PASS"
+    },
+    {
+      "test": "wire-entry",
+      "result": "PASS"
+    },
+    {
+      "test": "drawing-workflow",
+      "parallelRun": "FAIL",
+      "serialRetest": "PASS",
+      "result": "PASS"
+    },
+    {
+      "test": "workspace173",
+      "result": "PASS"
+    },
+    {
+      "test": "block-creation",
+      "result": "PASS"
+    },
+    {
+      "test": "panelguard",
+      "result": "PASS"
+    },
+    {
+      "test": "boundary-edit",
+      "result": "PASS"
+    },
+    {
+      "test": "continuous-pins",
+      "result": "PASS"
+    },
+    {
+      "test": "edit-regressions",
+      "result": "PASS"
+    },
+    {
+      "test": "inline173",
+      "result": "PASS"
+    },
+    {
+      "test": "paste-atomic",
+      "result": "PASS"
+    },
+    {
+      "test": "pin-drop",
+      "result": "PASS"
+    },
+    {
+      "test": "parallel-entry",
+      "result": "PASS"
+    },
+    {
+      "test": "pin-finish",
+      "result": "PASS"
+    },
+    {
+      "test": "queued-save",
+      "result": "PASS"
+    },
+    {
+      "test": "rtl-annotation",
+      "result": "PASS"
+    },
+    {
+      "test": "rtl-exports",
+      "result": "PASS"
+    },
+    {
+      "test": "sketch-fields",
+      "result": "PASS"
+    },
+    {
+      "test": "pin-table",
+      "result": "PASS"
+    },
+    {
+      "test": "sketch-width",
+      "result": "PASS"
+    },
+    {
+      "test": "table-targets",
+      "result": "PASS"
+    },
+    {
+      "test": "visible-delete",
+      "result": "PASS"
+    }
+  ]
+}

@@ -1,3 +1,30 @@
+# WrapItfUp r176.2
+
+修正從三個練習或兩方塊完整範本切換到個人圖面後, 重新整理會遺失修改的問題. 開啟工程、匯入個人 RTL、開新圖及還原草稿與範例共用退出流程. 練習用的 RTL、步驟提示與退出行為保留. [操作驗證](docs/VERIFICATION-r176.2.md).
+
+Fixed autosave when leaving a practice drawing for a personal project. The built-in RTL exercise remains isolated. The workbook format and RTL generator are unchanged.
+
+# WrapItfUp r176.1 · 離線預覽
+
+範例與個人草稿分開處理. 新 SoC 範例含 7 個方塊, 可另存自己的副本. 搜尋寬方塊會顯示名稱. 從方塊邊緣圓點拖到目的方塊可建立草圖線, A 鍵仍可使用. [操作與測試結果](docs/VERIFICATION-r176.1.md).
+
+# WrapItfUp r176 · B 預覽
+
+以 A 為基準. 單擊保留畫面, 按「詳細」或 Enter 才顯示右欄. 搜尋定位、雙擊新增復原及無空格位寬已調整. 四檢視固定於頂列, 畫圖工具在左側, 物件操作在選取旁. 首次畫面提供匯入、空白與獨立範例. 不含下一步拖線, 未發布.
+
+[操作與測試結果](docs/VERIFICATION-r176.md) · [瀏覽器測試逐項變更](docs/B-TEST-CHANGES.md) · [Node 測試逐項變更](docs/B-NODE-TEST-CHANGES.md)
+
+# WrapItfUp r176 · A 預覽
+
+以 r175.6 為基準, 僅調整輸入與定位、面板及匯出入口. 這是供檢查的離線預覽, 尚未更換工具列或新增圓點連線, 也未發布到正式網站.
+
+- 支援不帶 b 的數字位寬和即時預覽. 右側純名稱欄保留原字面值.
+- 方塊與線的詳細資料在右側分欄. 接線檢查先顯示清單, 點項目再定位.
+- 表格可匯出架構圖. Ctrl+F 搜尋, 雙擊畫布空白處新增並命名方塊.
+- 應用程式顯示 r176, 套件與 MCP 版本為 0.176.0. 存檔沿用 175.6 寫入版號, 維持相同時間與內容的 .wiu.json 位元組一致.
+
+[驗證記錄](docs/VERIFICATION-r176-A.md) · [操作方式](docs/WORKSPACE.md)
+
 # WrapItfUp r175.6
 
 [網站 / Live app](https://xinyu0416.github.io/WrapItfUp/) · [離線版 / Offline](README.md#offline) · [驗證 / Verification](docs/VERIFICATION-r175.6.md)

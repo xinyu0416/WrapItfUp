@@ -428,7 +428,7 @@ function applyDiagram(project,id,raw,parsed){
 function stable(value){if(Array.isArray(value))return '['+value.map(stable).join(',')+']';if(value&&typeof value==='object')return '{'+Object.keys(value).sort().map(k=>JSON.stringify(k)+':'+stable(value[k])).join(',')+'}';return JSON.stringify(value);}
 function crc(text){let c=0xffffffff;for(const b of new TextEncoder().encode(text)){c^=b;for(let n=0;n<8;n++)c=(c>>>1)^((c&1)?0xedb88320:0);}return ((c^0xffffffff)>>>0).toString(16).padStart(8,'0');}
 function envelope(project,workspace={},kind='user'){
- const p=normalize(project),body={format:'WrapItfUp',schemaVersion:p.hierarchy?2:1,appVersion:String((root.WIURelease||(typeof require==='function'?require('./release'):null)).number),scope:'project',origin:kind==='practice'?'practice':'user',project:p,workspace:clone(workspace)};
+ const p=normalize(project),body={format:'WrapItfUp',schemaVersion:p.hierarchy?2:1,appVersion:String((root.WIURelease||(typeof require==='function'?require('./release'):null)).exportNumber),scope:'project',origin:kind==='practice'?'practice':'user',project:p,workspace:clone(workspace)};
  return {...body,savedAt:new Date().toISOString(),integrity:{algorithm:'crc32',value:crc(stable(body))}};
 }
 function recoverOrgLayout(p){

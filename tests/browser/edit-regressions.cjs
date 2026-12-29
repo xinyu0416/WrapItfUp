@@ -1,4 +1,5 @@
 'use strict';
+const controls=require('./helpers/controls.cjs');
 // node tests/browser/edit-regressions.cjs [offline.html] [1,2,4,5,6]
 // node tests/browser/edit-regressions.cjs offline.html gestures
 // Independent, synthetic fixtures. #3 is a Node test against the MCP core.
@@ -28,10 +29,10 @@ async function run(b,id,action,fixture){
   const click=async s=>{await one(s).click();await pause()},act=k=>click('[data-action='+k+']');
   const key=async k=>{await p.keyboard.press(k);await pause()};
   const data=()=>p.evaluate(()=>window.__WIU_ASSEMBLY__.getProject());
-  const auto='[data-arch-action=reset-layout]',edit='.inline168 input';
+  const auto='[data-action=reset-layout]',edit='.inline168 input';
   const panel='[data-wire171=width]',width='[data-arch-part=width]';
   const pins=async()=>{
-    await p.locator('details').filter({has:p.locator('[data-action=wb-graph]')}).locator('summary:visible').first().click();
+
     await act('wb-graph');await one('[data-graph-drag]').waitFor();await pause(450);
   };
   try{
@@ -54,8 +55,7 @@ async function run(b,id,action,fixture){
     }else{
       if(fixture){
         // Use the same connected RTL blocks for both historical file variants.
-        await click('.wiu-project>summary');await click('.wiu-project .more-menu169>summary');
-        await act('demo');await one('[data-graph-drag]').waitFor();await pause(700);
+        await controls.template(p);await one('[data-graph-drag]').waitFor();await pause(700);
       }else if(id==='1'){
         for(const name of ['CPU','RAM']){
           await act('arch-add');await one(edit).fill(name);await key('Enter');
@@ -70,7 +70,7 @@ async function run(b,id,action,fixture){
         await one(width).waitFor();await pause(440);
       }
       if(id==='1'||id==='2'){
-        await click(width);await one(panel).waitFor();await pause(400);
+        await click(width);await controls.details(p);await one(panel).waitFor();await pause(400);
         const before=await data();assert.equal(await one(panel).inputValue(),'128');
         if(id==='1'){
           await one(panel).fill('abc');

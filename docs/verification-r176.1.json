@@ -1,0 +1,457 @@
+{
+  "version": "r176.1",
+  "date": "2026-12-29",
+  "sha256": "0866556667771e6b4718f5109f24c4d3bbaf041825144e6c229facf42f13db96",
+  "baseline": "1df0fd8db9cfca1e895ef0254153330d8d63eeaf2cc9cf73149e660e17b6414f",
+  "fixes": "13e10f37538bb24eac3f4ccd0dd686989a4d876508eedb232a5d3fcdd322a1e2",
+  "chrome": "159.0.8154.113",
+  "verification": {
+    "node": {
+      "passed": 489,
+      "fail": 0,
+      "skipped": 0
+    },
+    "browser": [
+      {
+        "name": "architecture-find",
+        "first": true,
+        "pass": true
+      },
+      {
+        "name": "block-creation",
+        "first": true,
+        "pass": true
+      },
+      {
+        "name": "boundary-edit",
+        "first": true,
+        "pass": true
+      },
+      {
+        "name": "continuous-pins",
+        "first": true,
+        "pass": true
+      },
+      {
+        "name": "drag-wire",
+        "first": true,
+        "pass": true
+      },
+      {
+        "name": "drawing-workflow",
+        "first": false,
+        "pass": true
+      },
+      {
+        "name": "edit-regressions",
+        "first": true,
+        "pass": true
+      },
+      {
+        "name": "example-session",
+        "first": true,
+        "pass": true
+      },
+      {
+        "name": "hierarchy-toolbar",
+        "first": true,
+        "pass": true
+      },
+      {
+        "name": "inline173",
+        "first": true,
+        "pass": true
+      },
+      {
+        "name": "inspector-dock",
+        "first": true,
+        "pass": true
+      },
+      {
+        "name": "panelguard",
+        "first": true,
+        "pass": true
+      },
+      {
+        "name": "parallel-entry",
+        "first": true,
+        "pass": true
+      },
+      {
+        "name": "paste-atomic",
+        "first": true,
+        "pass": true
+      },
+      {
+        "name": "pin-drop",
+        "first": true,
+        "pass": true
+      },
+      {
+        "name": "pin-finish",
+        "first": true,
+        "pass": true
+      },
+      {
+        "name": "pin-table",
+        "first": true,
+        "pass": true
+      },
+      {
+        "name": "queued-save",
+        "first": true,
+        "pass": true
+      },
+      {
+        "name": "rail-location",
+        "first": true,
+        "pass": true
+      },
+      {
+        "name": "rtl-annotation",
+        "first": true,
+        "pass": true
+      },
+      {
+        "name": "rtl-exports",
+        "first": true,
+        "pass": true
+      },
+      {
+        "name": "selection-stability",
+        "first": true,
+        "pass": true
+      },
+      {
+        "name": "session",
+        "first": true,
+        "pass": true
+      },
+      {
+        "name": "sketch-fields",
+        "first": true,
+        "pass": true
+      },
+      {
+        "name": "sketch-width",
+        "first": true,
+        "pass": true
+      },
+      {
+        "name": "table-targets",
+        "first": true,
+        "pass": true
+      },
+      {
+        "name": "visible-delete",
+        "first": true,
+        "pass": true
+      },
+      {
+        "name": "wide-search",
+        "first": true,
+        "pass": true
+      },
+      {
+        "name": "wire-entry",
+        "first": true,
+        "pass": true
+      },
+      {
+        "name": "workspace173",
+        "first": true,
+        "pass": true
+      }
+    ],
+    "rtl": {
+      "cases": 21,
+      "lines": 5084,
+      "bytes": 147562,
+      "differences": 0
+    },
+    "project": {
+      "id": "project",
+      "filename": "npu_soc_top.wiu.json",
+      "key": "project-npu_soc_top.wiu.json",
+      "bytes": 186399,
+      "sha256": "6b2011fec8d09109c8128c456e71316b5b2a237d93766571cb4609cea67c7bf9",
+      "sameName": true,
+      "identical": true
+    },
+    "fixedClock": true,
+    "omitted": [
+      "linux"
+    ]
+  },
+  "exports": [
+    {
+      "id": "project",
+      "filename": "npu_soc_top.wiu.json",
+      "key": "project-npu_soc_top.wiu.json",
+      "bytes": 186399,
+      "sha256": "6b2011fec8d09109c8128c456e71316b5b2a237d93766571cb4609cea67c7bf9",
+      "sameName": true,
+      "identical": true
+    },
+    {
+      "id": "path-svg",
+      "filename": "npu_soc_top-architecture.svg",
+      "key": "path-svg-npu_soc_top-architecture.svg",
+      "bytes": 19595,
+      "sha256": "bcd67584e960eb5a19d0100c7b372d446b5407647b2ac128ce2882dedea858e1",
+      "sameName": true,
+      "identical": true
+    },
+    {
+      "id": "path-png",
+      "filename": "npu_soc_top-architecture.png",
+      "key": "path-png-npu_soc_top-architecture.png",
+      "bytes": 337387,
+      "sha256": "8f17f3baa6172f44899a9b5c6deccc3d2067db28929efb84c818410eb2fb367d",
+      "sameName": true,
+      "identical": true
+    },
+    {
+      "id": "path-visio",
+      "filename": "npu_soc_top-architecture.vsdx",
+      "key": "path-visio-npu_soc_top-architecture.vsdx",
+      "bytes": 160735,
+      "sha256": "74eefb18a73d7d5ffa3a5233e4039c7f6bc0d4ac35afc34a8aa5bea945060430",
+      "sameName": true,
+      "identical": true
+    },
+    {
+      "id": "path-vbs",
+      "filename": "npu_soc_top-architecture.vbs",
+      "key": "path-vbs-npu_soc_top-architecture.vbs",
+      "bytes": 234090,
+      "sha256": "7ee6558e506558f351d44149d2e21ae686835260912938e3028761a29ad01e4f",
+      "sameName": true,
+      "identical": true
+    },
+    {
+      "id": "path-visioImage",
+      "filename": "npu_soc_top-architecture-picture.vsdx",
+      "key": "path-visioImage-npu_soc_top-architecture-picture.vsdx",
+      "bytes": 342133,
+      "sha256": "3b0a14185b279897b4a05959036df7603ab64e7eacc6ff7fc244abdc10563932",
+      "sameName": true,
+      "identical": true
+    },
+    {
+      "id": "path-slide-svg",
+      "filename": "npu_soc_top-instances-1-1-drawing.svg",
+      "key": "path-slide-svg-npu_soc_top-instances-1-1-drawing.svg",
+      "bytes": 19702,
+      "sha256": "6aade89e959447416c5c0f554fa0050d5270d8cebc7228a7b5b3b0f350a472f8",
+      "sameName": true,
+      "identical": true
+    },
+    {
+      "id": "path-slide-png",
+      "filename": "npu_soc_top-instances-1-1-drawing.png",
+      "key": "path-slide-png-npu_soc_top-instances-1-1-drawing.png",
+      "bytes": 345334,
+      "sha256": "6623d6f46ef43b71a37ec00339716d0db3dadf8d8143ee16f85aaf60f04c8c7c",
+      "sameName": true,
+      "identical": true
+    },
+    {
+      "id": "all-svg",
+      "filename": "npu_soc_top-architecture.svg",
+      "key": "all-svg-npu_soc_top-architecture.svg",
+      "bytes": 33868,
+      "sha256": "28a2c7d1b7a8e1c715a9e04b38ef4fb5d25119274f49b77fd36b82268212fcc2",
+      "sameName": true,
+      "identical": true
+    },
+    {
+      "id": "all-png",
+      "filename": "npu_soc_top-architecture.png",
+      "key": "all-png-npu_soc_top-architecture.png",
+      "bytes": 624326,
+      "sha256": "79177b8fc0f918459f9ee31412e4c97648937554852384f3af17d23842464ed4",
+      "sameName": true,
+      "identical": true
+    },
+    {
+      "id": "all-visio",
+      "filename": "npu_soc_top-architecture.vsdx",
+      "key": "all-visio-npu_soc_top-architecture.vsdx",
+      "bytes": 314103,
+      "sha256": "2acacaae2a39975a8bb5528d903864479ff60946deb375b6c79e1992188d8070",
+      "sameName": true,
+      "identical": true
+    },
+    {
+      "id": "all-vbs",
+      "filename": "npu_soc_top-architecture.vbs",
+      "key": "all-vbs-npu_soc_top-architecture.vbs",
+      "bytes": 344432,
+      "sha256": "5e17901f503cbf6f75bb0d51777e36f2534258afc516ac7625baef4e3e0910d4",
+      "sameName": true,
+      "identical": true
+    },
+    {
+      "id": "all-visioImage",
+      "filename": "npu_soc_top-architecture-picture.vsdx",
+      "key": "all-visioImage-npu_soc_top-architecture-picture.vsdx",
+      "bytes": 629100,
+      "sha256": "a1a84dde696674dfca20edd7e169d7fa982001f33b5759212309cf9adc3327a7",
+      "sameName": true,
+      "identical": true
+    },
+    {
+      "id": "all-slide-svg",
+      "filename": "npu_soc_top-instances-1-1-drawing.svg",
+      "key": "all-slide-svg-npu_soc_top-instances-1-1-drawing.svg",
+      "bytes": 33941,
+      "sha256": "f0723dbdc5aab7dadc8970abd54c7b50e8a51966bbf57653ed18e8c69c522fe8",
+      "sameName": true,
+      "identical": true
+    },
+    {
+      "id": "all-slide-png",
+      "filename": "npu_soc_top-instances-1-1-drawing.png",
+      "key": "all-slide-png-npu_soc_top-instances-1-1-drawing.png",
+      "bytes": 342353,
+      "sha256": "11da7d8a0f3e4e05572570fc31cdf163cb052ed4539e0d353304a8eb5ca02015",
+      "sameName": true,
+      "identical": true
+    },
+    {
+      "id": "rtl",
+      "filename": "npu_soc_top.v",
+      "key": "rtl-npu_soc_top.v",
+      "bytes": 21775,
+      "sha256": "a594c57a8c3f311553edfa999a5d0a99211d7989bc738e44c69559b5d23c67c6",
+      "sameName": true,
+      "identical": true
+    },
+    {
+      "id": "org",
+      "filename": "npu_soc_top.v.org",
+      "key": "org-npu_soc_top.v.org",
+      "bytes": 53992,
+      "sha256": "3d8525928354b793fb4c9b85e600e08a46a414d2cdf1c7827ebf421ddc87a842",
+      "sameName": true,
+      "identical": true
+    },
+    {
+      "id": "defines",
+      "filename": "wiu_defines.vh",
+      "key": "defines-wiu_defines.vh",
+      "bytes": 1,
+      "sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+      "sameName": true,
+      "identical": true
+    },
+    {
+      "id": "empty",
+      "filename": "npu_soc_top-empty.zip",
+      "key": "empty-npu_soc_top-empty.zip",
+      "bytes": 1799,
+      "sha256": "30fd44b0cf073512ecca389d92a28830a8a72883908e158a60804c97959297a4",
+      "sameName": true,
+      "identical": true
+    }
+  ],
+  "operations": {
+    "gate/example-session.txt": [
+      "open download example_top.wiu.json scope user button 儲存 refresh true",
+      "PASS open reload and drafts",
+      "import download fresh_top.wiu.json scope user button 儲存 refresh true",
+      "PASS import reload and drafts",
+      "new download wrapper_top.wiu.json scope user button 儲存 refresh true",
+      "PASS new reload and drafts",
+      "recent download wrapper_top.wiu.json scope user button 儲存 refresh true",
+      "PASS recent reload and drafts",
+      "PASS exit and restore original",
+      "adopt download example_soc.wiu.json scope user button 儲存 refresh true",
+      "PASS adopt reload and drafts",
+      "home download example_soc.wiu.json scope user button 儲存 refresh true",
+      "PASS home reload and drafts",
+      "keep download example_top.wiu.json scope user button 儲存 refresh true",
+      "PASS keep reload and drafts"
+    ],
+    "final/example-session.txt": [
+      "open download example_top.wiu.json scope user button 儲存 refresh true",
+      "PASS open reload and drafts",
+      "import download fresh_top.wiu.json scope user button 儲存 refresh true",
+      "PASS import reload and drafts",
+      "new download wrapper_top.wiu.json scope user button 儲存 refresh true",
+      "PASS new reload and drafts",
+      "recent download wrapper_top.wiu.json scope user button 儲存 refresh true",
+      "PASS recent reload and drafts",
+      "PASS exit and restore original",
+      "adopt download example_soc.wiu.json scope user button 儲存 refresh true",
+      "PASS adopt reload and drafts",
+      "home download example_soc.wiu.json scope user button 儲存 refresh true",
+      "PASS home reload and drafts",
+      "keep download example_top.wiu.json scope user button 儲存 refresh true",
+      "PASS keep reload and drafts"
+    ],
+    "final/selection-stability.txt": [
+      "PASS 1440 900 10 distinct blocks, toolbar rectangles 23 zoom 1.0013140604467805 translation 136.1865965834428 64.9592641261498 all deltas = 0",
+      "PASS 1440 double click, direct drag, exact undo, no console errors",
+      "PASS 1280 720 10 distinct blocks, toolbar rectangles 23 zoom 0.7766097240473062 translation 195.2785808147175 67.9250985545335 all deltas = 0",
+      "PASS 1280 double click, direct drag, exact undo, no console errors",
+      "PASS 1024 700 10 distinct blocks, toolbar rectangles 23 zoom 0.7503285151116952 translation 83.5466491458607 68.73981603153746 all deltas = 0",
+      "PASS 1024 double click, direct drag, exact undo, no console errors"
+    ],
+    "final/wide-search.txt": [
+      "1440 {",
+      "  title: 'u_crg · CLK/RST',",
+      "  width: 1889,",
+      "  paper: 1368,",
+      "  x: 685.8955688476562,",
+      "  right: 826.7490844726562,",
+      "  visible: true",
+      "}",
+      "1280 {",
+      "  title: 'u_crg · CLK/RST',",
+      "  width: 1889,",
+      "  paper: 1208,",
+      "  x: 605.8029174804688,",
+      "  right: 746.6564331054688,",
+      "  visible: true",
+      "}",
+      "1024 {",
+      "  title: 'u_crg · CLK/RST',",
+      "  width: 1888.9998779296875,",
+      "  paper: 952,",
+      "  x: 477.7217712402344,",
+      "  right: 618.5753173828125,",
+      "  visible: true",
+      "}"
+    ],
+    "final/drag-wire.txt": [
+      "1440 15 actions: 3 blocks, 2 named links",
+      "PASS 1440 both sides, hover, preview, destinations, undo, redo, empty drop, Esc, edge move",
+      "1280 15 actions: 3 blocks, 2 named links",
+      "PASS 1280 both sides, hover, preview, destinations, undo, redo, empty drop, Esc, edge move",
+      "1024 15 actions: 3 blocks, 2 named links",
+      "PASS 1024 both sides, hover, preview, destinations, undo, redo, empty drop, Esc, edge move"
+    ],
+    "inspect.log": [
+      "1440 這是範例，不會存檔 離開範例 用這個範例開始 [ 9107, [ 'ORG_CUSTOM_INSTANCE' ], 0, true, '86%' ]",
+      "size 166.59121704101562 70.71139526367188 hit 18 18",
+      "1280 這是範例，不會存檔 離開範例 用這個範例開始 [ 9107, [ 'ORG_CUSTOM_INSTANCE' ], 0, true, '76%' ]",
+      "size 147.1068878173828 62.4410400390625 hit 18 18",
+      "1024 Example only. Changes are not saved. Leave example Use this example [ 9107, [ 'ORG_CUSTOM_INSTANCE' ], 0, true, '60%' ]",
+      "size 115.93190002441406 49.20849609375 hit 18 18",
+      "readonly-1280 preview:npu_soc_top",
+      "read-only zero handles"
+    ],
+    "diag.log": [
+      "PASS 1440 placement, review then locate, identical SVG / PNG / VSDX and live table export",
+      "PASS 1024 placement, review then locate, identical SVG / PNG / VSDX and live table export",
+      "1 1926 962 changed pixels 0 max channel delta 0 bounds 100000000 100000000 0 0",
+      "1 1526 838 changed pixels 0 max channel delta 0 bounds 100000000 100000000 0 0"
+    ],
+    "retry/drawing-workflow.txt": [
+      "PASS 1440 placement, review then locate, identical SVG / PNG / VSDX and live table export",
+      "PASS 1024 placement, review then locate, identical SVG / PNG / VSDX and live table export"
+    ]
+  }
+}

@@ -1,10 +1,10 @@
 .r141-details .pins169{flex:none;min-width:0;margin:8px 0 14px;color:#213c4a;font-size:13px}
 .r141-details .pins169-head{display:flex;align-items:center;gap:6px;min-height:30px;margin:0 0 6px}
-.r141-details .pins169-head b{margin-right:auto;white-space:nowrap}
+.r141-details .pins169-head b{margin-right:auto;white-space:nowrap;font-size:14px}
 .r141-details .pins169-head button{height:28px;min-height:28px;padding:0 8px;font-size:13px;white-space:nowrap}
 .r141-details .pins169-note,.r141-details .pins169-error:not(:empty){margin:4px 0 6px;color:#47616a;font-size:12px;line-height:1.5;overflow-wrap:anywhere}
 .r141-details .pins169-error:not(:empty){color:#a6351e}
-.r141-details .pins169-scroll{--rows:6;max-height:calc(31px + var(--rows) * 31px);overflow:auto;scroll-padding-top:30px;overscroll-behavior:contain;background:white;border-bottom:1px solid #c9d7dc}
+.r141-details .pins169-scroll{--rows:6;max-height:calc(31px + var(--rows) * 31px);overflow:auto;scroll-padding-top:30px;overscroll-behavior:contain;background:transparent}
 .r141-details.top169 .pins169-scroll{--rows:11}
 .r141-details .pins169-scroll::-webkit-scrollbar{width:9px}
 .r141-details .pins169-scroll::-webkit-scrollbar-track{background:#f1f5f7}
@@ -17,7 +17,7 @@
 .r141-details .pins169 th,.r141-details .pins169 td{box-sizing:border-box;height:30px;padding:0 4px;white-space:nowrap;text-align:left;overflow:hidden;text-overflow:ellipsis;vertical-align:middle;border:0;border-bottom:1px solid #e0e9eb}
 .r141-details .pins169 td{height:31px}
 .r141-details .pins169 td:first-child,.r141-details .pins169 td:last-child{font:13px/1.4 Consolas,monospace}
-.r141-details .pins169 th{position:sticky;top:0;z-index:1;background:#e7f0f1;color:#324e59;font-weight:600}
+.r141-details .pins169 th{position:sticky;top:0;z-index:1;background:#edf3f4;color:#475e69;font-weight:500;font-size:12px}
 .r141-details .pins169 th:nth-child(2){width:72px}
 .r141-details .pins169 th:last-child{width:55px}
 .r141-details .pins169 :is(th,td):last-child{text-align:right}

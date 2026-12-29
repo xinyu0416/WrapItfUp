@@ -49,6 +49,7 @@
     }
     function help(){
       const tools=[
+        ['wb-practice-intro',t('兩個方塊的完整範本','Two-block practice template')],
         ['readme',t('使用說明','User guide')],
         ['r122-review',t('公開版說明','Public version')],
         ['canvas-guide',t('畫布操作','Canvas controls')],
@@ -76,10 +77,10 @@
         if(step==='connect')return t('輸入第二個方塊的名稱，例如 ram，按 Enter。','Type a name such as ram for the second block and press Enter.');
       }
       return {
-        first:t('點左下角「＋方塊」，輸入 cpu，按 Enter。','Click + Block, type cpu and press Enter.'),
+        first:t('點左側「＋方塊」，輸入 cpu，按 Enter。','Click + Block, type cpu and press Enter.'),
         second:t('再點一次「＋方塊」，輸入 ram，按 Enter。','Click + Block again, type ram and press Enter.'),
         connect:t('按 A，依序點兩個方塊。輸入 data 32b，按 Enter。','Press A, click each block, type data 32b and press Enter.'),
-        import:t('點左下角「匯入 RTL」，填入練習 RTL 或選擇自己的檔案。','Click Import RTL and use the practice RTL or select your own file.'),
+        import:t('點左側「匯入 RTL」，填入練習 RTL 或選擇自己的檔案。','Click Import RTL and use the practice RTL or select your own file.'),
         copy:t('點「複製圖片」，也可從右上角「匯出」選取。','Click Copy image in the toolbar or Export menu.')
       }[step];
     }
@@ -104,14 +105,14 @@
       const step=stepNow(),index=lessons.indexOf(current),done=step==='done',last=index===lessons.length-1;
       const blank=host.querySelector('.start168');
       if(current==='import'&&blank){
-        blank.innerHTML='<strong>'+t('點左下角「匯入 RTL」','Click Import RTL')+'</strong>'+
+        blank.innerHTML='<strong>'+t('點左側「匯入 RTL」','Click Import RTL')+'</strong>'+
           '<span>'+t('選「填入練習 RTL」，再按「預覽匯入」。','Choose Use practice RTL, then Preview import.')+'</span>'+
           '<span>'+t('還原 demo_top，看看 tx 與 rx 如何接線。','Restore demo_top to see the connection between tx and rx.')+'</span>';
       }
       let bar=host.querySelector('.lesson169');
       if(!bar){
         bar=document.createElement('aside');bar.className='lesson169';
-        host.querySelector('.r141-toolbar').after(bar);
+        host.querySelector('.r141-workspace')?.before(bar);
       }
       const next=last?t('完成並返回','Finish'):t('下一步','Next');
       const hasExit=[...document.querySelectorAll('[data-action="wb-practice-exit"]')].some(b=>b.getClientRects().length);
@@ -154,7 +155,7 @@
           const details=dialog.querySelector('#r149-paste');
           if(details)details.open=true;
           area.value=rtl;
-          area.dispatchEvent(new Event('input',{bubbles:true}));
+          area.dispatchEvent(new CustomEvent('input',{bubbles:true,detail:{practiceRTL:true}}));
           dialog.querySelector('[data-dialog="apply"]')?.focus();
         };
       }else if(mode){
@@ -168,7 +169,7 @@
       if(current!=='copy')return;
       didCopy=true;update();
     }
-    return {help,stop,copied,update,active:()=>!!current};
+    return {help,stop,copied,update,active:()=>!!current,importStep:()=>current==='import'};
   }
   const api={create,progress,seed,rtl};
   root.WIULearn169=api;

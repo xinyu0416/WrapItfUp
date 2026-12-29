@@ -215,15 +215,12 @@
     }else throw Error('找不到要更改的 RTL 名稱。');
     return {project:W.normalize(p),id};
   }
-  function parseLabel(raw,initial=1,legacy=false){
+  function parseLabel(raw,initial=1){
     const value=text(raw);
-    // Keep a bare integer suffix for the original "signal 32" shorthand.
     const bracket=/(?:^|\s+)\[\s*(\d+)\s*:\s*(\d+)\s*\]$/.exec(value);
     const unit=/(?:^|\s+)(\d+)\s*(?:b|bits?)$/i.exec(value);
-    const bare=legacy&&/^\S+\s+\d+$/.test(value)&&/\s+(\d+)$/.exec(value);
-    const part=bracket||unit||bare;
-    // Reject malformed explicit widths without mistaking names such as AXI 4
-    // or "APB" for a width. Dedicated label fields do not use this parser.
+    const part=bracket||unit;
+    // Dedicated label fields do not use this parser.
     if(!part&&/(?:^|\s)(?:[+-]?(?:\d[\d.,_]*|\.\d+)\s*(?:b|bits?)|\[[^\[\]]*:[^\[\]]*\]?)$/i.test(value))
       throw Error('位寬請填入正整數。');
     if(bracket&&!bracket.slice(1).every(v=>Number.isSafeInteger(Number(v))))
@@ -235,6 +232,17 @@
     try{C.parseRange(range(width),{});}
     catch{throw Error('位寬超出 RTL 可表示的範圍，請確認數字。');}
     return {name,width};
+  }
+  // Only combined entries interpret an adjacent range or a separate integer.
+  // Keep the explicit form for the existing sketch command. Inspector labels,
+  // stored aliases and MCP names stay literal, including names like "AXI 4".
+  function parseWireEntry(raw,initial=null){
+    const value=text(raw).replace(/(\S)(\[\s*\d+\s*:\s*\d+\s*\])$/,'$1 $2').replace(/(\s\d+)$/,'$1b');
+    return {...parseLabel(value,initial),value};
+  }
+  function externalWidth(p,from,to){
+    const pin=[from,to].find(external);
+    return pin?widthReader(p)(netById(p,pin)):null;
   }
   function top(project,value,direction='input'){
     const p=editable(project),part=parseLabel(value);
@@ -285,7 +293,7 @@
     if(sketchId&&!old)throw Error('找不到原本的草圖線，請重新選取。');
     const bits=pin?widthReader(p)(pin):null;
     if(pin&&!bits)throw Error('對外接腳位寬未知，請先核對接腳。');
-    const part=parseLabel(value,bits??old?.width??null,!displayOnly),width=part.width;
+    const part=(displayOnly?parseLabel:parseWireEntry)(value,bits??old?.width??null),width=part.width;
     if(pin&&width!==bits)throw Error('此對外接腳為 '+bits+' bit，請使用相同位寬。');
     const label=part.name;
     const keep=old&&(old.manualName||old.label!==undefined||label===old.name);
@@ -500,15 +508,19 @@
     if(others.length>1)throw Error(name+' 有多個方塊，請輸入圖中的方塊名稱。');
     return others.length?{project:p,id:others[0].id}:place(p,name);
   }
-  function quick(project,expr){
+  function parseQuick(expr){
     const [a,wire,b,...bits]=text(expr).split(/\s+/);
-    if(![a,wire,b].every(C.validName))throw Error('請輸入來源、訊號、目的和位寬，例如 cpu irq intc 1。');
-    const label=parseLabel([wire,...bits].join(' '),1,true);
-    if(label.name!==wire)throw Error('請輸入正整數位寬。');
+    const {name,width}=parseWireEntry([wire,...bits].join(' '),1);
+    if(![a,name,b].every(C.validName))throw Error('請輸入來源、訊號、目的和位寬，例如 cpu irq intc 1。');
+    if(bits.length&&name!==wire)throw Error('請輸入正整數位寬。');
+    return {a,b,name,width};
+  }
+  function quick(project,expr){
+    const {a,b,name,width}=parseQuick(expr);
     const src=findOrPlace(editable(project),a),dst=findOrPlace(src.project,b);
-    return wireUp(dst.project,{from:src.id,to:dst.id,...label});
+    return wireUp(dst.project,{from:src.id,to:dst.id,name,width});
   }
   const remove=commands.createRemoval(W,A,{identifier,ownedSource,external,instance}).apply;
-  return {add,copy,addFrame,removeFrame,rename,label,renameNet,renameEdge,rtl,top,remove,quick,sketch,connect,reconcile,
+  return {add,copy,addFrame,removeFrame,rename,label,renameNet,renameEdge,rtl,top,remove,quick,parseQuick,parseWireEntry,externalWidth,sketch,connect,reconcile,
     title:setTitle,isImported,drawingTitle,filename,updateSketch,connectMany,wireData,useRTLWidth:commands.useRTLWidth.apply,wireEdit,wireBoth,wireReverse};
 });

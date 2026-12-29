@@ -3,7 +3,6 @@
 .r141-filter-tools{flex-wrap:wrap}
 .r141-filter-tools input{flex:1 0 100%;width:100%}
 .r141-filter .r141-choices fieldset>button{min-height:24px;font-size:12px;padding:2px 6px;margin:2px 0 6px}
-.r141-toolbar .r141-count{white-space:nowrap;margin:0 3px}
 .r141-details header strong{overflow-wrap:anywhere;min-width:0}
 .r141-details [data-arch-row]{padding:4px 0;border:0}
 .r141-details [data-arch-row][hidden]{display:none}

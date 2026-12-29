@@ -1,9 +1,7 @@
 /* One layer and viewport contract for every editor. Native dialogs use the top layer. */
 :root{--wiu-work:100;--wiu-rail:200;--wiu-header:500;--wiu-float:600;--wiu-toast:700}
-body>.a-switch{z-index:var(--wiu-header)!important;overflow:visible!important}
 body>.a-shell,body>.app{z-index:var(--wiu-work)!important}
 body>.a-shell,body.wb-active>.a-shell,body.wb-active:not(.a-assembly)>.app,body.r110-focus.wb-active:not(.a-assembly)>.app{top:var(--r116-top,48px)!important;bottom:0!important;height:auto!important;max-height:none!important;margin-top:0!important;box-sizing:border-box}
-body>.wb-rail{z-index:var(--wiu-rail)!important;top:var(--r116-top,48px)!important;bottom:0!important;height:auto!important}
 body>.r118-issue-queue,body>#r111-find,body>#r74-find{z-index:var(--wiu-float)!important;top:calc(var(--r116-top,48px) + 12px);max-height:calc(100dvh - var(--r116-top,48px) - 30px)}
 body>.a-toast{z-index:var(--wiu-toast)!important}
 .desk-status{height:auto!important;min-height:36px!important;flex:0 0 auto!important;overflow:visible!important;flex-wrap:wrap!important;white-space:normal!important;box-sizing:border-box}

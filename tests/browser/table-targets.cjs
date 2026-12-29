@@ -38,7 +38,7 @@ async function check(browser,width){
    await wait();await first('[data-dialog=apply]').click();
    assert.equal(await first('#r166-import-mode').inputValue(),'ctl_top');
    await first('[data-dialog=apply]').click();
-   await first('.wiu-rail-primary[data-action=graph-table]').click();
+   await first('[data-action=graph-table]').click();
    const key='rtl_i0::apbs_pwdata',row=page.locator('tr[data-row-key="'+key+'"]');
    await row.waitFor();
    const disk=await save();await wait();

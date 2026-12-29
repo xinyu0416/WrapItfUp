@@ -26,9 +26,9 @@
 .wb-connect-bar .r134-endpoint:disabled {opacity:.67}
 .r134-cycle {display:flex;gap:2px}.wb-connect-bar .r134-cycle button {min-width:30px;min-height:34px!important;font-size:18px!important}
 .wb-connect-bar .r86-net-status .r118-object-tools:not(:empty){flex-basis:100%}
-.r134-driver-warning,.r134-save-alert {font:600 12px/1.35 system-ui,sans-serif;color:#885024;white-space:normal}
+.r134-driver-warning{font:600 12px/1.35 system-ui,sans-serif;color:#885024;white-space:normal}
 .r134-route-progress {display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px;color:#765525}
-.r134-save-alert[hidden],#r134-source-actions[hidden],#r134-source-tabs[hidden]{display:none!important}
+#r134-source-actions[hidden],#r134-source-tabs[hidden]{display:none!important}
 #r134-source-tabs,#r134-source-actions {display:inline-flex;align-items:center;flex-wrap:wrap;gap:4px}
 #r134-source-tabs button[aria-pressed=true] {background:#e1f2eb;color:#175742;border-color:#81af9c}
 #r134-source-name {font:13px/1.4 Consolas,monospace;overflow-wrap:anywhere}
